@@ -1,13 +1,13 @@
 Package {
     name: "glint"
-    version: "0.4.0"
+    version: "0.5.0"
     entry: "glint.main"
     toolchain: "0.0.23"
     caps: [.Env, .Stdio, .Clock]
     ffi: Ffi {
         symbols: ["glint_scan", "glint_label", "glint_point", "glint_demo", "glint_toggle", "glint_bar", "glint_press", "glint_insert", "glint_begin", "glint_event", "glint_plan", "glint_rescan"]
         macos: Link {
-            c_sources: ["mac.m", "bar.m", "watch.m", "planner.m", "voice.m"]
+            c_sources: ["mac.m", "bar.m", "watch.m", "planner.m", "decision.m", "voice.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["AppKit", "ApplicationServices", "Carbon", "QuartzCore", "CoreMedia", "CoreVideo", "CoreImage", "ScreenCaptureKit", "AVFoundation", "Speech"]
         }

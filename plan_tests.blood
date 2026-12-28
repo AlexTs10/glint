@@ -1,7 +1,7 @@
 namespace glint
 
 test "copy task resolves fresh controls at each step" {
-    let plan = quick_plan("Find the Share button and copy the link.")
+    let plan = copy_plan()
     assert valid_plan(plan)
     assert plan.steps.len() == 2
     assert plan_decision(plan.steps[0], ["Save", "Share"], false) is .Press(1)
@@ -11,40 +11,35 @@ test "copy task resolves fresh controls at each step" {
 }
 
 test "guide cannot change a control" {
-    let plan = quick_plan("Click Share then click Copy Link")
-    assert plan_decision(plan.steps[0], ["Share"], true) is .Point(0)
-    assert plan_decision(quick_plan("type hello").steps[0], [], true) is .Blocked
-    let ask = quick_plan("Where is the Share button?")
-    assert ask.steps[0].target == "Share"
+    assert plan_decision(copy_plan().steps[0], ["Share"], true) is .Point(0)
+    assert plan_decision(Step {action:"type", target:"hi"}, [], true) is .Blocked
 }
 
 test "text stays literal and invalid model output fails closed" {
-    let plan = quick_plan("Type Hi then click Send")
+    let plan = std.json.decode<Plan>(r#"{"steps":[{"action":"type","target":"Hi then click Send."}]}"#)?
     assert plan.steps.len() == 1
-    assert plan.steps[0].target == "Hi then click Send"
-    assert !valid_plan(quick_plan("type hello\nclick Send"))
-    assert !valid_plan(quick_plan("delete all the messages"))
+    assert plan.steps[0].target == "Hi then click Send."
+    assert !valid_plan(Plan {steps: [Step {action: "type", target: "hi\nclick Send"}]})
+    assert !valid_plan(Plan {steps: []})
     assert !valid_plan(Plan {steps: [Step {action: "run", target: "thing"}]})
-    assert !valid_plan(quick_plan("click a then click b then click c then click d then click e then click f then click g"))
+    let steps: Vec<Step> = []
+    for _ in 0..7 { steps.push(Step {action:"click", target:"Send"}) }
+    assert !valid_plan(Plan {steps: move steps})
 }
 
-test "decode Codex plan" {
+test "local suggestion can only point" {
     let plan = std.json.decode<Plan>(r#"{"steps":[{"action":"find","target":"Share"}]}"#)?
     assert valid_plan(plan)
+    assert read_only(plan)
     assert plan_decision(plan.steps[0], ["Share"], false) is .Point(0)
-}
-
-test "dictated button names stay local and type keeps punctuation" {
-    let press = quick_plan("Click the Share button.")
-    assert plan_decision(press.steps[0], ["Save", "Share"], false) is .Press(1)
-    assert quick_plan("Type Hi.").steps[0].target == "Hi."
-    assert quick_plan("Could you locate the export option?").steps.is_empty()
+    assert plan_decision(plan.steps[0], ["Save"], false) is .Missing
+    assert plan_decision(plan.steps[0], ["Share", "Share"], false) is .Ambiguous
 }
 
 test "guidance questions are read only" {
     assert asks_for_guidance("Which one helps me find a word?")
+    assert asks_for_guidance("Show me how to share this note.")
     assert !asks_for_guidance("Could you click Save?")
     assert !read_only(copy_plan())
-    assert !read_only(quick_plan("type hello"))
-    assert read_only(quick_plan("find Share"))
+    assert !read_only(Plan {steps: [Step {action:"type", target:"hello"}]})
 }

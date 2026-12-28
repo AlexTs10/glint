@@ -56,12 +56,9 @@ test "watched clicks require a unique full label" {
     assert decide(.Watched, "find Click Go", ["Click Go"]) is .Point(0)
 }
 
-test "typing preserves user text and requires a watched window" {
+test "typing requires a watched window" {
     assert decide(.Live, "type Sample", []) is .Blocked
     assert decide(.Demo, "type Sample", []) is .Blocked
     assert decide(.Watched, "type  ", []) is .Missing
     assert decide(.Watched, "Type Hi  Κόσμε", []) is .Insert
-    assert insertion("  Type Hi  Κόσμε ") == "Hi  Κόσμε"
-    assert insertion("type click Save") == "click Save"
-    assert insertion("typewriter") == ""
 }

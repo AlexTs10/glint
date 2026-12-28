@@ -1,0 +1,17 @@
+{
+  "revision": "c0c48b83e6d1be0a2bdf83f7d54fbc53e07589a4",
+  "files": {
+    "8bit/chat_template.jinja": "0ef09f214eaa6d9bca297988afc1454b5827b2c7",
+    "8bit/config.json": "04cf90f5eea77b28831a5010c7655d4910df24ad",
+    "8bit/generation_config.json": "31ec2a53cc9cde720b0a8fbc68b9c4e73ac5a18f",
+    "8bit/model.safetensors": "36890afff7a9da5b7228d81cd79434088267bd250c9eafab14539e6a5161a5fe",
+    "8bit/model.safetensors.index.json": "4758b105d26518b5e7352850b600d3f86944128b",
+    "8bit/tokenizer.json": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+    "8bit/tokenizer_config.json": "8d610519919e32dd25f499e61f4bd38d7a0ad9b2",
+    "LICENSE": "f938136e3adacfd92be087f6e113b5d6d97f678f",
+    "NOTICE": "8f52c33327697a43d9ea972f64f112cf953a77fb",
+    "jev_style_decision_mlx.py": "eef09964dae522a963cbc4db36e8cc94127d0f36",
+    "readout_config.json": "66805b9325b267f4f6f1f88d3365042ea5fd64ce",
+    "release_config.json": "41fa448889cd739f8e6b4f151ac3e8bbba6800aa"
+  }
+}

@@ -35,50 +35,6 @@ pub fn copy_plan() -> Plan {
     ] }
 }
 
-priv fn control_label(text: str) -> str {
-    let name = text.trim()
-    if name.ends_with("?") || name.ends_with(".") { name = name[0..name.len() - 1].trim() }
-    let lower = std.text.ascii_lower_str(name)
-    if lower.starts_with("the ") && lower.ends_with(" button") && name.len() > 11 {
-        return name[4..name.len() - 7].trim()
-    }
-    name
-}
-
-// Common requests skip the network. A text argument is always literal,
-// including words like "then click" that happen to be in the insertion.
-pub fn quick_plan(command: str) -> Plan {
-    let line = command.trim()
-    let lower = std.text.ascii_lower_str(line)
-    let intent = std.text.trim_end(lower.replace("?", "").replace(".", ""))
-    for phrase in ["find the share button and copy the link", "find share and copy the link",
-                   "click share and copy the link", "open share and copy the link",
-                   "copy the link", "copy link"] {
-        if intent == phrase { return copy_plan() }
-    }
-    if lower.starts_with("type ") {
-        return Plan { steps: [Step { action: "type", target: insertion(line) }] }
-    }
-    for prefix in ["show me ", "where is ", "point to ", "find "] {
-        if lower.starts_with(prefix) && !lower.contains(" and ") && !lower.contains(" then ") {
-            let name = control_label(line[prefix.len()..line.len()])
-            return Plan { steps: [Step { action: "find", target: name }] }
-        }
-    }
-    let steps: Vec<Step> = []
-    for part in line.split(" then ") {
-        let piece = part.trim()
-        let verb = std.text.ascii_lower_str(piece)
-        if verb.starts_with("click ") || verb.starts_with("press ") {
-            if verb.contains(" and ") { return Plan { steps: [] } }
-            steps.push(Step { action: "click", target: control_label(piece[6..piece.len()]) })
-        } else {
-            return Plan { steps: [] }
-        }
-    }
-    Plan { steps: move steps }
-}
-
 pub fn plan_decision(step: Step, labels: Vec<str>, guide: bool) -> Decision {
     if step.action == "type" {
         if guide { return .Blocked }

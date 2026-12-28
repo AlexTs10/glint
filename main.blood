@@ -69,32 +69,27 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
     let dry = mode == "preview"
     let guide = mode == "guide"
     if !sample && !dry && !guide && mode != "background" && mode != "drive" { return 1 }
-    let plan = if sample { copy_plan() } else { quick_plan(goal) }
+    let plan = if sample { copy_plan() } else { Plan { steps: [] } }
     if !dry {
         if owner == 0 && !sample { return 4 }
         let n = Desktop.begin(owner, window, mode)
         if n < 0 { return snapshot_error(n) }
     }
     if plan.steps.is_empty() {
-        if Desktop.event("TPlanning with Codex…") == 0 { return 1 }
+        if Desktop.event("TChecking the request…") == 0 { return 1 }
         let buf = Vec.filled<u8>(16384, 0)
         let size = Desktop.plan(goal, mut buf.items.slice_mut(0, 16384))
-        if size == -1 {
-            // A bare label remains a useful read-only shortcut without a provider.
-            if std.text.split_whitespace(goal).len() > 3 { return 12 }
-            plan = Plan { steps: [Step {action: "find", target: goal.clone()}] }
-        } else {
-            if size == -2 { return 13 }
-            if size == -3 { return 14 }
-            if size == -4 { return 18 }
-            if size == -5 { return 19 }
-            if size == -6 { return 20 }
-            if size <= 0 || size > 16384 { return 15 }
-            let json = std.bytes.to_str(buf.view_of()[0..size.to_u64()]) ?? ""
-            let parsed = std.json.decode<Plan>(json) ?? Plan { steps: [] }
-            if asks_for_guidance(goal) && !read_only(parsed) { return 21 }
-            plan = move parsed
-        }
+        if size == -1 { return 12 }
+        if size == -2 { return 13 }
+        if size == -3 { return 14 }
+        if size == -4 { return 18 }
+        if size == -5 { return 19 }
+        if size == -6 { return 20 }
+        if size <= 0 || size > 16384 { return 15 }
+        let json = std.bytes.to_str(buf.view_of()[0..size.to_u64()]) ?? ""
+        let parsed = std.json.decode<Plan>(json) ?? Plan { steps: [] }
+        if asks_for_guidance(goal) && !read_only(parsed) { return 21 }
+        plan = move parsed
     }
     if !valid_plan(plan) { return 15 }
     for step in plan.steps {

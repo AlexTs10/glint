@@ -67,13 +67,6 @@ pub fn decide(mode: Mode, command: str, labels: Vec<str>) -> Decision {
     resolve(labels, line, false)
 }
 
-// Only fold the verb. Preserve the spelling, spaces and Unicode of the payload.
-pub fn insertion(command: str) -> str {
-    let line = command.trim()
-    if !std.text.ascii_lower_str(line).starts_with("type ") { return "" }
-    line[5..line.len()].trim()
-}
-
 // The sample has two reversible buttons. Check the requested change and make
 // sure no other control changed before accepting another command.
 pub fn verified_toggle(before: Vec<str>, after: Vec<str>, index: u64) -> bool {

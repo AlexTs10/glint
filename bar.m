@@ -34,6 +34,7 @@
 
 #import "voice.h"
 #import "planner.h"
+#import "decision.h"
 
 @interface Glint : NSObject <NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate>
 @property(strong) GlintPanel *panel;
@@ -44,6 +45,11 @@
 @property(strong) GlintWatch *watch;
 @property(strong) NSMenuItem *watchItem, *imageItem, *codexItem;
 @property(strong) GlintPlanner *planner;
+@property(strong) GlintDecider *decider;
+@property(strong) NSMenuItem *localItem;
+@property(copy) NSArray<NSString *> *candidates;
+@property(copy) NSString *candidateApp;
+@property NSUInteger speechSession, partialRevision;
 @property CFTimeInterval submittedAt, planningAt;
 @property(strong) NSFileHandle *channel;
 @property(strong) dispatch_source_t source;
@@ -115,6 +121,9 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         item.state = [item.representedObject isEqual:self.mode] ? NSControlStateValueOn : NSControlStateValueOff;
     }
     [menu addItem:NSMenuItem.separatorItem];
+    self.localItem = [menu addItemWithTitle:@"Local suggestions" action:@selector(toggleLocal) keyEquivalent:@""];
+    self.localItem.target = self;
+    self.localItem.state = ![NSUserDefaults.standardUserDefaults boolForKey:@"DisableLocalSuggestions"];
     self.codexItem = [menu addItemWithTitle:@"Use Codex" action:@selector(configure) keyEquivalent:@""];
     self.codexItem.target = self;
     self.codexItem.state = [NSUserDefaults.standardUserDefaults boolForKey:@"UseCodex"];
@@ -151,7 +160,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (BOOL)askCodex {
     NSAlert *alert = [NSAlert new];
     alert.messageText = @"Use your Codex sign-in?";
-    alert.informativeText = @"For requests Glint can’t match directly, Codex receives the text, app name and up to 150 control labels. This uses your ChatGPT allowance. Screenshots are off unless you enable them separately. You can change this in the Glint menu.";
+    alert.informativeText = @"Codex plans actions and handles uncertain requests. It receives the submitted text, app name, up to 150 control labels and any local suggestion. This uses your ChatGPT allowance. Screenshots are off unless you enable them separately. You can change this in the Glint menu.";
     [alert addButtonWithTitle:@"Use Codex"];
     [alert addButtonWithTitle:@"Keep Local"];
     self.inMenu = YES;
@@ -167,7 +176,18 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (self.codexItem.state) [self setCodexEnabled:NO];
     else [self askCodex];
     [self show];
-    [self message:self.codexItem.state ? @"Codex enabled for natural requests." : @"Built-in commands only." settings:NO];
+    [self message:self.codexItem.state ? @"Codex enabled for natural requests." : @"Codex off. Local guidance only." settings:NO];
+}
+
+- (void)toggleLocal {
+    [self cancelWork];
+    self.localItem.state = !self.localItem.state;
+    [NSUserDefaults.standardUserDefaults setBool:!self.localItem.state forKey:@"DisableLocalSuggestions"];
+    if (self.localItem.state) [self.decider start];
+    else {
+        [self.decider stop];
+        self.localItem.title = @"Local suggestions";
+    }
 }
 
 - (void)warmCodex {
@@ -329,7 +349,16 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.approve.hidden = YES;
 }
 
+- (void)endSuggestions {
+    self.speechSession++;
+    self.partialRevision++;
+    self.candidates = nil;
+    self.candidateApp = nil;
+}
+
 - (void)cancelWork {
+    [self endSuggestions];
+    [self.decider forget];
     [self closePlanner];
     [self.voice stop];
     [self closeChannel];
@@ -434,9 +463,45 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:
         @"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
 }
+// Use one read-only snapshot for speculative hints. Submission always
+// supplies the worker’s fresh snapshot before a result can be reused.
+- (void)prepareSuggestions {
+    if (!self.localItem.state || !self.decider.ready || [self.mode isEqual:@"preview"]) return;
+    pid_t pid = self.watch ? self.watch.owner : self.target.processIdentifier;
+    if (pid <= 0) return;
+    uint32_t window = self.watch.windowID;
+    NSUInteger session = self.speechSession;
+    NSString *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].localizedName ?: @"Preview";
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray *labels = glintCandidateLabels(pid, window);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (session != self.speechSession || !self.voice.active || !labels.count) return;
+            self.candidates = labels;
+            self.candidateApp = app;
+            [self suggest];
+        });
+    });
+}
+
+- (void)suggest {
+    NSUInteger revision = ++self.partialRevision;
+    NSString *words = self.command;
+    if (!self.candidates.count || !words.length) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 110*NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        if (revision != self.partialRevision || !self.voice.active) return;
+        NSDictionary *context = @{@"app":self.candidateApp, @"controls":self.candidates, @"request":words};
+        [self.decider predict:context guide:[self.mode isEqual:@"guide"] completion:^(NSString *target, BOOL point) {
+            if (revision != self.partialRevision || !self.voice.active || !target.length) return;
+            [self message:[@"Listening…   Possible target · " stringByAppendingString:target] settings:NO];
+        }];
+    });
+}
+
 - (void)dictate {
     if (self.voice.active) {
         [self.voice stop];
+        [self endSuggestions];
+        [self.decider forget];
         [self message:@"Microphone off. Press Return to submit." settings:NO];
         [self refresh];
         return;
@@ -445,6 +510,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self show];
     self.field.stringValue = @"";
     [self.voice start];
+    [self prepareSuggestions];
 }
 - (void)submitOrStop {
     if (self.worker) { [self stopTask]; return; }
@@ -472,6 +538,34 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)planRequest:(NSString *)context {
+    NSDictionary *request = [NSJSONSerialization JSONObjectWithData:[context dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    NSTask *worker = self.worker;
+    __block BOOL resolved = NO;
+    GlintSuggestion finish = ^(NSString *target, BOOL point) {
+        if (resolved || worker != self.worker) return;
+        resolved = YES;
+        [self.decider forget];
+        if (point && target.length) {
+            NSDictionary *plan = @{@"steps":@[@{@"action":@"find", @"target":target}]};
+            [self sendPlan:[NSJSONSerialization dataWithJSONObject:plan options:0 error:nil] error:0];
+            return;
+        }
+        NSMutableDictionary *input = request.mutableCopy;
+        if (target.length) input[@"suggestedControl"] = target;
+        NSData *bytes = [NSJSONSerialization dataWithJSONObject:input options:0 error:nil];
+        [self askPlanner:[[NSString alloc] initWithData:bytes encoding:NSUTF8StringEncoding]];
+    };
+    if (!self.decider.ready || !self.localItem.state || [self.taskMode isEqual:@"preview"]) {
+        finish(nil, NO);
+        return;
+    }
+    [self.decider predict:request guide:[self.taskMode isEqual:@"guide"] completion:finish];
+    // Never queue an extra slow inference in front of Codex.
+    if (!resolved) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250*NSEC_PER_MSEC),
+        dispatch_get_main_queue(), ^{ finish(nil, NO); });
+}
+
+- (void)askPlanner:(NSString *)context {
     NSTask *worker = self.worker;
     if (![NSUserDefaults.standardUserDefaults objectForKey:@"UseCodex"]) {
         [self askCodex];
@@ -479,6 +573,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self show];
     }
     if (!self.codexItem.state) { [self sendPlan:nil error:-1]; return; }
+    [self message:@"Planning with Codex…" settings:NO];
     [self warmCodex];
     self.planningAt = CACurrentMediaTime();
     NSData *image = self.imageItem.state && ![self.taskMode isEqual:@"preview"] ? [self.watch planningImage] : nil;
@@ -552,7 +647,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             if (!self.steps.count) {
                 CFTimeInterval now = CACurrentMediaTime();
                 NSLog(@"Glint %@ plan ready %.0f ms after submit (Codex wait %.0f ms)",
-                    self.planningAt ? @"Codex" : @"built-in", (now-self.submittedAt)*1000,
+                    self.planningAt ? @"Codex" : ([self.taskMode isEqual:@"sample"] ? @"sample" : @"local"), (now-self.submittedAt)*1000,
                     self.planningAt ? (now-self.planningAt)*1000 : 0);
                 [self closePlanner];
             }
@@ -596,6 +691,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)finish:(NSTask *)task {
     if (task != self.worker) return;
     [self drain:self.channel];
+    [self.decider forget];
     [self closePlanner];
     self.worker = nil;
     [self closeChannel];
@@ -626,7 +722,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         @9:@"Place the caret in an editable field with no selection.",
         @10:@"Confirmation expired. No action was sent.",
         @11:@"Check the app. It didn’t confirm the action.",
-        @12:@"Enable Use Codex in the menu for this request.",
+        @12:@"Choose Use Codex in the menu to plan this request.",
         @13:@"Run codex login and sign in with ChatGPT.",
         @14:@"Check your connection and Codex usage limits.",
         @15:@"Couldn’t make a supported plan. Try a simpler task.",
@@ -696,10 +792,18 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 
 - (void)runCommand {
     if (self.worker) return;
+    [self endSuggestions];
     [self.voice stop];
     [self refresh];
-    if (!self.command.length) { [self message:nil settings:NO]; return; }
-    NSString *command = self.command;
+    [self submitCommand:self.command];
+    if (!self.worker) {
+        [self.decider forget];
+        [self closePlanner];
+    }
+}
+
+- (void)submitCommand:(NSString *)command {
+    if (!command.length) { [self message:nil settings:NO]; return; }
     if ([command.lowercaseString isEqual:@"stop"]) {
         [self.watch stop];
         [self hide];
@@ -739,13 +843,21 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         if (words.length) {
             app.field.stringValue = words;
             [app warmCodex];
-        } else if (!app.voice.active) [app closePlanner];
+            [app suggest];
+        } else if (!app.voice.active) {
+            [app endSuggestions];
+            [app.decider forget];
+            [app closePlanner];
+        }
         [app message:status settings:NO];
         [app refresh];
     };
     self.voice.submit = ^{ [weakSelf runCommand]; };
     [self registerShortcut];
     [self buildMenu];
+    self.decider = [GlintDecider new];
+    self.decider.status = ^(NSString *status) { weakSelf.localItem.title = status; };
+    if (self.localItem.state) [self.decider start];
     [self buildPanel];
     self.globalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyDown |
         NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown handler:^(NSEvent *event) {
@@ -768,6 +880,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)applicationWillTerminate:(NSNotification *)note {
     if (self.globalMonitor) [NSEvent removeMonitor:self.globalMonitor];
     [self cancelWork];
+    [self.decider stop];
     [self.watch stop];
     if (_key) UnregisterEventHotKey(_key);
     if (_handler) RemoveEventHandler(_handler);

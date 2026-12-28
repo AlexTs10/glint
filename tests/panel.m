@@ -83,7 +83,7 @@ int main(int argc, char **argv) {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         if (argc == 5 && !strcmp(argv[1], "--task")) return reviewSample();
-        [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@NO}];
+        [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@NO, @"DisableLocalSuggestions":@(!getenv("GLINT_TEST_JEV"))}];
         Glint *app = [Glint new];
         NSApp.delegate = app;
         [NSApp finishLaunching];
@@ -113,7 +113,9 @@ int main(int argc, char **argv) {
         render(app.panel.contentView, @"dark.png");
         [(NSTextView *)app.field.currentEditor doCommandBySelector:@selector(insertNewline:)];
         waitForWorker(app);
-        assert([app.note.stringValue containsString:@"Copy Link"] && app.steps.count == 2);
+        // No keyword bypass. With no Codex and no preview controls, the old
+        // hardwired Share → Copy Link example must not make its own plan.
+        assert([app.note.stringValue containsString:@"Use Codex"] && !app.steps.count);
         app.mode = @"background";
         render(app.panel.contentView, @"warning.png");
         input(app, @"demo");
@@ -137,6 +139,7 @@ int main(int argc, char **argv) {
         assert(app.steps.count == 2 && app.currentStep == 1);
         testVoice();
         testPlanner(app);
+        testDecider(app);
         testSession(app);
         [app applicationWillTerminate:[NSNotification notificationWithName:NSApplicationWillTerminateNotification object:NSApp]];
         puts("Panel tests passed.");

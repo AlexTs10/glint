@@ -1,5 +1,6 @@
 #import "../mac.m"
 #import "../planner.m"
+#import "../decision.m"
 #import "../watch.m"
 
 // In the child test process, exercise the real outline and review socket
@@ -130,6 +131,7 @@ static void testSession(Glint *app) {
 // Feed only synthetic events through the real request and response validators.
 @interface ScriptedPlanner : GlintPlanner
 @property(nonatomic, strong) NSMutableArray *script;
+@property(nonatomic, copy) NSDictionary *submittedContext;
 @end
 @implementation ScriptedPlanner
 - (void)prepare {}
@@ -138,7 +140,13 @@ static void testSession(Glint *app) {
     if (event) [self.script removeObjectAtIndex:0];
     return event;
 }
-- (BOOL)send:(NSDictionary *)message { return YES; }
+- (BOOL)send:(NSDictionary *)message {
+    if ([message[@"method"] isEqual:@"turn/start"] && [message[@"params"][@"input"] count]) {
+        NSString *text = message[@"params"][@"input"][0][@"text"];
+        self.submittedContext = [NSJSONSerialization JSONObjectWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    }
+    return YES;
+}
 @end
 
 static ScriptedPlanner *scripted(NSString *account, BOOL isolated, NSString *status, NSString *verb) {
@@ -193,4 +201,112 @@ static void testPlanner(Glint *app) {
     }
     app.codexItem.state = NSControlStateValueOff;
     app.mode = @"background";
+}
+
+static NSDictionary *planOverSocket(Glint *app, NSDictionary *context, NSString *mode) {
+    int fds[2];
+    assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, fds));
+    app.worker = [NSTask new];
+    app.channel = [[NSFileHandle alloc] initWithFileDescriptor:fds[0] closeOnDealloc:YES];
+    app.taskMode = mode;
+    NSData *request = [NSJSONSerialization dataWithJSONObject:context options:0 error:nil];
+    [app planRequest:[[NSString alloc] initWithData:request encoding:NSUTF8StringEncoding]];
+    for (int i=0; i<100 && app.planner; i++) pump(.01);
+    struct timeval limit = {2,0};
+    setsockopt(fds[1], SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
+    int32_t n;
+    assert(recv(fds[1], &n, sizeof(n), MSG_WAITALL) == sizeof(n) && n > 0 && n < 1024);
+    NSMutableData *data = [NSMutableData dataWithLength:n];
+    assert(recv(fds[1], data.mutableBytes, n, MSG_WAITALL) == n);
+    NSDictionary *plan = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    close(fds[1]);
+    [app cancelWork];
+    return plan;
+}
+
+// Simulate a cached prediction and check what actually reaches a Codex turn.
+static void testHandoff(Glint *app, NSDictionary *context, NSDictionary *prediction, NSString *hint) {
+    GlintDecider *previous = app.decider;
+    NSInteger enabled = app.localItem.state;
+    app.localItem.state = NSControlStateValueOn;
+    app.codexItem.state = NSControlStateValueOn;
+    app.decider = [GlintDecider new];
+    app.decider.ready = YES;
+    app.decider.context = context;
+    app.decider.answer = prediction;
+    ScriptedPlanner *planner = scripted(@"chatgpt", YES, @"completed", @"find");
+    app.planner = planner;
+    NSDictionary *plan = planOverSocket(app, context, @"background");
+    assert(([plan isEqual:@{@"steps":@[@{@"action":@"find",@"target":@"Find"}]}]));
+    NSMutableDictionary *expected = context.mutableCopy;
+    if (hint) expected[@"suggestedControl"] = hint;
+    assert([planner.submittedContext isEqual:expected]);
+    app.decider = previous;
+    app.localItem.state = enabled;
+    app.codexItem.state = NSControlStateValueOff;
+}
+
+static void testDecider(Glint *app) {
+    NSArray *controls = @[@"Save", @"Share", @"New", @"Delete", @"Search", @"Print"];
+    NSDictionary *click = @{@"app":@"Notes", @"request":@"Click Share", @"controls":controls};
+    assert(usable(click));
+    assert(!usable(@{@"controls":@[]}));
+    assert(!usable(@{@"controls":@[@"Save", @"SAVE"]}));
+    NSDictionary *likely = @{@"index":@1, @"probability":@.95, @"intent":@"click", @"confidence":@.92};
+    interpret(likely, controls, NO, ^(NSString *label, BOOL point) {
+        assert([label isEqual:@"Share"] && !point);
+    });
+    interpret(likely, controls, YES, ^(NSString *label, BOOL point) {
+        assert([label isEqual:@"Share"] && point);
+    });
+    for (NSDictionary *bad in @[@{@"index":@8}, @{@"intent":@"plan"}, @{@"confidence":@.2},
+                                @{@"probability":@.1}, @{@"intent":@"type"}]) {
+        NSMutableDictionary *r = likely.mutableCopy;
+        [r addEntriesFromDictionary:bad];
+        interpret(r, controls, YES, ^(NSString *label, BOOL point) { assert(!label && !point); });
+    }
+    testHandoff(app, click, likely, @"Share");
+    testHandoff(app, click, @{}, nil);
+    testHandoff(app, click, nil, nil); // A pending prediction times out.
+    if (!getenv("GLINT_TEST_JEV")) return;
+    for (int i=0; i<400 && !app.decider.ready; i++) pump(.05);
+    assert(app.decider.ready);
+    [app show];
+    app.mode = @"guide";
+    app.candidates = controls;
+    app.candidateApp = @"Notes";
+    [app.voice setValue:@YES forKey:@"active"];
+    [app.voice transcript:@"Click Save" final:NO];
+    pump(.13);
+    CFTimeInterval correctedAt = CACurrentMediaTime();
+    [app.voice transcript:@"Click Share" final:NO];
+    for (int i=0; i<32 && ![app.note.stringValue containsString:@"Share"]; i++) pump(.015);
+    assert(app.voice.active && !app.worker && [app.note.stringValue containsString:@"Share"]);
+    NSLog(@"Corrected partial to Jev hint %.0f ms", (CACurrentMediaTime()-correctedAt)*1000);
+    [app.voice stop];
+    [app endSuggestions];
+    __block BOOL called = NO;
+    [app.decider predict:click guide:NO completion:^(NSString *target, BOOL point) {
+        assert([target isEqual:@"Share"] && !point);
+        called = YES;
+    }];
+    assert(called); // Synchronous reuse for an unchanged transcript and controls.
+    NSDictionary *plan = planOverSocket(app, click, @"guide");
+    assert(([plan isEqual:@{@"steps":@[@{@"action":@"find",@"target":@"Share"}]}]));
+    NSMutableDictionary *changed = click.mutableCopy;
+    changed[@"controls"] = @[@"Save", @"New", @"Delete"];
+    called = NO;
+    [app.decider predict:changed guide:YES completion:^(NSString *target, BOOL point) {
+        assert(![target isEqual:@"Share"]);
+        called = YES;
+    }];
+    assert(!called);
+    for (int i=0; i<100 && !called; i++) pump(.02);
+    assert(called);
+    [app.decider predict:click guide:NO completion:^(NSString *t, BOOL p) { assert(0); }];
+    [app cancelWork];
+    pump(.3);
+    assert(!app.worker && app.approve.hidden);
+    app.mode = @"background";
+    puts("Live Jev correction, cache, read-only plan, target changes and cancellation passed.");
 }

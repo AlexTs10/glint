@@ -1,6 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "review.h"
+#import "decision.h"
 
 #import "mark.h"
 
@@ -113,21 +114,25 @@ static id attribute(id element, NSString *name) {
     return CFBridgingRelease(value);
 }
 
-static id currentWindow(void) {
-    if (!background && !inFront()) return nil;
-    id app = CFBridgingRelease(AXUIElementCreateApplication(owner));
+static id readWindow(pid_t pid, CGWindowID selection, BOOL allowBackground) {
+    id app = CFBridgingRelease(AXUIElementCreateApplication(pid));
     AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app, 0.15);
-    if (watched && background) {
+    if (selection && allowBackground) {
         NSArray *windows = visibleWindows();
         id available = attribute(app, @"AXWindows");
         if (![available isKindOfClass:NSArray.class]) return nil;
         for (id window in available) {
-            if (matchesWindow(windows, boundsOf(window), owner, watched, NO)) return window;
+            if (matchesWindow(windows, boundsOf(window), pid, selection, NO)) return window;
         }
         return nil;
     }
     id window = attribute(app, @"AXFocusedWindow");
     return window ?: attribute(app, @"AXMainWindow");
+}
+
+static id currentWindow(void) {
+    if (!background && !inFront()) return nil;
+    return readWindow(owner, watched, background);
 }
 
 static NSString *nameOf(id element) {
@@ -223,33 +228,59 @@ int32_t glint_begin(uint32_t pid, uint32_t selected, const uint8_t *mode, size_t
     }
 }
 
+static int32_t collectControls(id window, NSMutableArray *items, NSMutableArray *names) {
+    NSSet *roles = [NSSet setWithArray:@[@"AXButton", @"AXCheckBox", @"AXRadioButton",
+                                          @"AXPopUpButton", @"AXLink", @"AXMenuButton", @"AXMenuItem"]];
+    NSMutableArray *nodes = [NSMutableArray arrayWithObject:window];
+    double deadline = NSProcessInfo.processInfo.systemUptime + 2.0;
+    for (NSUInteger i = 0; i < nodes.count; ++i) {
+        if (NSProcessInfo.processInfo.systemUptime > deadline) return -3;
+        id node = nodes[i];
+        NSString *role = attribute(node, @"AXRole");
+        if (!role || [role isEqual:@"AXTextField"] || [role isEqual:@"AXTextArea"]) continue;
+        if ([roles containsObject:role]) {
+            NSString *label = nameOf(node);
+            if (label.length && [label lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= 1024) {
+                [items addObject:node];
+                [names addObject:label];
+            }
+            // Buttons can expose a newly opened menu among their children.
+        }
+        NSArray *children = attribute(node, @"AXChildren");
+        if (![children isKindOfClass:NSArray.class]) continue;
+        if (children.count > 1200 - nodes.count) return -3;
+        [nodes addObjectsFromArray:children];
+    }
+    return (int32_t)names.count;
+}
+
+static NSArray<NSString *> *planningLabels(NSArray<NSString *> *controls) {
+    NSMutableArray *names = [NSMutableArray array];
+    for (NSString *label in controls) {
+        if (label.length <= 120) [names addObject:label];
+        if (names.count == 150) break;
+    }
+    return names.copy;
+}
+
+// The panel reads a separate snapshot on a background queue for partial
+// transcripts. Only the worker below retains live controls for execution.
+NSArray<NSString *> *glintCandidateLabels(pid_t pid, uint32_t selection) {
+    if (pid <= 0 || !AXIsProcessTrusted()) return nil;
+    id window = readWindow(pid, selection, YES);
+    if (!window) return nil;
+    NSMutableArray *names = [NSMutableArray array];
+    if (collectControls(window, nil, names) < 1) return nil;
+    return planningLabels(names);
+}
+
 int32_t glint_rescan(void) {
     @autoreleasepool {
         if (sample) return 1;
         if (!sameWindow()) return -2;
-        NSSet *roles = [NSSet setWithArray:@[@"AXButton", @"AXCheckBox", @"AXRadioButton",
-                                              @"AXPopUpButton", @"AXLink", @"AXMenuButton", @"AXMenuItem"]];
-        NSMutableArray *nodes = [NSMutableArray arrayWithObject:focusedWindow];
         NSMutableArray *items = [NSMutableArray array], *names = [NSMutableArray array];
-        double deadline = NSProcessInfo.processInfo.systemUptime + 2.0;
-        for (NSUInteger i = 0; i < nodes.count; ++i) {
-            if (NSProcessInfo.processInfo.systemUptime > deadline) return -3;
-            id node = nodes[i];
-            NSString *role = attribute(node, @"AXRole");
-            if (!role || [role isEqual:@"AXTextField"] || [role isEqual:@"AXTextArea"]) continue;
-            if ([roles containsObject:role]) {
-                NSString *label = nameOf(node);
-                if (label.length && [label lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <= 1024) {
-                    [items addObject:node];
-                    [names addObject:label];
-                }
-                // Buttons can expose a newly opened menu among their children.
-            }
-            NSArray *children = attribute(node, @"AXChildren");
-            if (![children isKindOfClass:NSArray.class]) continue;
-            if (children.count > 1200 - nodes.count) return -3;
-            [nodes addObjectsFromArray:children];
-        }
+        int32_t count = collectControls(focusedWindow, items, names);
+        if (count < 0) return count;
         if (!sameWindow()) return -2;
         elements = items;
         labels = names;
@@ -270,11 +301,7 @@ int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t cap
         if (focusedWindow && glint_rescan() < 0) return 0;
         NSString *goal = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
         NSString *app = focusedWindow ? [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName : nil;
-        NSMutableArray *names = [NSMutableArray array];
-        for (NSString *label in labels) {
-            if (label.length <= 120) [names addObject:label];
-            if (names.count == 150) break;
-        }
+        NSArray *names = planningLabels(labels);
         NSDictionary *request = @{@"request":goal, @"app":app ?: @"Preview", @"controls":names};
         NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
         if (!data || data.length > 131072 || (focusedWindow && !sameWindow())) return 0;

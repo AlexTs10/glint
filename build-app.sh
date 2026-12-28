@@ -8,6 +8,7 @@ contents="$tmp/Glint.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$tmp/Glint.iconset"
 blood build -o ./glint
 cp ./glint "$contents/MacOS/Glint"
+cp decision/decide.py "$contents/Resources/decide.py"
 cp packaging/Info.plist "$contents/Info.plist"
 plutil -lint "$contents/Info.plist"
 clang -fobjc-arc -framework AppKit packaging/icon.m -o "$tmp/icon"
