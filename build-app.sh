@@ -36,7 +36,7 @@ if [ -e "$app" ]; then
     test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = dev.glint.commandbar
     # macOS remembers the old build's designated requirement for privacy grants.
     # An ad hoc build has a per-build hash and needs a one-time migration.
-    old=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')
+    old=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^# //;s/^designated => //p')
     case "$old" in
         'cdhash '*) ;;
         '') echo "Could not verify the existing Glint signature." >&2; exit 1 ;;
