@@ -46,11 +46,35 @@ static void waitForWorker(Glint *app) {
 
 #import "session.h"
 
+@interface GlintVoice (Test)
+- (void)transcript:(NSString *)text final:(BOOL)final;
+@end
+
+static void testVoice(void) {
+    GlintVoice *voice = [GlintVoice new];
+    __block int submitted = 0;
+    __block NSString *words;
+    voice.changed = ^(NSString *text, NSString *status) { words = text; };
+    voice.submit = ^{ submitted++; };
+    // Exercise the same recognizer callbacks without starting the microphone.
+    [voice setValue:@YES forKey:@"active"];
+    [voice transcript:@"find" final:NO];
+    [voice transcript:@"find Share" final:YES];
+    pump(.08);
+    assert([words isEqual:@"find Share"] && submitted == 1 && !voice.active);
+    [voice setValue:@YES forKey:@"active"];
+    [voice transcript:@"cancel" final:YES];
+    [voice stop];
+    pump(.08);
+    assert(submitted == 1);
+}
+
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        if (argc == 4 && !strcmp(argv[1], "--bar-find")) return reviewSample();
+        if (argc == 5 && !strcmp(argv[1], "--task")) return reviewSample();
         Glint *app = [Glint new];
         NSApp.delegate = app;
         [NSApp finishLaunching];
@@ -68,14 +92,20 @@ int main(int argc, char **argv) {
         pressShortcut();
         assert(app.panel.keyWindow && app.field.currentEditor);
         NSLog(@"Warm shortcut to key window %.2f ms", (CACurrentMediaTime()-start)*1000);
-        input(app, @"click Save");
+        [app fold];
+        assert(app.compact && app.panel.visible);
+        render(app.panel.contentView, @"compact.png");
+        [app show];
+        app.mode = @"preview";
+        input(app, @"Find the Share button and copy the link");
         assert(app.submit.enabled);
         app.panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
         pump(.15);
         render(app.panel.contentView, @"dark.png");
         [(NSTextView *)app.field.currentEditor doCommandBySelector:@selector(insertNewline:)];
         waitForWorker(app);
-        assert([app.note.stringValue containsString:@"highlight"]);
+        assert([app.note.stringValue containsString:@"Copy Link"] && app.steps.count == 2);
+        app.mode = @"background";
         render(app.panel.contentView, @"warning.png");
         input(app, @"demo");
         assert(app.note.hidden);
@@ -90,8 +120,13 @@ int main(int argc, char **argv) {
         pump(.15);
         assert([app.note.stringValue containsString:@"demo"]);
         [app demo];
+        pump(.68);
+        assert(app.worker);
+        render(app.panel.contentView, @"working.png");
         waitForWorker(app);
-        assert(!app.panel.visible);
+        assert(app.panel.visible && [app.note.stringValue containsString:@"Demo complete"]);
+        assert(app.steps.count == 2 && app.currentStep == 1);
+        testVoice();
         testSession(app);
         [app applicationWillTerminate:[NSNotification notificationWithName:NSApplicationWillTerminateNotification object:NSApp]];
         puts("Panel tests passed.");

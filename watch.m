@@ -4,7 +4,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 @interface GlintWatch () <SCContentSharingPickerObserver, SCStreamDelegate, SCStreamOutput>
-@property(nonatomic, strong) id pending;
+@property(nonatomic, strong) id pending, latestPixels;
 @property(nonatomic) BOOL scheduled;
 @property(nonatomic) pid_t owner;
 @property(nonatomic) CGWindowID windowID;
@@ -53,6 +53,7 @@
     self.owner = 0;
     [self.panel orderOut:nil];
     self.preview.layer.contents = nil;
+    self.latestPixels = nil;
     self.panel = nil;
     self.context = nil;
     [stream stopCaptureWithCompletionHandler:nil];
@@ -203,7 +204,20 @@
         [self display:(__bridge CVPixelBufferRef)latest];
     });
 }
+// Render for the model only on explicit request. No frame history or disk cache.
+- (NSData *)planningImage {
+    if (!self.ready || !self.latestPixels) return nil;
+    CIImage *frame = [CIImage imageWithCVPixelBuffer:(__bridge CVPixelBufferRef)self.latestPixels];
+    CGImageRef image = [self.context createCGImage:frame fromRect:frame.extent];
+    if (!image) return nil;
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithCGImage:image];
+    CGImageRelease(image);
+    return [bitmap representationUsingType:NSBitmapImageFileTypeJPEG
+                               properties:@{NSImageCompressionFactor:@.8}];
+}
+
 - (void)display:(CVPixelBufferRef)pixels {
+    self.latestPixels = (__bridge id)pixels;
     CIImage *frame = pixels ? [CIImage imageWithCVPixelBuffer:pixels] : nil;
     if (frame) {
         // Only render the preview at display resolution.

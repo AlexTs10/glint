@@ -1,6 +1,8 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "review.h"
+#import "planner.h"
+#import "mark.h"
 
 // One short-lived, main-thread session. Live controls are never NSButtons.
 static NSPanel *sample;
@@ -10,6 +12,19 @@ static NSArray<NSString *> *labels;
 static id focusedWindow;
 static pid_t owner;
 static CGWindowID watched;
+static BOOL background, driving, mayAct, session;
+static NSPoint lastSpot;
+static BOOL matchesWindow(NSArray *, CGRect, pid_t, CGWindowID, BOOL);
+static CGRect boundsOf(id element);
+static NSArray *visibleWindows(void);
+
+uint8_t glint_event(const uint8_t *bytes, size_t count) {
+    return glintWrite(STDOUT_FILENO, bytes, count) && glintSend(STDOUT_FILENO, '\n');
+}
+
+static BOOL inFront(void) {
+    return NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == owner;
+}
 
 static void displayFor(double seconds) {
     NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
@@ -37,6 +52,15 @@ static NSPanel *panel(NSRect rect) {
 @interface Demo : NSObject
 @end
 @implementation Demo
++ (void)share:(NSButton *)sender {
+    if ([sender.title isEqual:@"Share"]) {
+        sender.title = @"Copy Link";
+        sender.frame = NSOffsetRect(sender.frame,145,-38);
+    } else {
+        sender.title = @"Copied";
+        sender.enabled = NO;
+    }
+}
 + (void)toggle:(NSButton *)sender {
     NSView *line = [sample.contentView viewWithTag:sender == buttons[0] ? 10 : 11];
     if (!line) return;
@@ -90,10 +114,20 @@ static id attribute(id element, NSString *name) {
 }
 
 static id currentWindow(void) {
-    if (NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != owner) return nil;
+    if (!background && !inFront()) return nil;
     id app = CFBridgingRelease(AXUIElementCreateApplication(owner));
     AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app, 0.15);
-    return attribute(app, @"AXFocusedWindow");
+    if (watched && background) {
+        NSArray *windows = visibleWindows();
+        id available = attribute(app, @"AXWindows");
+        if (![available isKindOfClass:NSArray.class]) return nil;
+        for (id window in available) {
+            if (matchesWindow(windows, boundsOf(window), owner, watched, NO)) return window;
+        }
+        return nil;
+    }
+    id window = attribute(app, @"AXFocusedWindow");
+    return window ?: attribute(app, @"AXMainWindow");
 }
 
 static NSString *nameOf(id element) {
@@ -121,7 +155,7 @@ static CGRect boundsOf(id element) {
 
 // Public AX has no reliable CGWindowID attribute. Require a unique geometry
 // match and the frontmost normal window of this PID. Refuse overlapping twins.
-static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID selected) {
+static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID selected, BOOL requireFront) {
     if (CGRectIsNull(frame) || CGRectIsEmpty(frame) || !selected || pid <= 0) return NO;
     NSUInteger matches = 0;
     CGWindowID front = 0;
@@ -131,7 +165,7 @@ static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID 
             [info[(id)kCGWindowAlpha] doubleValue] <= 0) continue;
         CGWindowID number = [info[(id)kCGWindowNumber] unsignedIntValue];
         if (!front) front = number;
-        if (front != selected) return NO;
+        if (requireFront && front != selected) return NO;
         CGRect rect;
         if (!info[(id)kCGWindowBounds] || !CGRectMakeWithDictionaryRepresentation(
                 (__bridge CFDictionaryRef)info[(id)kCGWindowBounds], &rect))
@@ -145,11 +179,12 @@ static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID 
     return matches == 1;
 }
 
-static BOOL matchesWatch(void) {
-    if (!watched) return YES;
-    NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(
+static NSArray *visibleWindows(void) {
+    return CFBridgingRelease(CGWindowListCopyWindowInfo(
         kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
-    return matchesWindow(windows, boundsOf(focusedWindow), owner, watched);
+}
+static BOOL matchesWatch(void) {
+    return !watched || matchesWindow(visibleWindows(), boundsOf(focusedWindow), owner, watched, !background);
 }
 
 static BOOL sameWindow(void) {
@@ -162,19 +197,38 @@ static int32_t bindWindow(uint32_t expectedOwner, uint32_t selected) {
     if (!AXIsProcessTrusted()) return -1;
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-    owner = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-    if (expectedOwner && expectedOwner != (uint32_t)owner) return -2;
+    owner = expectedOwner ?: NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+    if (owner <= 0) return -2;
     focusedWindow = currentWindow();
     return focusedWindow && matchesWatch() ? 1 : -2;
 }
 
-int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
+int32_t glint_begin(uint32_t pid, uint32_t selected, const uint8_t *mode, size_t size) {
     @autoreleasepool {
-        int32_t bound = bindWindow(expectedOwner, selected);
-        if (bound < 0) return bound;
+        NSString *name = [[NSString alloc] initWithBytes:mode length:size encoding:NSUTF8StringEncoding];
+        session = YES;
+        driving = [name isEqual:@"drive"];
+        background = !driving;
+        mayAct = driving || [name isEqual:@"background"];
+        if ([name isEqual:@"sample"]) {
+            if (glint_demo() != 2) return -2;
+            buttons[0].title = @"Share";
+            buttons[0].action = @selector(share:);
+            buttons[1].hidden = YES;
+            [sample setFrameOrigin:NSMakePoint(NSMinX(NSScreen.mainScreen.visibleFrame) + 60,
+                                              NSMidY(NSScreen.mainScreen.visibleFrame) - 100)];
+            return 1;
+        }
+        return bindWindow(pid, selected);
+    }
+}
 
+int32_t glint_rescan(void) {
+    @autoreleasepool {
+        if (sample) return 1;
+        if (!sameWindow()) return -2;
         NSSet *roles = [NSSet setWithArray:@[@"AXButton", @"AXCheckBox", @"AXRadioButton",
-                                              @"AXPopUpButton", @"AXLink", @"AXMenuButton"]];
+                                              @"AXPopUpButton", @"AXLink", @"AXMenuButton", @"AXMenuItem"]];
         NSMutableArray *nodes = [NSMutableArray arrayWithObject:focusedWindow];
         NSMutableArray *items = [NSMutableArray array], *names = [NSMutableArray array];
         double deadline = NSProcessInfo.processInfo.systemUptime + 2.0;
@@ -189,7 +243,7 @@ int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
                     [items addObject:node];
                     [names addObject:label];
                 }
-                continue;
+                // Buttons can expose a newly opened menu among their children.
             }
             NSArray *children = attribute(node, @"AXChildren");
             if (![children isKindOfClass:NSArray.class]) continue;
@@ -200,6 +254,37 @@ int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
         elements = items;
         labels = names;
         return (int32_t)items.count;
+    }
+}
+
+int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
+    @autoreleasepool {
+        int32_t bound = bindWindow(expectedOwner, selected);
+        return bound < 0 ? bound : glint_rescan();
+    }
+}
+
+int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t capacity) {
+    @autoreleasepool {
+        if (!glintCloudEnabled()) return -1;
+        if (glint_rescan() < 0) return 0;
+        NSString *goal = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
+        NSString *app = [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName;
+        NSMutableData *image = nil;
+        if (watched) {
+            struct timeval deadline = {3,0};
+            setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline));
+            uint32_t length;
+            if (!glint_event((const uint8_t *)"F", 1) ||
+                recv(STDOUT_FILENO,&length,sizeof(length),MSG_WAITALL) != sizeof(length) ||
+                length > 4000000) return 0;
+            if (length) {
+                image = [NSMutableData dataWithLength:length];
+                if (recv(STDOUT_FILENO,image.mutableBytes,length,MSG_WAITALL) != length) return 0;
+            }
+        }
+        if (!sameWindow()) return 0;
+        return glintCloudPlan(goal, labels, app ?: @"App", image, out, capacity);
     }
 }
 
@@ -217,7 +302,7 @@ uint64_t glint_label(uint64_t index, uint8_t *out, size_t cap) {
 static NSRect screenRect(id element) {
     CGRect bounds = boundsOf(element);
     if (CGRectIsNull(bounds)) return NSZeroRect;
-    if (watched && !CGRectContainsRect(boundsOf(focusedWindow), bounds)) return NSZeroRect;
+    if ((watched || session) && !CGRectContainsRect(boundsOf(focusedWindow), bounds)) return NSZeroRect;
     CGFloat top = NSMaxY(NSScreen.screens.firstObject.frame);
     bounds.origin.y = top - CGRectGetMaxY(bounds);
     for (NSScreen *screen in NSScreen.screens)
@@ -241,6 +326,27 @@ static NSPanel *glintOutline(NSRect rect) {
     ring.contentView.layer.borderWidth = 3;
     ring.contentView.layer.cornerRadius = 10;
     [ring orderFrontRegardless];
+    NSPanel *cursor = panel(NSMakeRect(0,0,30,30));
+    NSImageView *icon = [NSImageView imageViewWithImage:wing(22, NO)];
+    icon.frame = cursor.contentView.bounds;
+    [cursor.contentView addSubview:icon];
+    cursor.contentView.layer.backgroundColor = NSColor.whiteColor.CGColor;
+    cursor.contentView.layer.cornerRadius = 15;
+    cursor.hasShadow = YES;
+    cursor.level = ring.level + 1;
+    NSPoint goal = NSMakePoint(NSMaxX(rect)-8, NSMinY(rect)-16);
+    NSPoint start = NSEqualPoints(lastSpot, NSZeroPoint) ? NSMakePoint(goal.x+55,goal.y+45) : lastSpot;
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) start = goal;
+    [cursor setFrameOrigin:start];
+    [ring addChildWindow:cursor ordered:NSWindowAbove];
+    [cursor orderFrontRegardless];
+    if (!NSEqualPoints(start, goal)) {
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+            context.duration = .19;
+            [cursor.animator setFrameOrigin:goal];
+        } completionHandler:nil];
+    }
+    lastSpot = goal;
     return ring;
 }
 
@@ -254,10 +360,11 @@ int32_t glint_point(uint64_t index) {
             rect = liveRect(index);
         }
         if (NSIsEmptyRect(rect)) return 0;
+        if (!sample && !inFront()) return 2;
         NSPanel *ring = glintOutline(rect);
         for (int i = 0; i < 12; i++) {
             displayFor(0.15);
-            if (!sample && !NSEqualRects(rect, liveRect(index))) {
+            if (!sample && (!inFront() || !NSEqualRects(rect, liveRect(index)))) {
                 [ring orderOut:nil];
                 return 0;
             }
@@ -282,10 +389,10 @@ int32_t glint_toggle(uint64_t index, const uint8_t *expected, size_t length) {
 // The worker retains the actual AX object during review. A new search with
 // the same text cannot silently substitute a different control.
 static uint8_t review(char action, NSRect rect, BOOL (^valid)(void)) {
-    if (!watched || NSIsEmptyRect(rect) || !valid()) return 4;
-    NSPanel *ring = glintOutline(rect);
+    if (!mayAct || NSIsEmptyRect(rect) || !valid()) return 4;
+    NSPanel *ring = inFront() || sample ? glintOutline(rect) : nil;
     uint8_t result = 10;
-    if (glintSend(STDOUT_FILENO, action)) {
+    if (glint_event((const uint8_t *)&action, 1)) {
         double until = NSProcessInfo.processInfo.systemUptime + 12;
         while (NSProcessInfo.processInfo.systemUptime < until) {
             displayFor(.08);
@@ -293,6 +400,7 @@ static uint8_t review(char action, NSRect rect, BOOL (^valid)(void)) {
             ssize_t n = recv(STDOUT_FILENO, &choice, 1, MSG_DONTWAIT);
             if (!n || (n < 0 && errno != EAGAIN && errno != EINTR)) break;
             if (!valid()) { result = 4; break; }
+            if (!sample && background && !inFront() && ring) { [ring orderOut:nil]; ring = nil; }
             if (n == 1) {
                 if (choice == GlintApprove && NSProcessInfo.processInfo.systemUptime < until) result = 0;
                 break;
@@ -311,9 +419,38 @@ static BOOL belongsToTarget(id element) {
         pid == owner && [attribute(element, @"AXEnabled") boolValue] && sameWindow();
 }
 
+// Drive only moves the real pointer to the verified element. Activation
+// still uses AXPress so a stale coordinate can never click another window.
+static BOOL driveTo(NSRect rect, BOOL (^valid)(void)) {
+    if (!driving) return YES;
+    CGPoint goal = CGPointMake(NSMidX(rect), NSMaxY(NSScreen.screens.firstObject.frame)-NSMidY(rect));
+    NSPoint p = NSEvent.mouseLocation;
+    CGPoint origin = CGPointMake(p.x, NSMaxY(NSScreen.screens.firstObject.frame)-p.y);
+    for (int i = 1; i <= 10; i++) {
+        if (!inFront() || NSEvent.pressedMouseButtons) return NO;
+        double t = i / 10.0;
+        CGPoint next = CGPointMake(origin.x+(goal.x-origin.x)*t, origin.y+(goal.y-origin.y)*t);
+        if (CGWarpMouseCursorPosition(next) != kCGErrorSuccess) return NO;
+        displayFor(.014);
+        NSPoint now = NSEvent.mouseLocation;
+        if (hypot(now.x-next.x, NSMaxY(NSScreen.screens.firstObject.frame)-now.y-next.y) > 4) return NO;
+    }
+    return valid();
+}
+
 uint8_t glint_press(uint64_t index) {
     @autoreleasepool {
-        if (!watched || index >= elements.count) return 4;
+        if (sample && session && index == 0) {
+            NSButton *b = buttons[0];
+            BOOL first = [b.title isEqual:@"Share"];
+            NSPanel *ring = glintOutline([sample convertRectToScreen:b.frame]);
+            displayFor(.62);
+            [ring orderOut:nil];
+            [b performClick:nil];
+            displayFor(.32);
+            return [b.title isEqual:(first ? @"Copy Link" : @"Copied")] ? 0 : 11;
+        }
+        if (!mayAct || index >= elements.count) return 4;
         id button = elements[index];
         NSString *role = attribute(button, @"AXRole");
         NSRect rect = liveRect(index);
@@ -324,9 +461,19 @@ uint8_t glint_press(uint64_t index) {
         };
         uint8_t code = review(GlintPress, rect, valid);
         if (code) return code;
-        if (!valid()) return 4;
+        if (!valid() || !driveTo(rect, valid)) return 4;
+        BOOL copy = [labels[index] caseInsensitiveCompare:@"Copy Link"] == NSOrderedSame;
+        NSInteger before = copy ? NSPasteboard.generalPasteboard.changeCount : 0;
         AXError error = AXUIElementPerformAction((__bridge AXUIElementRef)button, kAXPressAction);
-        return error == kAXErrorSuccess ? 0 : 11;
+        if (error != kAXErrorSuccess) return 11;
+        if (copy) {
+            for (int i = 0; i < 15; ++i) {
+                if (NSPasteboard.generalPasteboard.changeCount != before) return 0;
+                displayFor(.06);
+            }
+            return 16;
+        }
+        return 0;
     }
 }
 
@@ -350,11 +497,10 @@ static BOOL editable(id field, CFRange *selection) {
 
 uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *bytes, size_t count) {
     @autoreleasepool {
-        if (!selected || !expectedOwner || !count || count > 4096) return 9;
+        if (!mayAct || !expectedOwner || !count || count > 4096) return 9;
         NSString *text = [[NSString alloc] initWithBytes:bytes length:count encoding:NSUTF8StringEncoding];
         if (!text || [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return 9;
-        int32_t bound = bindWindow(expectedOwner, selected);
-        if (bound < 0) return bound == -1 ? 3 : 4;
+        if (expectedOwner != (uint32_t)owner || selected != watched || !sameWindow()) return 4;
         id field = focusedField();
         CFRange caret;
         if (!field || !editable(field, &caret)) return 9;

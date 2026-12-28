@@ -23,6 +23,7 @@
             if (mods & NSEventModifierFlagShift) [undo redo]; else [undo undo];
             return YES;
         }
+        if ([key isEqual:@"d"]) { [NSApp sendAction:NSSelectorFromString(@"dictate") to:self.delegate from:self]; return YES; }
         if ([key isEqual:@"q"]) { [NSApp terminate:nil]; return YES; }
         if (commands[key] && mods == NSEventModifierFlagCommand)
             return [NSApp sendAction:NSSelectorFromString(commands[key]) to:self.firstResponder from:self];
@@ -31,24 +32,42 @@
 }
 @end
 
+#import "voice.h"
+#import "planner.h"
+
 @interface Glint : NSObject <NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate>
 @property(strong) GlintPanel *panel;
 @property(strong) NSStatusItem *status;
 @property(strong) NSTextField *field, *note;
-@property(strong) NSButton *submit, *settings;
-@property(strong) NSProgressIndicator *spinner;
+@property(strong) NSButton *submit, *settings, *mic, *approve, *expand, *options;
 @property(strong) NSTask *worker;
 @property(strong) GlintWatch *watch;
-@property(strong) NSMenuItem *watchItem;
-@property(strong) NSButton *approve;
+@property(strong) NSMenuItem *watchItem, *imageItem;
 @property(strong) NSFileHandle *channel;
+@property(strong) dispatch_source_t source;
+@property(strong) NSMutableData *incoming;
+@property(strong) NSMutableArray<NSString *> *steps;
 @property(strong) NSURL *executable;
 @property(strong) NSRunningApplication *target;
+@property(strong) GlintVoice *voice;
+@property(strong) id globalMonitor;
+@property(copy) NSString *mode, *taskMode;
+@property BOOL compact, inMenu, reviewing;
+@property NSInteger currentStep;
+@property NSTimeInterval escapeTime;
 @property EventHotKeyRef key;
 @property EventHandlerRef handler;
 @property(copy) NSString *shortcut;
 - (void)toggle;
+- (void)runCommand;
+- (void)dictate;
 @end
+
+static NSImage *glyph(NSString *name, CGFloat size) {
+    NSImage *symbol = [NSImage imageWithSystemSymbolName:name accessibilityDescription:nil];
+    return [symbol imageWithSymbolConfiguration:
+        [NSImageSymbolConfiguration configurationWithPointSize:size weight:NSFontWeightMedium]];
+}
 
 static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) {
     EventHotKeyID key;
@@ -79,18 +98,83 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Glint"];
     NSString *title = self.shortcut ? [@"Show Glint     " stringByAppendingString:self.shortcut] : @"Show Glint";
     [menu addItemWithTitle:title action:@selector(show) keyEquivalent:@""].target = self;
-    self.watchItem = [menu addItemWithTitle:@"Watch Window…" action:@selector(toggleWatch) keyEquivalent:@""];
+    [menu addItemWithTitle:@"Try Share Demo" action:@selector(demo) keyEquivalent:@""].target = self;
+    self.watchItem = [menu addItemWithTitle:@"Watch Specific Window…" action:@selector(toggleWatch) keyEquivalent:@""];
     self.watchItem.target = self;
-    [menu addItemWithTitle:@"Try Sample Document" action:@selector(demo) keyEquivalent:@""].target = self;
-    [menu addItemWithTitle:@"Accessibility Settings…" action:@selector(openSettings) keyEquivalent:@""].target = self;
+    self.imageItem = [menu addItemWithTitle:@"Include Watched Window in Cloud Plans" action:@selector(toggleImage) keyEquivalent:@""];
+    self.imageItem.target = self;
+    self.imageItem.hidden = YES;
     [menu addItem:NSMenuItem.separatorItem];
+    NSArray *names = @[@"Background", @"Drive", @"Guide", @"Preview"];
+    for (NSString *name in names) {
+        NSMenuItem *item = [menu addItemWithTitle:name action:@selector(changeMode:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = name.lowercaseString;
+        item.state = [item.representedObject isEqual:self.mode] ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+    [menu addItem:NSMenuItem.separatorItem];
+    [menu addItemWithTitle:@"Cloud Planning…" action:@selector(configure) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:@"Accessibility Settings…" action:@selector(openSettings) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Quit Glint" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
     self.status.menu = menu;
 }
+- (void)changeMode:(NSMenuItem *)item {
+    [self cancelWork];
+    self.mode = item.representedObject;
+    for (NSMenuItem *option in self.status.menu.itemArray)
+        if (option.representedObject) option.state = option == item;
+    [self show];
+    NSDictionary *hints = @{
+        @"background":@"Works in the selected app without moving your pointer.",
+        @"drive":@"Moves your pointer after approval. Move it to interrupt.",
+        @"guide":@"Points to controls. No clicks or typing.",
+        @"preview":@"Shows the plan without performing it."
+    };
+    [self message:hints[self.mode] settings:NO];
+}
+- (void)menu {
+    self.inMenu = YES;
+    [self.status.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0,-5) inView:self.options];
+    self.inMenu = NO;
+}
+- (void)configure {
+    [self hide];
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Cloud planning";
+    alert.informativeText = @"For requests outside the built-in commands, send your request, app name and up to 150 control labels to OpenAI (GPT-5.4 mini). Audio stays out of these requests. A screenshot is included only if you separately opt in while sharing a window. API charges may apply. Your API key is stored in macOS Keychain.";
+    NSSecureTextField *key = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0,0,350,28)];
+    key.placeholderString = glintCloudEnabled() ? @"Replace OpenAI API key" : @"OpenAI API key";
+    alert.accessoryView = key;
+    [alert addButtonWithTitle:@"Save and Enable"];
+    [alert addButtonWithTitle:@"Cancel"];
+    if (glintCloudEnabled()) [alert addButtonWithTitle:@"Disable and Forget"];
+    alert.window.initialFirstResponder = key;
+    [NSApp activate];
+    NSModalResponse choice = [alert runModal];
+    if (choice == NSAlertSecondButtonReturn) return;
+    NSString *value = [key.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    BOOL remove = choice == NSAlertThirdButtonReturn;
+    BOOL saved = (remove || value.length) && glintSetKey(remove ? @"" : value);
+    key.stringValue = @"";
+    if (saved && remove) self.imageItem.state = NSControlStateValueOff;
+    self.imageItem.hidden = !self.watch || !glintCloudEnabled();
+    [self show];
+    [self message:saved ? (remove ? @"Cloud planning off." : @"Cloud planning enabled.") :
+        @"Couldn’t save settings. Check the key and Keychain access." settings:NO];
+}
+
+- (NSButton *)button:(NSString *)icon label:(NSString *)title action:(SEL)action {
+    NSButton *b = [NSButton buttonWithImage:glyph(icon, 17) target:self action:action];
+    b.bordered = NO;
+    b.toolTip = title;
+    [b setAccessibilityLabel:title];
+    b.wantsLayer = YES;
+    [self.panel.contentView addSubview:b];
+    return b;
+}
 
 - (void)buildPanel {
-    CGFloat w = 584, h = 70;
-    self.panel = [[GlintPanel alloc] initWithContentRect:NSMakeRect(0,0,w,h)
+    self.panel = [[GlintPanel alloc] initWithContentRect:NSMakeRect(0,0,520,62)
         styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         backing:NSBackingStoreBuffered defer:NO];
     self.panel.title = @"Glint";
@@ -100,6 +184,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.panel.opaque = NO;
     self.panel.backgroundColor = NSColor.clearColor;
     self.panel.hasShadow = YES;
+    self.panel.movableByWindowBackground = YES;
     self.panel.animationBehavior = NSWindowAnimationBehaviorNone;
     self.panel.collectionBehavior = NSWindowCollectionBehaviorMoveToActiveSpace |
                                    NSWindowCollectionBehaviorFullScreenAuxiliary |
@@ -109,56 +194,33 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     surface.blendingMode = NSVisualEffectBlendingModeBehindWindow;
     surface.state = NSVisualEffectStateActive;
     surface.wantsLayer = YES;
-    surface.layer.cornerRadius = 21;
     surface.layer.cornerCurve = kCACornerCurveContinuous;
     surface.layer.masksToBounds = YES;
     surface.layer.borderWidth = 1;
     surface.layer.borderColor = [NSColor colorWithWhite:.6 alpha:.28].CGColor;
     self.panel.contentView = surface;
-
-    NSImageView *logo = [NSImageView imageViewWithImage:wing(30, NO)];
-    logo.frame = NSMakeRect(21,20,30,30);
-    logo.autoresizingMask = NSViewMinYMargin;
-    [surface addSubview:logo];
-    self.field = [[NSTextField alloc] initWithFrame:NSMakeRect(65,20,w-134,30)];
+    self.expand = [self button:@"keyboard" label:@"Expand or minimize Glint" action:@selector(fold)];
+    self.expand.image = wing(23, NO);
+    self.field = [[NSTextField alloc] initWithFrame:NSZeroRect];
     self.field.bordered = NO;
     self.field.drawsBackground = NO;
     self.field.focusRingType = NSFocusRingTypeNone;
     self.field.usesSingleLineMode = YES;
     self.field.cell.scrollable = YES;
-    self.field.font = [NSFont systemFontOfSize:22 weight:NSFontWeightRegular];
-    self.field.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+    self.field.font = [NSFont systemFontOfSize:18];
     self.field.delegate = self;
     self.field.maximumNumberOfLines = 1;
-    [self.field setAccessibilityLabel:@"Glint command"];
+    [self.field setAccessibilityLabel:@"Ask Glint"];
     [surface addSubview:self.field];
-
-    NSImage *symbol = [NSImage imageWithSystemSymbolName:@"return" accessibilityDescription:@"Run command"];
-    symbol = [symbol imageWithSymbolConfiguration:
-              [NSImageSymbolConfiguration configurationWithPointSize:17 weight:NSFontWeightSemibold]];
-    self.submit = [NSButton buttonWithImage:symbol target:self action:@selector(runCommand)];
-    self.submit.bordered = NO;
-    self.submit.frame = NSMakeRect(w-55,16,39,38);
-    self.submit.toolTip = @"Run command (Return)";
-    self.submit.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    self.submit.wantsLayer = YES;
-    self.submit.layer.cornerRadius = 12;
-    self.submit.layer.cornerCurve = kCACornerCurveContinuous;
-    [surface addSubview:self.submit];
-
-    self.spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(w-45,25,20,20)];
-    self.spinner.style = NSProgressIndicatorStyleSpinning;
-    self.spinner.displayedWhenStopped = NO;
-    self.spinner.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
-    [surface addSubview:self.spinner];
+    self.mic = [self button:@"mic" label:@"Dictate a task (⌘D)" action:@selector(dictate)];
+    self.options = [self button:@"ellipsis" label:@"Modes and settings" action:@selector(menu)];
+    self.submit = [self button:@"arrow.up" label:@"Run task" action:@selector(submitOrStop)];
     self.note = [NSTextField labelWithString:@""];
     self.note.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
     self.note.textColor = NSColor.secondaryLabelColor;
     self.note.lineBreakMode = NSLineBreakByTruncatingTail;
-    self.note.hidden = YES;
     [surface addSubview:self.note];
     self.settings = [NSButton buttonWithTitle:@"Open Settings…" target:self action:@selector(openSettings)];
-    self.settings.bezelStyle = NSBezelStyleAccessoryBarAction;
     self.settings.hidden = YES;
     [surface addSubview:self.settings];
     self.approve = [NSButton buttonWithTitle:@"Confirm Click" target:self action:@selector(confirm)];
@@ -167,47 +229,104 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [surface addSubview:self.approve];
 }
 
-- (void)message:(NSString *)text settings:(BOOL)settings {
-    NSRect frame = self.panel.frame;
-    CGFloat height = text.length ? 101 : 70;
-    frame.origin.y = NSMaxY(frame) - height;
-    frame.size.height = height;
-    [self.panel setFrame:frame display:YES];
-    self.note.stringValue = text ?: @"";
-    self.note.frame = NSMakeRect(23,14,frame.size.width-(settings ? 175 : 46),18);
-    self.note.hidden = !text.length;
-    self.settings.frame = NSMakeRect(frame.size.width-146, 10, 126, 28);
-    self.settings.hidden = !settings;
-    self.approve.hidden = YES;
-    self.approve.frame = self.settings.frame;
-    if (text.length) NSAccessibilityPostNotification(self.note, NSAccessibilityValueChangedNotification);
-}
-
 - (NSString *)command {
     return [self.field.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 }
+- (NSString *)appName {
+    return self.watch.name ?: self.target.localizedName ?: @"this app";
+}
+
+- (void)layout {
+    BOOL small = self.compact;
+    BOOL hasAction = !self.approve.hidden || !self.settings.hidden;
+    BOOL status = self.note.stringValue.length && !small;
+    CGFloat height = small ? 44 : (status ? 99 : 62);
+    CGFloat lines = 20;
+    self.note.lineBreakMode = self.reviewing ? NSLineBreakByCharWrapping : NSLineBreakByTruncatingTail;
+    self.note.maximumNumberOfLines = self.reviewing ? 0 : 1;
+    NSRect frame = self.panel.frame;
+    NSScreen *screen = self.panel.screen ?: NSScreen.mainScreen;
+    NSRect bounds = screen.visibleFrame;
+    CGFloat width = MIN(NSWidth(bounds)-20, small ? (self.worker ? 340 : 166) : 528);
+    if (self.reviewing && !small) {
+        CGFloat wrap = MAX(80, width - 175);
+        NSRect area = [self.note.stringValue boundingRectWithSize:NSMakeSize(wrap, CGFLOAT_MAX)
+            options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+            attributes:@{NSFontAttributeName:self.note.font}];
+        lines = MAX(20, ceil(NSHeight(area))+5);
+        height += lines-20;
+    }
+    NSRect next = NSMakeRect(round(NSMidX(frame)-width/2), NSMaxY(frame)-height, width, height);
+    next.origin.x = MAX(NSMinX(bounds), MIN(NSMaxX(bounds)-width, next.origin.x));
+    next.origin.y = MAX(NSMinY(bounds), MIN(NSMaxY(bounds)-height, next.origin.y));
+    if (!NSEqualRects(frame, next)) [self.panel setFrame:next display:YES];
+    self.panel.contentView.layer.cornerRadius = small ? 22 : 24;
+    CGFloat y = height - (small ? 22 : 31);
+    self.expand.frame = NSMakeRect(small ? 6 : 12,y-17,34,34);
+    self.options.frame = NSMakeRect(small ? 42 : width-121,y-16,32,32);
+    self.mic.frame = NSMakeRect(width-84,y-17,34,34);
+    self.submit.frame = NSMakeRect(width-46,y-17,34,34);
+    self.submit.layer.cornerRadius = 17;
+    self.field.frame = NSMakeRect(53,y-12,width-179,25);
+    self.field.hidden = small;
+    self.options.hidden = small && self.worker;
+    self.note.hidden = small ? !self.worker : !status;
+    self.note.frame = small ? NSMakeRect(44,12,width-137,20) : NSMakeRect(21,13,width-(hasAction ? 164 : 43),lines);
+    self.settings.frame = self.approve.frame = NSMakeRect(width-143,9,130,31);
+}
+
+- (void)message:(NSString *)text settings:(BOOL)settings {
+    self.note.stringValue = text ?: @"";
+    self.note.toolTip = text;
+    self.settings.hidden = !settings;
+    self.approve.hidden = YES;
+    if (settings) self.compact = NO;
+    [self layout];
+    if (text.length) NSAccessibilityPostNotification(self.note, NSAccessibilityValueChangedNotification);
+}
 
 - (void)refresh {
-    BOOL active = self.command.length != 0;
-    self.submit.enabled = active;
-    self.submit.layer.backgroundColor = (active ? ink() : [NSColor colorWithWhite:.5 alpha:.13]).CGColor;
+    BOOL busy = self.worker != nil;
+    BOOL active = busy || self.command.length || self.voice.active;
+    self.mic.image = glyph(self.voice.active ? @"mic.fill" : @"mic", 18);
+    self.mic.contentTintColor = self.voice.active ? ink() : NSColor.labelColor;
+    self.submit.enabled = active || self.compact;
+    self.submit.image = glyph(busy ? @"stop.fill" : (self.compact ? @"keyboard" : @"arrow.up"), busy ? 13 : 17);
+    self.submit.toolTip = busy ? @"Stop task" : (self.compact ? @"Type a request" : @"Run task");
+    [self.submit setAccessibilityLabel:self.submit.toolTip];
+    self.submit.layer.backgroundColor = (active ? ink() : [NSColor colorWithWhite:.5 alpha:.14]).CGColor;
     self.submit.contentTintColor = active ? NSColor.whiteColor : NSColor.secondaryLabelColor;
-    self.submit.hidden = self.worker != nil;
-    if (self.worker) [self.spinner startAnimation:nil]; else [self.spinner stopAnimation:nil];
+    [self layout];
 }
 
 - (void)closeChannel {
-    self.channel.readabilityHandler = nil;
-    [self.channel closeFile];
+    if (self.source) {
+        dispatch_source_cancel(self.source);
+        self.source = nil;
+    } else {
+        [self.channel closeFile];
+    }
     self.channel = nil;
+    self.reviewing = NO;
     self.approve.hidden = YES;
 }
 
 - (void)cancelWork {
+    [self.voice stop];
     [self closeChannel];
     NSTask *task = self.worker;
     self.worker = nil;
     if (task.running) [task terminate];
+    self.steps = nil;
+    [self refresh];
+}
+
+- (void)stopTask {
+    [self cancelWork];
+    self.compact = NO;
+    [self message:@"Stopped. You can give another instruction." settings:NO];
+    [self refresh];
+    [self.field selectText:nil];
 }
 
 - (void)hide {
@@ -215,27 +334,33 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self.panel orderOut:nil];
     [self.field abortEditing];
     self.field.stringValue = @"";
+    self.note.stringValue = @"";
+    self.note.toolTip = nil;
     self.target = nil;
 }
 
-- (void)show {
-    if (self.panel.visible) { [self.panel makeKeyAndOrderFront:nil]; return; }
-    self.target = NSWorkspace.sharedWorkspace.frontmostApplication;
-    NSString *name = self.target.localizedName ?: @"this app";
-    NSString *prompt = self.watch.name ? [NSString stringWithFormat:@"Control %@…", self.watch.name] :
-        [NSString stringWithFormat:@"Find a control in %@…", name];
+- (void)targetCurrentApp {
+    NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+    if (front.processIdentifier != getpid()) self.target = front;
+    NSString *prompt = [NSString stringWithFormat:@"Ask Glint in %@…", self.appName];
     self.field.placeholderAttributedString = [[NSAttributedString alloc] initWithString:prompt
         attributes:@{NSForegroundColorAttributeName:NSColor.secondaryLabelColor, NSFontAttributeName:self.field.font}];
-    NSScreen *screen = NSScreen.mainScreen;
-    for (NSScreen *s in NSScreen.screens)
-        if (NSPointInRect(NSEvent.mouseLocation, s.frame)) { screen = s; break; }
-    NSRect bounds = screen.visibleFrame;
-    CGFloat width = MIN(584, NSWidth(bounds)-32);
-    NSRect frame = NSMakeRect(round(NSMidX(bounds)-width/2), round(NSMinY(bounds)+NSHeight(bounds)*(self.watch ? .84 : .64)-35),width,70);
-    [self.panel setFrame:frame display:NO];
-    [self message:nil settings:NO];
-    if (!self.shortcut) [self message:@"Shortcut unavailable. Use the Glint menu to reopen." settings:NO];
-    else if (![self.shortcut isEqual:@"⌥ Space"]) [self message:@"⌥ Space is taken. Use ⌃⌥ Space for Glint." settings:NO];
+}
+
+- (void)show {
+    BOOL opening = !self.panel.visible;
+    if (!self.worker && !self.voice.active) [self targetCurrentApp];
+    self.compact = NO;
+    if (opening) {
+        NSScreen *screen = NSScreen.mainScreen;
+        for (NSScreen *s in NSScreen.screens)
+            if (NSPointInRect(NSEvent.mouseLocation, s.frame)) { screen = s; break; }
+        NSRect bounds = screen.visibleFrame;
+        [self.panel setFrame:NSMakeRect(round(NSMidX(bounds)-264), NSMaxY(bounds)-82,528,62) display:NO];
+        [self message:nil settings:NO];
+        if (!self.shortcut) [self message:@"Shortcut unavailable. Use the Glint menu to reopen." settings:NO];
+        else if (![self.shortcut isEqual:@"⌥ Space"]) [self message:@"⌥ Space is taken. Use ⌃⌥ Space for Glint." settings:NO];
+    }
     [self refresh];
     [self.panel makeKeyAndOrderFront:nil];
     [self.panel makeFirstResponder:self.field];
@@ -244,7 +369,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     editor.automaticDashSubstitutionEnabled = NO;
     editor.automaticSpellingCorrectionEnabled = NO;
     editor.insertionPointColor = ink();
-    if (!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
+    if (opening && !NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) {
         CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
         fade.fromValue = @.74;
         fade.toValue = @1;
@@ -252,20 +377,34 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self.panel.contentView.layer addAnimation:fade forKey:@"reveal"];
     }
 }
-
+- (void)fold {
+    if (self.compact || self.voice.active || self.reviewing) { [self show]; return; }
+    self.compact = YES;
+    [self.field abortEditing];
+    [self refresh];
+    [self.panel resignKeyWindow];
+}
 - (void)toggle {
-    if (self.panel.visible) [self hide]; else [self show];
+    if (self.worker || self.voice.active) { [self stopTask]; return; }
+    if (self.panel.visible && !self.compact) [self hide]; else [self show];
 }
 - (void)windowDidResignKey:(NSNotification *)note {
-    if (self.panel.visible) [self hide];
+    if (self.inMenu || self.compact || self.voice.active || self.reviewing || !self.panel.visible) return;
+    if (self.worker && [self.taskMode isEqual:@"drive"]) { [self stopTask]; return; }
+    self.compact = YES;
+    [self refresh];
 }
 - (void)controlTextDidChange:(NSNotification *)note {
-    [self cancelWork];
+    if (self.voice.active || self.worker) [self cancelWork];
     if (!self.note.hidden) [self message:nil settings:NO];
     [self refresh];
 }
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)view doCommandBySelector:(SEL)action {
-    if (action == @selector(cancelOperation:)) { [self hide]; return YES; }
+    if (action == @selector(cancelOperation:)) {
+        self.escapeTime = NSProcessInfo.processInfo.systemUptime;
+        [self hide];
+        return YES;
+    }
     if (action == @selector(insertNewline:)) { [self runCommand]; return YES; }
     return NO;
 }
@@ -274,29 +413,42 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:
         @"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
 }
+- (void)dictate {
+    if (self.voice.active) {
+        [self.voice stop];
+        [self message:@"Microphone off. Press Return to submit." settings:NO];
+        [self refresh];
+        return;
+    }
+    [self cancelWork];
+    [self show];
+    self.field.stringValue = @"";
+    [self.voice start];
+}
+- (void)submitOrStop {
+    if (self.worker) { [self stopTask]; return; }
+    if (self.compact) { [self show]; return; }
+    [self runCommand];
+}
+- (void)toggleImage {
+    [self cancelWork];
+    self.imageItem.state = self.imageItem.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
+    [self show];
+    [self message:self.imageItem.state ? @"Cloud plans include a screenshot until sharing stops." :
+                                       @"Screenshot sharing with OpenAI is off." settings:NO];
+}
 
-- (void)finish:(NSTask *)task {
-    if (task != self.worker) return;
-    self.worker = nil;
-    [self closeChannel];
-    [self refresh];
-    // Exit codes are produced by bar_find in main.blood.
-    int code = task.terminationReason == NSTaskTerminationReasonExit ? task.terminationStatus : -1;
-    if (code == 0) { [self hide]; return; }
-    NSDictionary *errors = @{
-        @2:@"Type “watch” to control a window, or “find Share” to highlight.",
-        @3:@"Allow Glint in Accessibility to find controls, or type “demo”.",
-        @4:@"Target changed. Focus the selected window and try again.",
-        @5:@"This window took too long to scan. Try a smaller window.",
-        @6:@"No labelled controls found in the focused window.",
-        @7:@"No match. Try a visible button name or type “demo”.",
-        @8:@"Several controls match. Try a more specific name.",
-        @9:@"Place the caret in an editable field with no text selected.",
-        @10:@"Confirmation expired. No action was sent.",
-        @11:@"The app didn’t confirm the action. Check the window before retrying."
-    };
-    [self message:errors[@(code)] ?: @"Glint couldn’t finish the command. Try again." settings:code == 3];
-    [self.field selectText:nil];
+- (void)sendPlanningImage {
+    NSData *image = self.imageItem.state == NSControlStateValueOn ? [self.watch planningImage] : nil;
+    uint32_t count = image.length <= 4000000 ? (uint32_t)image.length : 0;
+    int socket = dup(self.channel.fileDescriptor);
+    if (socket < 0) { [self stopTask]; return; }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        struct timeval deadline = {2,0};
+        setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &deadline, sizeof(deadline));
+        if (glintWrite(socket, &count, sizeof(count)) && count) glintWrite(socket, image.bytes, count);
+        close(socket);
+    });
 }
 
 - (void)toggleWatch {
@@ -305,12 +457,15 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     GlintWatch *watch = [GlintWatch new];
     self.watch = watch;
     self.watchItem.title = @"Stop Watching";
+    self.imageItem.hidden = !glintCloudEnabled();
     __weak Glint *weakSelf = self;
     watch.ended = ^(NSString *error) {
         Glint *app = weakSelf;
         [app hide];
         app.watch = nil;
         app.watchItem.title = @"Watch Window…";
+        app.imageItem.state = NSControlStateValueOff;
+        app.imageItem.hidden = YES;
         if (error) {
             [app show];
             [app message:error settings:NO];
@@ -319,28 +474,120 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [watch choose];
 }
 
-- (void)requestReview:(char)kind from:(NSFileHandle *)channel {
-    if (!channel || self.channel != channel || !self.worker || !self.watch.ready) return;
+
+- (NSString *)currentLabel {
+    if (self.currentStep < 0 || self.currentStep >= (NSInteger)self.steps.count) return @"";
+    return self.steps[self.currentStep];
+}
+- (void)requestReview:(char)kind {
+    if (!self.worker || !self.channel || !self.currentLabel.length) return;
     if (kind != GlintPress && kind != GlintInsert) return;
-    [self.spinner stopAnimation:nil];
-    [self message:@"Check the orange outline. Esc cancels." settings:NO];
+    self.reviewing = YES;
+    self.compact = NO;
+    NSString *check = [NSString stringWithFormat:@"%@  ·  %@", self.appName, self.currentLabel];
+    [self message:check settings:NO];
     self.approve.title = kind == GlintPress ? @"Confirm Click" : @"Insert Text";
     self.approve.hidden = NO;
-    self.note.frame = NSMakeRect(23,14,self.panel.frame.size.width-175,18);
+    [self refresh];
+    [self.panel orderFrontRegardless];
 }
-
 - (void)confirm {
-    if (self.approve.hidden || !self.worker || !self.channel) return;
-    if (!self.watch.ready || self.watch.owner != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier ||
+    if (self.approve.hidden || !self.reviewing || !self.worker || !self.channel) return;
+    if (([self.taskMode isEqual:@"drive"] && self.target.processIdentifier != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) ||
         !glintSend(self.channel.fileDescriptor, GlintApprove)) {
         [self cancelWork];
-        [self refresh];
-        [self message:@"Window unavailable. Check the target and try again." settings:NO];
+        [self message:@"Target changed. Check the window and try again." settings:NO];
         return;
     }
-    self.approve.hidden = YES;
-    [self message:nil settings:NO];
+    self.reviewing = NO;
+    [self message:@"Applying action…" settings:NO];
+}
+
+- (void)receiveEvent:(NSString *)line {
+    if (!line.length || !self.worker) return;
+    NSString *value = [line substringFromIndex:1];
+    switch ([line characterAtIndex:0]) {
+        case 'F': [self sendPlanningImage]; break;
+        case 'L': [self.steps addObject:value]; break;
+        case 'T': [self message:value settings:NO]; break;
+        case 'A':
+        case 'D': {
+            self.currentStep = value.integerValue;
+            NSString *prefix = [line hasPrefix:@"D"] ? @"✓  " : @"";
+            [self message:[NSString stringWithFormat:@"%@%ld of %lu   %@", prefix, self.currentStep+1,
+                (unsigned long)self.steps.count, self.currentLabel] settings:NO];
+            break;
+        }
+        case GlintPress:
+        case GlintInsert: [self requestReview:(char)[line characterAtIndex:0]]; break;
+    }
+}
+
+// Read on the main queue. A superseded worker can never present a late
+// confirmation for a later task, even if its descriptor number is reused.
+- (void)drain:(NSFileHandle *)handle {
+    if (!handle || handle != self.channel || !self.source || dispatch_source_testcancel(self.source)) return;
+    uint8_t bytes[2048];
+    for (;;) {
+        ssize_t n = recv(handle.fileDescriptor, bytes, sizeof(bytes), MSG_DONTWAIT);
+        if (!n && self.source) dispatch_source_cancel(self.source);
+        if (n <= 0) break;
+        for (ssize_t i = 0; i < n; i++) {
+            if (bytes[i] == '\n') {
+                NSString *event = [[NSString alloc] initWithData:self.incoming encoding:NSUTF8StringEncoding];
+                self.incoming.length = 0;
+                [self receiveEvent:event];
+            } else if (self.incoming.length < 2048) {
+                [self.incoming appendBytes:bytes+i length:1];
+            }
+        }
+    }
+}
+
+- (void)finish:(NSTask *)task {
+    if (task != self.worker) return;
+    [self drain:self.channel];
+    self.worker = nil;
+    [self closeChannel];
+    self.compact = NO;
     [self refresh];
+    int code = task.terminationReason == NSTaskTerminationReasonExit ? task.terminationStatus : -1;
+    if (code == 0) {
+        NSString *result;
+        if ([self.taskMode isEqual:@"sample"]) result = @"Demo complete. Your clipboard hasn’t changed.";
+        else if ([self.taskMode isEqual:@"preview"]) result = [@"Preview   " stringByAppendingString:[self.steps componentsJoinedByString:@" → "]];
+        else if ([self.taskMode isEqual:@"guide"] || [self.currentLabel hasPrefix:@"find "]) result = @"Highlighted in the target window.";
+        else if ([self.currentLabel.lowercaseString isEqual:@"click copy link"]) result = @"Copy Link pressed. Clipboard updated.";
+        else result = [NSString stringWithFormat:@"Finished %lu %@ in %@.", (unsigned long)self.steps.count,
+            self.steps.count == 1 ? @"step" : @"steps", self.appName];
+        [self message:result settings:NO];
+        self.field.stringValue = @"";
+        [self refresh];
+        return;
+    }
+    NSDictionary *errors = @{
+        @2:@"Guide can show controls. Switch modes to enter text.",
+        @3:@"Allow Glint in Accessibility to use other apps.",
+        @4:@"Target changed. Check the window and try again.",
+        @5:@"Window too complex. Try a smaller window.",
+        @6:@"No labelled controls in this window.",
+        @7:@"No match. Try a visible button name.",
+        @8:@"Several matches. Use the full button name.",
+        @9:@"Place the caret in an editable field with no selection.",
+        @10:@"Confirmation expired. No action was sent.",
+        @11:@"Check the app. It didn’t confirm the action.",
+        @12:@"Open Cloud Planning in the menu for this request.",
+        @13:@"Check your OpenAI key in Cloud Planning.",
+        @14:@"Planner unavailable. Check your connection or API quota.",
+        @15:@"Couldn’t make a supported plan. Try a simpler task.",
+        @16:@"Copy Link pressed, but the clipboard didn’t change.",
+        @17:@"Bring the target app forward to see its highlight."
+    };
+    NSString *note = errors[@(code)] ?: @"Task interrupted. Try again.";
+    if (self.currentLabel.length && self.steps.count > 1)
+        note = [NSString stringWithFormat:@"Step %ld · %@", self.currentStep+1, note];
+    [self message:note settings:code == 3];
+    if (self.panel.keyWindow) [self.field selectText:nil];
 }
 
 - (void)start:(NSArray<NSString *> *)arguments input:(NSData *)input {
@@ -348,54 +595,54 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     NSTask *task = [NSTask new];
     task.executableURL = self.executable;
     task.arguments = arguments;
-    task.standardOutput = NSFileHandle.fileHandleWithNullDevice;
     NSPipe *pipe = [NSPipe pipe];
     task.standardInput = pipe;
     __weak Glint *weakSelf = self;
     task.terminationHandler = ^(NSTask *finished) {
         dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf finish:finished]; });
     };
-    NSFileHandle *child = nil;
-    if ([arguments.firstObject isEqual:@"--bar-find"] && arguments.count == 3) {
-        int fds[2];
-        if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) {
-            [self message:@"Couldn’t open the confirmation channel." settings:NO];
-            return;
-        }
-        self.channel = [[NSFileHandle alloc] initWithFileDescriptor:fds[0] closeOnDealloc:YES];
-        child = [[NSFileHandle alloc] initWithFileDescriptor:fds[1] closeOnDealloc:YES];
-        task.standardOutput = child;
-        self.channel.readabilityHandler = ^(NSFileHandle *handle) {
-            char kind;
-            ssize_t n = recv(handle.fileDescriptor, &kind, 1, MSG_DONTWAIT);
-            if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;
-            handle.readabilityHandler = nil;
-            if (n == 1) dispatch_async(dispatch_get_main_queue(), ^{
-                [weakSelf requestReview:kind from:handle];
-            });
-        };
+    int fds[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, fds) != 0) {
+        [self message:@"Couldn’t start a task." settings:NO];
+        return;
     }
+    self.incoming = [NSMutableData data];
+    self.channel = [[NSFileHandle alloc] initWithFileDescriptor:fds[0] closeOnDealloc:YES];
+    NSFileHandle *child = [[NSFileHandle alloc] initWithFileDescriptor:fds[1] closeOnDealloc:YES];
+    task.standardOutput = child;
+    NSFileHandle *handle = self.channel;
+    self.source = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, fds[0], 0, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(self.source, ^{ [weakSelf drain:handle]; });
+    dispatch_source_set_cancel_handler(self.source, ^{ [handle closeFile]; });
+    dispatch_resume(self.source);
     if (![task launchAndReturnError:nil]) {
         [self closeChannel];
-        [self message:@"Glint couldn’t start its command worker." settings:NO];
+        [self message:@"Couldn’t start the task worker." settings:NO];
         return;
     }
     [child closeFile];
     self.worker = task;
-    // At most 4 KiB, under the pipe capacity. An early child exit is harmless.
-    if (input.length) [pipe.fileHandleForWriting writeData:input error:nil];
+    self.steps = [NSMutableArray array];
+    self.currentStep = -1;
+    [pipe.fileHandleForWriting writeData:input error:nil];
     [pipe.fileHandleForWriting closeFile];
-    [self message:nil settings:NO];
+    [self message:[self.taskMode isEqual:@"sample"] ? @"Opening the sample…" :
+        [NSString stringWithFormat:@"Checking %@…", self.appName] settings:NO];
     [self refresh];
+    [self.field selectText:nil];
 }
-
 - (void)demo {
+    [self cancelWork];
     [self show];
     self.field.stringValue = @"demo";
     [self runCommand];
 }
+
 - (void)runCommand {
-    if (self.worker || !self.command.length) return;
+    if (self.worker) return;
+    [self.voice stop];
+    [self refresh];
+    if (!self.command.length) { [self message:nil settings:NO]; return; }
     NSString *command = self.command;
     if ([command.lowercaseString isEqual:@"stop"]) {
         [self.watch stop];
@@ -407,36 +654,52 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         else [self toggleWatch];
         return;
     }
-    if ([command.lowercaseString isEqual:@"demo"]) {
-        [self start:@[@"--demo", @"click Show notes", @"find Hide notes"] input:nil];
-        return;
-    }
     if ([command isEqual:@"?"] || [command.lowercaseString isEqual:@"help"]) {
-        [self message:self.watch ? @"Try “find Share”, “click Share”, “type Hello”, or “stop”." : @"Try “watch” to control a window, “find Share”, or “demo”." settings:NO];
+        [self message:@"Try “find Share”, “copy the link”, “type Hello”, or “demo”." settings:NO];
         [self.field selectText:nil];
         return;
     }
+    self.taskMode = [command.lowercaseString isEqual:@"demo"] ? @"sample" : self.mode;
     NSData *data = [command dataUsingEncoding:NSUTF8StringEncoding];
-    if (data.length > 4096) {
-        [self message:@"Try a shorter command." settings:NO];
+    if (data.length > 4096) { [self message:@"Try a shorter task." settings:NO]; return; }
+    if (self.watch && !self.watch.windowID) { [self message:@"Choose a window or cancel the picker." settings:NO]; return; }
+    if (self.watch) self.target = [NSRunningApplication runningApplicationWithProcessIdentifier:self.watch.owner];
+    if ((!self.target || self.target.terminated) && ![self.taskMode isEqual:@"sample"] && ![self.taskMode isEqual:@"preview"]) {
+        [self message:@"Choose an app first." settings:NO];
         return;
     }
-    if (self.watch) {
-        if (!self.watch.ready || self.target.processIdentifier != self.watch.owner) {
-            [self message:@"Focus the watched window, then reopen Glint." settings:NO];
-            return;
-        }
-        [self start:@[@"--bar-find", @(self.watch.owner).stringValue, @(self.watch.windowID).stringValue] input:data];
-    } else {
-        [self start:@[@"--bar-find", @(self.target.processIdentifier).stringValue] input:data];
-    }
+    if ([self.taskMode isEqual:@"sample"]) self.field.stringValue = @"Find Share and copy the link";
+    [self start:@[@"--task", @(self.target.processIdentifier).stringValue, @(self.watch.windowID).stringValue,
+                  self.taskMode] input:data];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    self.mode = @"background";
     self.executable = NSBundle.mainBundle.executableURL;
+    self.voice = [GlintVoice new];
+    __weak Glint *weakSelf = self;
+    self.voice.changed = ^(NSString *words, NSString *status) {
+        Glint *app = weakSelf;
+        if (words.length) app.field.stringValue = words;
+        [app message:status settings:NO];
+        [app refresh];
+    };
+    self.voice.submit = ^{ [weakSelf runCommand]; };
     [self registerShortcut];
     [self buildMenu];
     [self buildPanel];
+    self.globalMonitor = [NSEvent addGlobalMonitorForEventsMatchingMask:NSEventMaskKeyDown |
+        NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown handler:^(NSEvent *event) {
+        Glint *app = weakSelf;
+        if (!app || (!app.worker && !app.voice.active && !app.watch)) return;
+        if (event.type == NSEventTypeKeyDown && event.keyCode == kVK_Escape && !event.isARepeat) {
+            if (event.timestamp-app.escapeTime < 1) {
+                [app.watch stop];
+                [app hide];
+            }
+            app.escapeTime = event.timestamp;
+        } else if (app.worker && [app.taskMode isEqual:@"drive"]) [app stopTask];
+    }];
     [self show];
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
@@ -444,6 +707,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     return YES;
 }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    if (self.globalMonitor) [NSEvent removeMonitor:self.globalMonitor];
     [self cancelWork];
     [self.watch stop];
     if (_key) UnregisterEventHotKey(_key);

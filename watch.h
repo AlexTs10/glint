@@ -7,6 +7,7 @@
 @property(nonatomic, readonly, copy) NSString *name;
 @property(nonatomic, readonly) BOOL ready;
 @property(nonatomic, copy) void (^ended)(NSString *error);
+- (NSData *)planningImage;
 - (void)choose;
 - (void)stop;
 @end

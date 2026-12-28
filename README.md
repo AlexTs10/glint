@@ -1,10 +1,10 @@
 # Glint
 
-A native macOS command bar for finding controls and working with one window at a time. Glint uses [Blood](https://github.com/anomalyco/blood) for matching and command handling, AppKit for the interface, and ScreenCaptureKit for a live preview.
+A native macOS assistant for asking about controls, pointing at them, and carrying out short tasks. Press **⌥ Space**, speak or type a request, and follow the result on your desktop.
 
-**Experimental.** Commands are literal. AI planning and voice are future work. Try the sample before using Glint with other applications.
+Glint uses [Blood](https://github.com/anomalyco/blood) for planning rules, matching, and step execution. AppKit supplies the floating controls, Apple Speech transcribes voice input, and optional OpenAI planning translates more complex requests into up to six actions.
 
-## Build and run
+## Try it
 
 Use an Apple Silicon Mac with macOS 15.2 or newer, the Xcode command line tools, and [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). The package pins the compiler version.
 
@@ -16,36 +16,52 @@ export PATH="$HOME/.blood/bin:$PATH"
 open -g ./Glint.app
 ```
 
-Glint lives in the menu bar. Press **⌥ Space**, type **demo**, and press Return. A sample document opens, reveals its notes, and highlights the button that hides them. This needs no special permissions.
+Type **demo** or choose **Try Share Demo** in the wing menu. The assistant finds Share, presses it, scans again, and presses Copy Link in a sample document. This exercise runs without a key or desktop permissions. The sample simulates the copy and leaves the clipboard unchanged.
 
-If ⌥ Space is taken, Glint tries ⌃⌥ Space. The wing menu shows the active shortcut and provides a fallback. Choose **Quit Glint** to exit.
+## Give Glint a task
 
-## Work with a window
+Open the bar from the app you want to use. Glint targets that app and binds the task to one window. Each step reads the controls again. No screen sharing setup is required for ordinary commands. For a first live test, choose a disposable document with visible, labelled controls.
 
-1. Open a disposable document. Type `watch` into Glint or choose **Watch Window…** in the wing menu.
-2. Select one window with the [macOS window picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker). A floating preview shows what Glint sees.
-3. Bring the chosen window to the front, reopen Glint and enter a command. For typing, place the caret first.
-4. For a click or insertion, check the orange outline and use **Confirm Click** or **Insert Text** within 12 seconds. Press Escape to cancel.
-5. Press **Stop** in the preview, choose **Stop Watching** in the menu, or submit `stop` to end capture.
-
-| Command | Behavior |
+| Request | Expected result |
 | --- | --- |
-| `?` or `help` | Show command examples. |
-| `find Share` | Outline a uniquely matching control. Works without watching, too. |
-| `click Show details` | Request a press on a uniquely labelled control in the watched window. Requires the complete label. |
-| `type Hello world` | Request a single-line insertion in a focused editable field with no selection. |
-| `stop` | End the watched session. |
+| Where is the Share button? | An animated marker and outline point to the matching control. |
+| Find the Share button and copy the link | Glint looks for Share, then Copy Link. Both controls must be available in the same window. |
+| Click Show notes then click Hide notes | Two exact button presses, each reviewed separately. |
+| Type Hello world | Insert text at the active caret. Select an editable field with no text selected first. |
+| Help | Show examples. |
 
-**Escape dismisses the command bar and cancels pending work. Watching continues until stopped.** Editing a pending command cancels it. An action already delivered to another app cannot be recalled.
+**Voice.** Click the microphone or press ⌘D in the bar. The transcript updates as you speak and submits after a final recognition result or a 1.25 second pause. Tap the microphone again before submission to edit the draft. The microphone stops after each request. Apple Speech may send audio to Apple.
 
-### Permissions and limits
+**Interrupt.** Edit the current request or start dictating a replacement to cancel the worker. Use the orange Stop button or ⌥ Space to stop the task. Escape dismisses the active bar. Double Escape outside the bar also ends sharing when macOS permits global key monitoring. Already delivered actions cannot be undone by stopping. Use Stop on the preview to end window sharing independently.
 
-- Capture is opt-in and limited to the selected window. Glint requests up to 15 frames per second, keeps the newest pending frame, and shows a scaled preview. It does not record audio, write frames to disk or send them over the network. The preview can contain private information.
-- Finding and controlling other apps requires macOS Accessibility access. The wing menu links to Settings. The build is ad hoc signed, so macOS can require a new grant after rebuilding.
-- Glint uses Accessibility labels for commands. It doesn't infer controls from pixels yet. It rejects ambiguous matches, unsupported fields, and changed targets. Apps with custom controls, identical window bounds, large accessibility trees, or incomplete accessibility support may fail. A successful AX request does not verify the resulting app state.
-- The bar passes commands to a short-lived worker on standard input. A private socket carries review and approval signals. Live actions use AXPress or AXSelectedText. Glint doesn't send raw keyboard shortcuts, use the clipboard, or press Return in the target application.
+**Review.** Each real click and insertion needs explicit approval within 12 seconds. Check the target app, action and text. A stale target, ambiguous label or failed action stops the remaining steps.
+
+**Minimize.** Click the wing or switch away from the bar. The compact control remains available for the next request. You can drag the bar by its background. If ⌥ Space is taken, Glint tries ⌃⌥ Space. The wing menu lists the registered shortcut and **Quit Glint**.
+
+## How actions work
+
+Choose a mode from the ellipsis or wing menu. Background is the default at launch.
+
+| Mode | Behavior |
+| --- | --- |
+| Background | Uses macOS Accessibility actions in the target application and leaves your pointer alone. Some apps require foreground focus. |
+| Drive | Requires the target app in front. Moves the pointer to an approved control and activates it through Accessibility. Moving the pointer during travel interrupts the action. |
+| Guide | Points to controls without pressing buttons or entering text. You perform each action yourself. |
+| Preview | Shows the intended steps without executing them. Built-in plans need no desktop permissions. |
+
+The assistant is experimental. It operates on accessible controls, not arbitrary pixel coordinates. It cannot navigate across apps, handle every custom canvas or follow a menu that opens in a separate window. It does not continuously stream desktop video or microphone audio to a model. A successful Accessibility request does not verify the entire app state. After a Copy Link press it checks for a clipboard change without reading the contents.
+
+## Optional cloud planning
+
+Choose **… → Cloud Planning**. Enter an OpenAI API key in the secure field and click **Save and Enable**. Glint stores the key in macOS Keychain. Use **Disable and Forget** to remove it. API charges may apply.
+
+For requests outside the built-in phrases, Glint sends the request, target app name and up to 150 accessible control labels to the [OpenAI Responses API](https://developers.openai.com/api/docs/guides/structured-outputs) with GPT-5.4 mini and `store: false`. Labels can contain private information. The worker validates the returned plan and only accepts find, click and type steps. It cannot run model-supplied scripts.
+
+To pin a specific window, use **Watch Specific Window…** or type `watch`. Select a window with the [macOS picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker). A floating preview shows the selected window at up to 15 FPS. When cloud planning is enabled, **Include Watched Window in Cloud Plans** opts in to sending a single current JPEG with each cloud planning request in this session. This setting resets when sharing ends. Glint does not save captured frames to disk. Type `stop` or choose **Stop Watching** to end capture.
 
 ## Development
+
+The build is ad hoc signed for local testing. macOS may require you to grant Accessibility again after rebuilding. Microphone and speech permissions are requested when you first use dictation.
 
 ```sh
 ./smoke.sh
@@ -53,7 +69,7 @@ If ⌥ Space is taken, Glint tries ⌃⌥ Space. The wing menu shows the active 
 blood bench --samples 15
 ```
 
-Quit Glint before the panel test so the shortcut is available. The tests need a graphical desktop. The session tests supply synthetic video frames, exercise the review channel against the disposable sample, and simulate a changing target. They never share the desktop or send input to another app. A live end-to-end test still needs the system picker, a selected app, and a user confirmation. The command-line demo and read-only finder are also available directly.
+Quit Glint before the panel test to release its shortcut. Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, review and preview behavior without sending requests to a provider. Live speech, cloud access and another application's accessibility behavior require separate testing.
 
 ```sh
 ./glint --demo 'click Show notes' 'point to Hide notes' 'click Hide notes'
@@ -62,8 +78,11 @@ Quit Glint before the panel test so the shortcut is available. The tests need a 
 
 | File | Responsibility |
 | --- | --- |
-| [main.blood](main.blood) | Worker, command-line interface, observations and dispatch |
-| [target.blood](target.blood) | Command parsing, matching and mode restrictions |
-| [bar.m](bar.m) | Floating panel, global shortcut and review controls |
+| [main.blood](main.blood) | Worker, command line, fresh observations and dispatch |
+| [plan.blood](plan.blood) | Built-in task plans and validation |
+| [target.blood](target.blood) | Label matching and mode restrictions |
+| [bar.m](bar.m) | Floating assistant, shortcut, progress and review |
+| [mac.m](mac.m) | AppKit sample, accessibility tree, pointer and actions |
+| [planner.m](planner.m) | Keychain, structured cloud requests and responses |
+| [voice.m](voice.m) | Microphone, transcription and speech endpoint detection |
 | [watch.m](watch.m) | Window picker, frame delivery and preview lifecycle |
-| [mac.m](mac.m) | AppKit sample, accessibility tree, target checks and actions |

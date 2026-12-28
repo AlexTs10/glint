@@ -1,4 +1,5 @@
 #import "../mac.m"
+#import "../planner.m"
 #import "../watch.m"
 
 // In the child test process, exercise the real outline and review socket
@@ -8,6 +9,9 @@ static int reviewSample(void) {
     NSString *command = [[NSString alloc] initWithData:input encoding:NSUTF8StringEncoding];
     if (glint_demo() != 2) return 1;
     watched = 101;
+    mayAct = YES;
+    NSString *event = [NSString stringWithFormat:@"L%@\nA0", command];
+    glint_event((const uint8_t *)event.UTF8String, strlen(event.UTF8String));
     NSRect rect = [sample convertRectToScreen:buttons[0].frame];
     BOOL changed = [command isEqual:@"click Changed"];
     __block int checks = 0;
@@ -29,13 +33,14 @@ static void testBinding(void) {
     CGRect rect = CGRectMake(50,20,400,300);
     NSDictionary *first = windowInfo(1, rect);
     NSDictionary *second = windowInfo(2, CGRectOffset(rect, 5, 0));
-    assert(matchesWindow(@[first], rect, 42, 1));
-    assert(!matchesWindow(@[first], rect, 43, 1));
-    assert(!matchesWindow(@[first], CGRectOffset(rect, 5, 0), 42, 1));
+    assert(matchesWindow(@[first], rect, 42, 1, YES));
+    assert(!matchesWindow(@[first], rect, 43, 1, YES));
+    assert(!matchesWindow(@[first], CGRectOffset(rect, 5, 0), 42, 1, YES));
     NSArray *behind = @[second, first];
-    assert(!matchesWindow(behind, rect, 42, 1));
+    assert(!matchesWindow(behind, rect, 42, 1, YES));
+    assert(matchesWindow(behind, rect, 42, 1, NO));
     NSArray *twins = @[first, windowInfo(3, rect)];
-    assert(!matchesWindow(twins, rect, 42, 1));
+    assert(!matchesWindow(twins, rect, 42, 1, YES));
 }
 
 static void frame(GlintWatch *watch, int width, SCFrameStatus status) {
@@ -65,16 +70,28 @@ static void waitForReview(Glint *app) {
 
 static void testSession(Glint *app) {
     testBinding();
+    NSDictionary *request = plannerBody(@"Show me share", @[@"Share"], @"Sample", nil);
+    assert([request[@"store"] isEqual:@NO]);
+    assert([request[@"input"][0][@"content"][0][@"text"] containsString:@"Share"]);
+    assert([request[@"input"][0][@"content"] count] == 1);
+    assert(!outputText(@{@"status":@"incomplete"}));
+    NSDictionary *answer = @{@"type":@"output_text", @"text":@"ok"};
+    NSDictionary *msg = @{@"type":@"message", @"content":@[answer]};
+    assert([outputText(@{@"status":@"completed", @"output":@[msg]}) isEqual:@"ok"]);
     GlintWatch *watch = [GlintWatch new];
     watch.name = @"Sample";
     watch.windowID = 101;
-    watch.owner = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+    watch.owner = getpid(); // Simulate a pinned app distinct from the frontmost one.
     watch.context = [CIContext contextWithOptions:nil];
     [watch showPreview];
     frame(watch, 80, SCFrameStatusComplete);
     frame(watch, 120, SCFrameStatusComplete);
     pump(.15);
     assert(watch.ready);
+    NSData *jpeg = [watch planningImage];
+    assert(jpeg.length > 10);
+    NSDictionary *vision = plannerBody(@"show", @[], @"Sample", jpeg);
+    assert([vision[@"input"][0][@"content"][1][@"image_url"] hasPrefix:@"data:image/jpeg;base64,"]);
     assert(CGImageGetWidth((__bridge CGImageRef)watch.preview.layer.contents) == 120);
     frame(watch, 80, SCFrameStatusIdle);
     pump(.04);
@@ -92,9 +109,10 @@ static void testSession(Glint *app) {
     [app runCommand];
     waitForReview(app);
     assert([app.approve.title isEqual:@"Confirm Click"]);
+    render(app.panel.contentView, @"review.png");
     [app.approve performClick:nil];
     waitForWorker(app);
-    assert(!app.panel.visible);
+    assert(app.panel.visible && [app.note.stringValue containsString:@"Finished"]);
     [app show];
     input(app, @"type Sample");
     [app runCommand];
@@ -109,6 +127,7 @@ static void testSession(Glint *app) {
     input(app, @"stop");
     [app runCommand];
     pump(.1);
+    assert(![watch planningImage]);
     assert(!watch.ready && !watch.panel && !watch.preview.layer.contents && !app.panel.visible);
     puts("Window binding, frame coalescing, review and cancellation passed.");
 }

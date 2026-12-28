@@ -2,6 +2,10 @@ namespace glint
 
 priv extern service Desktop {
     fn demo() -> i32 = "glint_demo"
+    fn begin(owner: u32, window: u32, mode: [u8]) -> i32 = "glint_begin"
+    fn event(message: [u8]) -> u8 = "glint_event"
+    fn plan(goal: [u8], mut buf: [u8]) -> i32 = "glint_plan"
+    fn rescan() -> i32 = "glint_rescan"
     fn bar() -> u8 = "glint_bar"
     fn press(index: u64) -> u8 = "glint_press"
     fn insert(owner: u32, window: u32, text: [u8]) -> u8 = "glint_insert"
@@ -29,35 +33,85 @@ priv fn problem(message: str) -> u8 needs { std.sys.Stdio } {
     1
 }
 
-// Short-lived worker. Keep the menu and shortcut responsive during AX calls.
-// The parent passes the target PID separately and never puts typed text in argv.
-priv fn bar_find(owner: u32, window: u32, command: str) -> u8 needs { Desktop } {
-    if command.trim().is_empty() { return 1 }
-    let mode: Mode = if window == 0 { .Live } else { .Watched }
-    let intent = decide(mode, command, [])
-    if intent is .Stop { return 0 }
-    if intent is .Blocked { return 2 }
-    if intent is .Insert {
-        let text = insertion(command)
-        if text.is_empty() || text.contains("\n") || text.contains("\r") { return 9 }
-        return Desktop.insert(owner, window, text)
+// One worker owns the same AX window and socket throughout a task.
+priv fn snapshot_error(n: i32) -> u8 {
+    if n == -1 { return 3 }
+    if n == -2 { return 4 }
+    if n == -3 { return 5 }
+    6
+}
+
+priv fn resolve_step(step: Step, guide: bool, later: bool) -> u8 needs { Desktop, std.sys.Clock } {
+    let tries: u64 = if later && guide { 22 } else if later { 6 } else { 1 }
+    for i in 0..tries {
+        if i > 0 { std.time.sleep(std.time.millis(if guide { 350 } else { 120 })) }
+        let count = Desktop.rescan()
+        if count < 0 { return snapshot_error(count) }
+        if count == 0 && i + 1 == tries { return 6 }
+        let labels = observe(count.to_u64())
+        match plan_decision(step, labels, guide) {
+            .Missing => {},
+            .Ambiguous => return 8,
+            .Point(index) => {
+                let shown = Desktop.point(index)
+                if shown == 2 { return 17 }
+                return if shown == 1 { 0 } else { 4 }
+            },
+            .Press(index) => return Desktop.press(index),
+            _ => return 2,
+        }
     }
-    let count = Desktop.scan(owner, window)
-    if count == -1 { return 3 }
-    if count == -2 { return 4 }
-    if count == -3 { return 5 }
-    if count <= 0 { return 6 }
-    let labels = observe(count.to_u64())
-    if labels.is_empty() { return 6 }
-    match decide(mode, command, labels) {
-        .Stop => 0,
-        .Blocked => 2,
-        .Missing => 7,
-        .Ambiguous => 8,
-        .Point(i) => if Desktop.point(i) == 1 { 0 } else { 4 },
-        .Press(i) => Desktop.press(i),
-        .Insert => 2,
+    7
+}
+
+priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Desktop, std.sys.Clock } {
+    let sample = mode == "sample"
+    let dry = mode == "preview"
+    let guide = mode == "guide"
+    if !sample && !dry && !guide && mode != "background" && mode != "drive" { return 1 }
+    let plan = if sample { copy_plan() } else { quick_plan(goal) }
+    if !dry || plan.steps.is_empty() {
+        if owner == 0 && !sample { return 4 }
+        let n = Desktop.begin(owner, window, mode)
+        if n < 0 { return snapshot_error(n) }
     }
+    if plan.steps.is_empty() {
+        if Desktop.event("TPlanning…") == 0 { return 1 }
+        let buf = Vec.filled<u8>(16384, 0)
+        let size = Desktop.plan(goal, mut buf.items.slice_mut(0, 16384))
+        if size == -1 {
+            // A bare label remains a useful read-only shortcut without a provider.
+            if std.text.split_whitespace(goal).len() > 3 { return 12 }
+            plan = Plan { steps: [Step {action: "find", target: goal.clone()}] }
+        } else {
+            if size == -2 { return 13 }
+            if size == -3 { return 14 }
+            if size <= 0 || size > 16384 { return 15 }
+            let json = std.bytes.to_str(buf.view_of()[0..size.to_u64()]) ?? ""
+            let parsed = std.json.decode<Plan>(json) ?? Plan { steps: [] }
+            plan = move parsed
+        }
+    }
+    if !valid_plan(plan) { return 15 }
+    for step in plan.steps {
+        let verb = if guide && step.action == "click" { "find" } else { step.action.clone() }
+        if Desktop.event("L$verb ${step.target}") == 0 { return 1 }
+    }
+    if dry { return 0 }
+    for i in 0..plan.steps.len() {
+        let step = plan.steps[i]
+        if Desktop.event("A$i") == 0 { return 1 }
+        let code: u8 = if step.action == "type" {
+            if guide { return 2 }
+            Desktop.insert(owner, window, step.target)
+        } else {
+            resolve_step(step, guide, i > 0)
+        }
+        if code != 0 { return code }
+        if Desktop.event("D$i") == 0 { return 1 }
+        if i + 1 < plan.steps.len() { std.time.sleep(std.time.millis(175)) }
+    }
+    0
 }
 
 priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Clock, Desktop } fails { std.sys.IoError } {
@@ -65,14 +119,14 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Clock, Desktop }
     if args.is_empty() || (args.len() == 1 && args[0] == "--bar") {
         return Desktop.bar()
     }
-    if (args.len() == 2 || args.len() == 3) && args[0] == "--bar-find" {
+    if args.len() == 4 && args[0] == "--task" {
         let owner = std.num.parse_u32(args[1]) ?? 0
-        if owner == 0 { return 1 }
+        let window = std.num.parse_u32(args[2]) ?? std.u32.MAX
+        if window == std.u32.MAX { return 1 }
         let input = std.sys.Stdio.read_all_bytes(4096)?
         let command = input.to_str() ?? ""
-        let window: u32 = if args.len() == 3 { std.num.parse_u32(args[2]) ?? 0 } else { 0 }
-        if args.len() == 3 && window == 0 { return 1 }
-        return bar_find(owner, window, command)
+        if command.trim().is_empty() { return 1 }
+        return task(owner, window, args[3], command)
     }
     if args[0] == "--help" {
         std.sys.Stdio.write_out("Glint · macOS control finder\n  glint --bar   (default, Option-Space to toggle)\n  glint --demo 'click Show notes' 'find Hide notes'\n  glint --live 'show me Share'  (switch windows within 3 seconds)\n")?
