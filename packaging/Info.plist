@@ -11,7 +11,7 @@
     <key>CFBundleShortVersionString</key><string>0.6.0</string>
     <key>CFBundleVersion</key><string>6</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
-    <key>NSMicrophoneUsageDescription</key><string>Glint uses the microphone while you dictate a task.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Glint keeps listening for follow-up requests until you stop the voice session.</string>
     <key>NSSpeechRecognitionUsageDescription</key><string>Glint uses Apple Speech to transcribe your request on this Mac.</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

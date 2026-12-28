@@ -39,10 +39,14 @@
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, final ? 0 : 700*NSEC_PER_MSEC),
                    dispatch_get_main_queue(), ^{
         if (generation != self.generation || revision != self.utterance || !self.active) return;
-        if (self.continuous) [self beginSegment];
-        else [self stop];
-        if (self.submit) self.submit();
+        [self submitPhrase];
     });
+}
+
+- (void)submitPhrase {
+    if (!self.active) return;
+    [self beginSegment];
+    if (self.submit) self.submit();
 }
 
 // Keep the microphone tap running while splitting speech into requests.
@@ -71,8 +75,8 @@
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 45*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         GlintVoice *voice = weakSelf;
         if (!voice || voice.generation != generation) return;
-        if (voice.continuous && voice.utterance == initial) [voice beginSegment];
-        else [voice fail:@"Dictation ended. Press Return to submit."];
+        // An in-progress phrase will rotate the request when it settles.
+        if (voice.utterance == initial) [voice beginSegment];
     });
 }
 

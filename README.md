@@ -42,9 +42,9 @@ Open the bar from the app you want to use. Glint starts in that window. After ea
 | Type Hello world | Insert text at the active caret. Select an editable field with no text selected first. |
 | Help | Show examples. |
 
-**Voice.** Press ⌥ Space from any app to open Glint and start dictation in one step. The same shortcut works when the bar is already open or minimized. Press it again while speaking to stop and edit the transcript. You can also click the microphone or press ⌘D in the bar. The transcript updates as you speak and submits after a final recognition result or 700 ms without a new transcript. By default the microphone stops after each request.
+**Voice.** Press **⌥ Space** from any app to start listening, even when the bar is open or minimized. Glint keeps listening for follow-ups after each request. Press **⌥ Space** again to stop listening and cancel any running task. The microphone button and **⌘D** toggle listening in the bar. A filled microphone means Glint is listening.
 
-**Continuous Voice.** Select **… → Continuous Voice**, then press **⌥ Space** to start. The filled microphone indicates that Glint is still listening. Each settled phrase submits another request. A new partial transcript interrupts an in-flight task, including a pending approval. Glint keeps the microphone tap running and rotates Apple Speech recognition requests between phrases. Pauses can split a sentence and nearby voices can be picked up. Tap the microphone to stop listening or press ⌥ Space to stop both listening and the task. This option starts off at each launch.
+Apple Speech submits each phrase on a final result or after 700 ms without a transcript update. Press Return to submit sooner and keep listening. New speech interrupts the current task, including a pending approval. Pauses can split a sentence and nearby voices can be picked up.
 
 **Language.** Glint requires on-device recognition for your current language. If unavailable, type instead. No audio goes to Codex.
 

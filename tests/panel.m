@@ -55,30 +55,32 @@ static void waitForWorker(Glint *app) {
 #import "conversation.h"
 
 static void testVoice(void) {
-    GlintVoice *voice = [GlintVoice new];
+    GlintVoice *voice = [SimulatedVoice new];
     __block int submitted = 0;
     __block NSString *words;
     voice.changed = ^(NSString *text, NSString *status) { words = text; };
     voice.submit = ^{ submitted++; };
     // Exercise the same recognizer callbacks without starting the microphone.
-    [voice setValue:@YES forKey:@"active"];
+    [voice start];
     [voice transcript:@"find" final:NO];
     [voice transcript:@"find Share" final:YES];
     pump(.08);
-    assert([words isEqual:@"find Share"] && submitted == 1 && !voice.active);
-    [voice setValue:@YES forKey:@"active"];
-    [voice transcript:@"cancel" final:YES];
-    [voice stop];
-    pump(.08);
-    assert(submitted == 1);
-    [voice setValue:@YES forKey:@"active"];
+    assert([words isEqual:@"find Share"] && submitted == 1 && voice.active);
     [voice transcript:@"find" final:NO];
     pump(.40);
     [voice transcript:@"find Share" final:NO];
     pump(.40);
     assert(submitted == 1 && voice.active);
     pump(.40);
-    assert(submitted == 2 && !voice.active);
+    assert(submitted == 2 && voice.active);
+    [voice transcript:@"send early" final:NO];
+    [voice submitPhrase];
+    pump(.76);
+    assert(submitted == 3 && voice.active);
+    [voice transcript:@"cancel" final:YES];
+    [voice stop];
+    pump(.08);
+    assert(submitted == 3 && !voice.active);
 }
 
 
@@ -136,7 +138,7 @@ int main(int argc, char **argv) {
         [app show];
         assert(!mic.active);
         app.voice = real;
-        for (NSString *title in @[@"Background", @"Drive", @"Guide", @"Preview"])
+        for (NSString *title in @[@"Background", @"Drive", @"Guide", @"Preview", @"Continuous Voice"])
             assert(![app.status.menu itemWithTitle:title]);
         input(app, @"Find the Share button and copy the link");
         assert(app.submit.enabled);

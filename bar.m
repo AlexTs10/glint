@@ -47,7 +47,7 @@
 @property(strong) NSMenuItem *watchItem, *imageItem, *codexItem;
 @property(strong) GlintPlanner *planner;
 @property(strong) GlintSession *session;
-@property(strong) NSMenuItem *continuousItem, *voiceItem;
+@property(strong) NSMenuItem *voiceItem;
 @property BOOL sendingImage;
 @property BOOL restoreEditor;
 @property(strong) GlintDecider *decider;
@@ -121,8 +121,6 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.imageItem.hidden = YES;
     [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:@"New Conversation" action:@selector(newConversation) keyEquivalent:@""].target = self;
-    self.continuousItem = [menu addItemWithTitle:@"Continuous Voice" action:@selector(toggleContinuous) keyEquivalent:@""];
-    self.continuousItem.target = self;
     self.localItem = [menu addItemWithTitle:@"Local suggestions" action:@selector(toggleLocal) keyEquivalent:@""];
     self.localItem.target = self;
     self.localItem.state = ![NSUserDefaults.standardUserDefaults boolForKey:@"DisableLocalSuggestions"];
@@ -182,18 +180,6 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.field.stringValue = @"";
     [self show];
     [self message:@"New conversation" settings:NO];
-}
-
-- (void)toggleContinuous {
-    self.continuousItem.state = !self.continuousItem.state;
-    self.voice.continuous = self.continuousItem.state;
-    if (self.voice.active) [self.voice stop];
-    [self endSuggestions];
-    [self.decider forget];
-    if (self.worker) { [self refresh]; return; }
-    [self show];
-    [self message:self.continuousItem.state ? @"Start listening to speak across turns. Each pause submits a request. Tap the mic to stop." :
-                                              @"Dictation stops after one request." settings:NO];
 }
 
 - (void)toggleLocal {
@@ -267,7 +253,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.field.maximumNumberOfLines = 1;
     [self.field setAccessibilityLabel:@"Ask Glint"];
     [surface addSubview:self.field];
-    self.mic = [self button:@"mic" label:@"Dictate a task (⌘D)" action:@selector(dictate)];
+    self.mic = [self button:@"mic" label:@"Start listening (⌘D)" action:@selector(dictate)];
     self.options = [self button:@"ellipsis" label:@"Glint settings" action:@selector(menu)];
     self.submit = [self button:@"arrow.up" label:@"Run task" action:@selector(submitOrStop)];
     self.note = [NSTextField labelWithString:@""];
@@ -344,10 +330,9 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 
 - (void)refresh {
     BOOL busy = self.worker != nil;
-    BOOL active = busy || self.command.length || self.voice.active;
+    BOOL active = busy || (self.voice.active ? self.hasTranscript : self.command.length > 0);
     self.mic.image = glyph(self.voice.active ? @"mic.fill" : @"mic", 18);
-    self.mic.toolTip = self.voice.active ? @"Stop listening (⌘D)" : (self.continuousItem.state ?
-        @"Start continuous voice (⌘D)" : @"Dictate a task (⌘D)");
+    self.mic.toolTip = self.voice.active ? @"Stop listening (⌘D)" : @"Start listening (⌘D)";
     [self.mic setAccessibilityLabel:self.mic.toolTip];
     self.mic.contentTintColor = self.voice.active ? ink() : NSColor.labelColor;
     self.submit.enabled = active || self.compact;
@@ -916,7 +901,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 
 - (void)runCommand {
     if (self.worker) return;
-    [self.voice stop];
+    if (self.voice.active) {
+        if (self.hasTranscript) [self.voice submitPhrase];
+        return;
+    }
     [self submitUtterance];
 }
 
@@ -972,7 +960,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             }
             app.hasTranscript = YES;
             app.field.stringValue = words;
-            if (app.voice.continuous && !app.candidates) [app prepareSuggestions];
+            [app prepareSuggestions];
             [app warmCodex];
             [app suggest];
         } else if (app.worker) {
