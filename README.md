@@ -17,6 +17,8 @@ python3 decision/install.py
 open -g ./Glint.app
 ```
 
+For frequent rebuilds, [configure signing](#keep-accessibility-access-across-rebuilds) before running the build script. Without a configured identity, the script produces an ad hoc build for quick testing.
+
 The installer verifies the pinned 8-bit model files (about 800 MB) and creates a Python 3.12 environment under `~/Library/Application Support/Glint/jev-v3`. Run it once per Mac. Skip it for Codex-only use. The app builds without the weights and never downloads them on launch.
 
 For a local test, open a window with a labelled Share button and allow Glint Accessibility access. Press **⌥ Space**, select **… → Guide**, press **⌘D** and say “Click Share.” Glint can suggest Share while you speak. Guide only points. If Glint needs Codex, you can choose **Keep Local** to decline.
@@ -76,9 +78,24 @@ Blood checks the returned steps before execution. Only find, click and type are 
 
 To pin a specific window, use **Watch Specific Window…** or type `watch`. Select a window with the [macOS picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker). The floating preview shows up to 15 FPS. **Include Watched Window in Codex Requests** opts in to a single current JPEG per non-preview Codex request when a frame is available. This setting resets when sharing ends. Glint does not save captured frames to disk. Type `stop` or choose **Stop Watching** to end capture.
 
-## Development
+## Keep Accessibility access across rebuilds
 
-The build is ad hoc signed for local testing. macOS may require you to grant Accessibility again after rebuilding. Microphone and speech permissions are requested when you first use dictation.
+macOS can treat each ad hoc build as a different app. To keep the same identity, choose an Apple Development certificate from `security find-identity -v -p codesigning`. Quit Glint and run these commands from the checkout, replacing the placeholder with the certificate hash.
+
+```sh
+git config --local glint.signingIdentity YOUR_CERTIFICATE_HASH
+git config --local glint.install true
+./build-app.sh
+open -g "$HOME/Applications/Glint.app"
+```
+
+These settings stay in the local checkout. The install option puts the app in your Applications folder instead of the checkout. Future builds verify the new app against the installed app’s signing requirement before replacing it. If the certificate is unavailable, the build fails.
+
+When switching from an ad hoc build, open **System Settings → Privacy & Security → Accessibility**. If an old Glint entry remains, select it and click **−**. Click **+**, choose the newly signed Glint and enable it. **Show Glint in Finder** in the wing menu identifies the running copy. Return to the target app and press **⌥ Space**. When you open settings through Glint, it keeps your draft and checks access again when you return. Press Return to submit it.
+
+Microphone and speech permissions are requested when you first use dictation.
+
+## Development
 
 ```sh
 ./smoke.sh

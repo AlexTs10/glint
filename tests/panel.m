@@ -137,6 +137,14 @@ int main(int argc, char **argv) {
         waitForWorker(app);
         assert(app.panel.visible && [app.note.stringValue containsString:@"Demo complete"]);
         assert(app.steps.count == 2 && app.currentStep == 1);
+        // A permission change must never replay a pending command.
+        [app show];
+        input(app, @"Click Share");
+        [app reportAccess:NO];
+        assert(!app.settings.hidden && !app.worker && [app.command isEqual:@"Click Share"]);
+        [app reportAccess:YES];
+        assert(app.settings.hidden && !app.worker && [app.command isEqual:@"Click Share"]);
+        assert([app.note.stringValue containsString:@"press Return"]);
         testVoice();
         testPlanner(app);
         testDecider(app);

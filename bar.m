@@ -36,7 +36,7 @@
 #import "planner.h"
 #import "decision.h"
 
-@interface Glint : NSObject <NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate>
+@interface Glint : NSObject <NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate, NSMenuDelegate>
 @property(strong) GlintPanel *panel;
 @property(strong) NSStatusItem *status;
 @property(strong) NSTextField *field, *note;
@@ -46,7 +46,8 @@
 @property(strong) NSMenuItem *watchItem, *imageItem, *codexItem;
 @property(strong) GlintPlanner *planner;
 @property(strong) GlintDecider *decider;
-@property(strong) NSMenuItem *localItem;
+@property(strong) NSMenuItem *localItem, *accessItem;
+@property BOOL returningFromSettings;
 @property(copy) NSArray<NSString *> *candidates;
 @property(copy) NSString *candidateApp;
 @property NSUInteger speechSession, partialRevision;
@@ -127,7 +128,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.codexItem = [menu addItemWithTitle:@"Use Codex" action:@selector(configure) keyEquivalent:@""];
     self.codexItem.target = self;
     self.codexItem.state = [NSUserDefaults.standardUserDefaults boolForKey:@"UseCodex"];
-    [menu addItemWithTitle:@"Accessibility Settings…" action:@selector(openSettings) keyEquivalent:@""].target = self;
+    menu.delegate = self;
+    self.accessItem = [menu addItemWithTitle:@"Accessibility Settings…" action:@selector(openSettings) keyEquivalent:@""];
+    self.accessItem.target = self;
+    [menu addItemWithTitle:@"Show Glint in Finder" action:@selector(revealApp) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Quit Glint" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
     self.status.menu = menu;
 }
@@ -409,6 +413,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         if (!self.shortcut) [self message:@"Shortcut unavailable. Use the Glint menu to reopen." settings:NO];
         else if (![self.shortcut isEqual:@"⌥ Space"]) [self message:@"⌥ Space is taken. Use ⌃⌥ Space for Glint." settings:NO];
     }
+    if (self.returningFromSettings) {
+        self.returningFromSettings = NO;
+        [self reportAccess:AXIsProcessTrusted()];
+    }
     [self refresh];
     [self.panel makeKeyAndOrderFront:nil];
     [self.panel makeFirstResponder:self.field];
@@ -458,8 +466,25 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (action == @selector(insertNewline:)) { [self runCommand]; return YES; }
     return NO;
 }
+- (void)menuWillOpen:(NSMenu *)menu {
+    self.accessItem.title = AXIsProcessTrusted() ? @"Accessibility Enabled…" : @"Enable Accessibility…";
+}
+- (void)revealApp {
+    [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[NSBundle.mainBundle.bundleURL]];
+}
+- (void)reportAccess:(BOOL)trusted {
+    if (!trusted) {
+        [self message:@"Still blocked? Remove Glint, then add it again." settings:YES];
+        return;
+    }
+    [self message:self.command.length ? @"Access enabled. Check the target app, then press Return." :
+                                       @"Accessibility enabled." settings:NO];
+}
 - (void)openSettings {
-    [self hide];
+    // Preserve the draft, but never execute it automatically after a grant.
+    [self cancelWork];
+    [self.panel orderOut:nil];
+    self.returningFromSettings = YES;
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:
         @"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"]];
 }
@@ -713,7 +738,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     }
     NSDictionary *errors = @{
         @2:@"Guide can show controls. Switch modes to enter text.",
-        @3:@"Allow Glint in Accessibility to use other apps.",
+        @3:@"Enable Glint in Accessibility. Already on? Re-add it.",
         @4:@"Target changed. Check the window and try again.",
         @5:@"Window too complex. Try a smaller window.",
         @6:@"No labelled controls in this window.",
