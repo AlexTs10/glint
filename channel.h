@@ -1,7 +1,7 @@
 #import <sys/socket.h>
 #import <unistd.h>
 
-enum { GlintPress = 'P', GlintInsert = 'I', GlintApprove = 'Y' };
+enum { GlintPrepareInput = 'P', GlintInputReady = 'Y' };
 static inline BOOL glintWrite(int fd, const void *bytes, size_t count) {
     int yes = 1;
     if (setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes))) return NO;

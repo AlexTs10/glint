@@ -21,6 +21,16 @@ observe Copied"
 test "$(echo 'search' | ./loop --task 1 0 drive)" = "observe Share
 key cmd+f
 observe Search"
+# Only an app launch can establish the first window. Pinned requests and
+# missing Accessibility permission cannot take that route.
+test "$(echo 'Chrome' | ./loop --task 0 0 drive)" = "observe Share
+open Google Chrome
+observe Chrome
+key cmd+f
+observe Search"
+if echo 'search' | ./loop --task 0 0 drive >/dev/null; then exit 1; else test "$?" = 4; fi
+if echo 'Chrome' | ./loop --task 0 12 drive >/dev/null; then exit 1; else test "$?" = 2; fi
+if echo 'Chrome' | ./loop --task 2 0 drive >/dev/null; then exit 1; else test "$?" = 3; fi
 for retired in background guide preview; do
     if echo 'search' | ./loop --task 1 0 "$retired" >/dev/null; then exit 1; else test "$?" = 1; fi
 done

@@ -3,9 +3,9 @@
 #import "../decision.m"
 #import "../watch.m"
 
-// In the child test process, exercise the real outline and review socket
+// In the child test process, exercise the automatic focus handoff
 // against the disposable AppKit sample. No other application's AX is used.
-static int reviewSample(void) {
+static int driveSample(void) {
     NSData *input = [NSFileHandle.fileHandleWithStandardInput readDataToEndOfFile];
     NSString *command = [[NSString alloc] initWithData:input encoding:NSUTF8StringEncoding];
     if (glint_demo() != 2) return 1;
@@ -13,10 +13,9 @@ static int reviewSample(void) {
     driving = YES;
     NSString *event = [NSString stringWithFormat:@"L%@\nA0", command];
     glint_event((const uint8_t *)event.UTF8String, strlen(event.UTF8String));
-    NSRect rect = [sample convertRectToScreen:buttons[0].frame];
     BOOL changed = [command isEqual:@"click Changed"];
     __block int checks = 0;
-    int result = review([command hasPrefix:@"type "] ? GlintInsert : GlintPress, rect, ^BOOL{
+    int result = prepareInput(^BOOL{
         return !changed || ++checks == 1;
     });
     if (result) return result;
@@ -64,11 +63,6 @@ static void frame(GlintWatch *watch, int width, SCFrameStatus status) {
     CVPixelBufferRelease(pixels);
 }
 
-static void waitForReview(Glint *app) {
-    for (int i = 0; i < 80 && app.approve.hidden && app.worker; i++) pump(.035);
-    assert(app.worker && !app.approve.hidden);
-}
-
 static void testSession(Glint *app) {
     testBinding();
     assert([threadOptions()[@"isolatedDynamicTools"] boolValue]);
@@ -103,32 +97,28 @@ static void testSession(Glint *app) {
     [app show];
     input(app, @"click Show notes");
     [app runCommand];
-    waitForReview(app);
-    assert([app.approve.title isEqual:@"Confirm Click"]);
-    render(app.panel.contentView, @"review.png");
-    // The test executable handles the review itself. Simulate the
-    // foreground check without ever sending this PID to a worker.
+    // Simulate foreground identity only in the panel. This fixture never
+    // touches a real app or its accessibility tree.
     app.target = NSWorkspace.sharedWorkspace.frontmostApplication;
-    [app.approve performClick:nil];
     waitForWorker(app);
     assert(app.panel.visible && [app.note.stringValue containsString:@"Finished"]);
     [app show];
     input(app, @"type Sample");
     [app runCommand];
-    waitForReview(app);
-    assert([app.approve.title isEqual:@"Insert Text"]);
+    assert(app.worker);
     input(app, @"click Changed");
-    assert(app.approve.hidden && !app.worker && !app.channel);
+    assert(!app.worker && !app.channel);
     [app runCommand];
+    app.target = NSWorkspace.sharedWorkspace.frontmostApplication;
     waitForWorker(app);
-    assert([app.note.stringValue containsString:@"Target changed"]);
+    assert([app.note.stringValue containsString:@"shared window"]);
     frame(watch, 150, SCFrameStatusComplete);
     input(app, @"stop");
     [app runCommand];
     pump(.1);
     assert(![watch planningImage]);
     assert(!watch.ready && !watch.panel && !watch.preview.layer.contents && !app.panel.visible);
-    puts("Window binding, frame coalescing, review and cancellation passed.");
+    puts("Window binding, frame coalescing, automatic input and cancellation passed.");
 }
 
 // Feed only synthetic events through the real request and response validators.
@@ -194,18 +184,19 @@ static void testPlanner(Glint *app) {
     input(app, ask);
     [app runCommand];
     waitForWorker(app);
-    assert([app.note.stringValue containsString:@"Target changed"] && !app.steps.count);
+    assert([app.note.stringValue containsString:@"active window"] && !app.steps.count);
     [app resetSession];
     if (getenv("GLINT_TEST_CODEX")) {
-        input(app, @"Hey there");
-        [app runCommand];
+        [app submitCommand:@"Hey there"];
         for (int i=0; i<600 && app.worker; i++) pump(.05);
         assert(!app.worker && app.session.reply.length && !app.steps.count);
         GlintPlanner *warm = app.planner;
         // Test actual Drive proposals with synthetic controls, without an executor.
-        for (NSString *request in @[@"Type Hey there", ask]) {
+        for (NSString *request in @[@"Type the exact text “Hey there” at the current caret", ask, @"Chrome"]) {
             [app.session begin:request];
-            NSDictionary *snapshot = @{@"app":@"TextEdit", @"controls":@[@"Find"], @"request":request};
+            BOOL launch = [request isEqual:@"Chrome"];
+            if (launch) app.session.bindingError = 4;
+            NSDictionary *snapshot = @{@"app":@"TextEdit", @"controls":launch ? @[] : @[@"Find"], @"request":request};
             NSDictionary *context = [app.session context:snapshot pinned:NO];
             NSData *json = [NSJSONSerialization dataWithJSONObject:context options:0 error:nil];
             __block BOOL replied = NO;
@@ -213,8 +204,8 @@ static void testPlanner(Glint *app) {
                  completion:^(NSData *response, int32_t error) {
                 NSLog(@"Synthetic Drive response error %d, %@", error, [[NSString alloc] initWithData:response encoding:NSUTF8StringEncoding]);
                 assert(!error && [app.session accept:response] == 1);
-                NSString *verb = [request isEqual:ask] ? @"find" : @"type";
-                NSString *target = [request isEqual:ask] ? @"Find" : @"Hey there";
+                NSString *verb = launch ? @"open_app" : [request isEqual:ask] ? @"find" : @"type";
+                NSString *target = launch ? @"Google Chrome" : [request isEqual:ask] ? @"Find" : @"Hey there";
                 assert([app.session.pending[@"action"] isEqual:verb] && [app.session.pending[@"target"] isEqual:target]);
                 replied = YES;
             }];
@@ -266,6 +257,8 @@ static void testHandoff(Glint *app, NSDictionary *context, NSDictionary *predict
     NSMutableDictionary *expected = context.mutableCopy;
     expected[@"mode"] = @"drive";
     expected[@"pinned"] = @NO;
+    expected[@"canOpenApps"] = @YES;
+    expected[@"awaitingClarification"] = @NO;
     if (hint) expected[@"suggestedControl"] = hint;
     assert([planner.submittedContext isEqual:expected]);
     app.decider = previous;
@@ -345,6 +338,6 @@ static void testDecider(Glint *app) {
     [app.decider predict:click completion:^(NSString *t, BOOL p) { assert(0); }];
     [app cancelWork];
     pump(.3);
-    assert(!app.worker && app.approve.hidden);
+    assert(!app.worker && !app.channel);
     puts("Live Jev correction, cache, read-only plan, target changes and cancellation passed.");
 }

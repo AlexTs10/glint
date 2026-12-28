@@ -34,7 +34,7 @@ priv fn problem(message: str) -> u8 needs { std.sys.Stdio } {
     1
 }
 
-// A worker holds the bound window and review channel across observations.
+// A worker holds the bound window and panel channel across observations.
 priv fn snapshot_error(n: i32) -> u8 {
     if n == -1 { return 3 }
     if n == -2 { return 4 }
@@ -84,7 +84,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
     }
 
     // Conversation is available even when Accessibility is unavailable.
-    let bound: i32 = if owner == 0 { -2 } else { Desktop.begin(owner, window, mode) }
+    let bound = Desktop.begin(owner, window, mode)
     if bound < 0 && Desktop.event("X${snapshot_error(bound)}") == 0 { return 1 }
     let buf = Vec.filled<u8>(16384, 0)
     for turn in 0..9 {
@@ -106,7 +106,10 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         let check = check_turn(plan, goal, window)
         if check != 0 { return check }
         if turn == 8 { return 22 }
-        if bound < 0 { return snapshot_error(bound) }
+        // An app launch can establish the first window. No other
+        // action may run until the worker has verified its destination.
+        let launch = plan.steps[0].action == "open_app"
+        if bound < 0 && !(bound == -2 && launch && window == 0) { return snapshot_error(bound) }
         for step in plan.steps {
             if Desktop.event("L${step.action} ${step.target}") == 0 { return 1 }
         }
@@ -120,6 +123,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
             resolve_step(step, turn > 0)
         }
         if code == 0 {
+            if launch { bound = 1 }
             if Desktop.event("D$turn") == 0 { return 1 }
             if step.action == "find" { return 0 }
         } else if code == 6 || code == 7 || code == 8 {

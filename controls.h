@@ -1,4 +1,4 @@
-// Drive commands share mac.m's worker and its immutable review target.
+// Drive commands share mac.m's worker and its current verified window.
 // New operations are allowlisted here even when the planner supplies valid JSON.
 #import <signal.h>
 
@@ -100,16 +100,22 @@ static NSURL *installedApplication(NSString *name) {
     return found;
 }
 
+static BOOL protectedElement(id element);
+
 static uint8_t openApplication(NSString *name) {
     if (watched) return 2;
     NSURL *url = installedApplication(name);
-    if (!url) return 2;
-    NSRect rect = screenRect(focusedWindow);
+    if (!url) return 24;
+    // An app switch targets an exact installed app, independent of the
+    // source window. A desktop with no focused window is a valid starting point.
+    pid_t source = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
     BOOL (^valid)(void) = ^BOOL{
-        return inFront() && sameWindow() && !IsSecureEventInputEnabled() &&
-            NSEqualRects(rect, screenRect(focusedWindow));
+        if (IsSecureEventInputEnabled() || (owner && source != owner) ||
+            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != source) return NO;
+        if (owner && protectedElement(focusedField())) return NO;
+        return !focusedWindow || (sameWindow() && CGRectEqualToRect(observedWindow, boundsOf(focusedWindow)));
     };
-    uint8_t result = review(GlintPress, rect, valid);
+    uint8_t result = prepareInput(valid);
     if (result) return result;
     if (![installedApplication(name) isEqual:url] || !valid()) return 4;
     NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
@@ -131,12 +137,14 @@ static uint8_t openApplication(NSString *name) {
     for (int i = 0; i < 60; ++i) {
         displayFor(.05);
         if (!app.active) continue;
-        if (bindWindow(app.processIdentifier, 0) > 0) {
+        int32_t binding = bindWindow(app.processIdentifier, 0);
+        if (binding == -1) return 3;
+        if (binding > 0) {
             NSString *message = [NSString stringWithFormat:@"B%d", owner];
             return glint_event((const uint8_t *)message.UTF8String, strlen(message.UTF8String)) ? 0 : 1;
         }
     }
-    return 4;
+    return 25;
 }
 
 static BOOL protectedElement(id element) {
@@ -260,7 +268,8 @@ static uint8_t keyAction(const GlintShortcut *key, CGRect window) {
         return inFront() && sameWindow() && CGRectEqualToRect(window, boundsOf(focusedWindow)) &&
             !IsSecureEventInputEnabled() && !protectedElement(field) && [field isEqual:focusedField()];
     };
-    uint8_t result = review(GlintPress, rect, valid);
+    if (NSIsEmptyRect(rect)) return 4;
+    uint8_t result = prepareInput(valid);
     if (result) return result;
     if (!valid()) return 4;
     return sendPair(key, CGPointZero, CGPointZero, 0);
@@ -287,7 +296,7 @@ static uint8_t pointerAction(NSString *action, NSString *target, CGRect window) 
             !IsSecureEventInputEnabled() && !protectedElement(focusedField()) &&
             [first isEqual:elementAtPoint(start)] && (!drag || [last isEqual:elementAtPoint(end)]);
     };
-    uint8_t result = review(GlintPress, drag ? NSUnionRect(rect, pointerRect(end)) : rect, valid);
+    uint8_t result = prepareInput(valid);
     if (result) return result;
     if (!valid() || !inputIdle() || !driveTo(rect, valid) || !cursorAt(start)) return 4;
     if (move || scroll) {
@@ -309,15 +318,15 @@ static uint8_t pointerAction(NSString *action, NSString *target, CGRect window) 
 
 uint8_t glint_control(const uint8_t *verb, size_t len, const uint8_t *target, size_t count) {
     @autoreleasepool {
-        if (!driving || !session || sample || !focusedWindow ||
+        if (!driving || !session || sample ||
             !len || len > 32 || !count || count > 512) return 2;
         NSString *action = [[NSString alloc] initWithBytes:verb length:len encoding:NSUTF8StringEncoding];
         NSString *value = [[NSString alloc] initWithBytes:target length:count encoding:NSUTF8StringEncoding];
         if (!action || !value) return 2;
-        if (!inFront() || !sameWindow() || CGRectIsNull(observedWindow) ||
+        if ([action isEqual:@"open_app"]) return openApplication(value);
+        if (!focusedWindow || !inFront() || !sameWindow() || CGRectIsNull(observedWindow) ||
             !CGRectEqualToRect(observedWindow, boundsOf(focusedWindow))) return 4;
         if (IsSecureEventInputEnabled() || protectedElement(focusedField())) return 9;
-        if ([action isEqual:@"open_app"]) return openApplication(value);
         if ([action isEqual:@"key"]) {
             const GlintShortcut *key = shortcutFor(value);
             return key ? keyAction(key, observedWindow) : 2;

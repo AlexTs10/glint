@@ -17,7 +17,11 @@ static void pump(double seconds) {
     while (end.timeIntervalSinceNow > 0) {
         NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:end
                                                inMode:NSDefaultRunLoopMode dequeue:YES];
-        if (event) [NSApp sendEvent:event];
+        // The panel can be key while the user is working. Only the test's
+        // direct editor calls should populate or submit its synthetic requests.
+        if (event && event.type != NSEventTypeKeyDown && event.type != NSEventTypeKeyUp &&
+            event.type != NSEventTypeLeftMouseDown && event.type != NSEventTypeLeftMouseUp)
+            [NSApp sendEvent:event];
         [NSApp updateWindows];
     }
 }
@@ -89,21 +93,36 @@ static void testVoice(void) {
 @end
 @implementation TestGlint
 - (void)targetCurrentApp { self.target = nil; }
+// Accept synthetic shortcut events without taking the global shortcut.
+- (void)registerShortcut {
+    EventTypeSpec spec = {kEventClassKeyboard, kEventHotKeyPressed};
+    EventHandlerRef handler = NULL;
+    assert(InstallEventHandler(GetApplicationEventTarget(), hotkey, 1, &spec,
+        (__bridge void *)self, &handler) == noErr);
+    self.handler = handler;
+    self.shortcut = @"⌥ Space";
+}
+// Switching focus on the host should not interrupt the test worker.
+- (void)windowDidResignKey:(NSNotification *)note {}
 @end
 
 int main(int argc, char **argv) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        if (argc == 5 && !strcmp(argv[1], "--task")) return reviewSample();
+        if (argc == 5 && !strcmp(argv[1], "--task")) return driveSample();
         [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@NO, @"DisableLocalSuggestions":@(!getenv("GLINT_TEST_JEV"))}];
         Glint *app = [TestGlint new];
         NSApp.delegate = app;
         [NSApp finishLaunching];
         pump(.2);
+        if (app.globalMonitor) {
+            [NSEvent removeMonitor:app.globalMonitor];
+            app.globalMonitor = nil;
+        }
         app.executable = [NSURL fileURLWithPath:@(argv[1])];
         assert(app.panel.visible && app.panel.keyWindow && app.field.currentEditor);
-        assert(app.key && app.handler);
+        assert(!app.key && app.handler);
         NSLog(@"Shortcut %@", app.shortcut);
         app.panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
         pump(.1);

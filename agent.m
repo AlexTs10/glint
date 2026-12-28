@@ -32,8 +32,10 @@
     NSMutableDictionary *input = snapshot.mutableCopy;
     input[@"mode"] = @"drive";
     input[@"pinned"] = @(pinned);
+    input[@"canOpenApps"] = @(!pinned && (!self.bindingError || self.bindingError == 4));
+    input[@"awaitingClarification"] = @(self.awaitingClarification);
     if (self.bindingError) {
-        input[@"desktopUnavailable"] = @YES;
+        input[@"windowUnavailable"] = @YES;
         input[@"app"] = @"Unavailable";
     }
     if (self.history.count && !self.results.count) input[@"history"] = self.history.copy;

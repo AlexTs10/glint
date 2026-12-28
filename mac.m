@@ -1,7 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <Carbon/Carbon.h>
-#import "review.h"
+#import "channel.h"
 #import "decision.h"
 
 #import "mark.h"
@@ -233,6 +233,13 @@ int32_t glint_begin(uint32_t pid, uint32_t selected, const uint8_t *mode, size_t
                                               NSMidY(NSScreen.mainScreen.visibleFrame) - 100)];
             return 1;
         }
+        if (!pid) {
+            // An unbound request must never fall back to inspecting an arbitrary app.
+            [NSApplication sharedApplication];
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+            watched = selected;
+            return -2;
+        }
         return bindWindow(pid, selected);
     }
 }
@@ -306,13 +313,16 @@ int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
 
 int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t capacity) {
     @autoreleasepool {
-        // With no foreground window, only a conversational response is allowed.
-        if (focusedWindow && glint_rescan() < 0) return -8;
+        // A large accessibility tree can exhaust the scan budget even when
+        // the window is stable. Never reuse labels from a previous scan.
+        int32_t scan = focusedWindow ? glint_rescan() : 0;
+        if (scan < 0 && scan != -3) return -8;
         observedWindow = focusedWindow ? boundsOf(focusedWindow) : CGRectNull;
         NSString *goal = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
         NSString *app = focusedWindow ? [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName : nil;
-        NSArray *names = focusedWindow ? planningLabels(labels) : @[];
-        NSDictionary *request = @{@"request":goal, @"app":app ?: @"Unavailable", @"controls":names};
+        NSArray *names = scan > 0 ? planningLabels(labels) : @[];
+        NSMutableDictionary *request = [@{@"request":goal, @"app":app ?: @"Unavailable", @"controls":names} mutableCopy];
+        if (scan == -3) request[@"controlsUnavailable"] = @YES;
         NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
         if (focusedWindow && !sameWindow()) return -8;
         if (!data || data.length > 131072) return 0;
@@ -425,28 +435,17 @@ int32_t glint_toggle(uint64_t index, const uint8_t *expected, size_t length) {
     }
 }
 
-// The worker retains the actual AX object during review. A new search with
-// the same text cannot silently substitute a different control.
-static uint8_t review(char action, NSRect rect, BOOL (^valid)(void)) {
-    if (!driving || NSIsEmptyRect(rect) || !valid()) return 4;
-    NSPanel *ring = inFront() || sample ? glintOutline(rect) : nil;
-    uint8_t result = 10;
-    if (glint_event((const uint8_t *)&action, 1)) {
-        double until = NSProcessInfo.processInfo.systemUptime + 12;
-        while (NSProcessInfo.processInfo.systemUptime < until) {
-            displayFor(.08);
-            char choice = 0;
-            ssize_t n = recv(STDOUT_FILENO, &choice, 1, MSG_DONTWAIT);
-            if (!n || (n < 0 && errno != EAGAIN && errno != EINTR)) break;
-            if (!valid()) { result = 4; break; }
-            if (n == 1) {
-                if (choice == GlintApprove && NSProcessInfo.processInfo.systemUptime < until) result = 0;
-                break;
-            }
-        }
-    }
-    [ring orderOut:nil];
-    return result;
+// Synchronize with the panel so keyboard events go to the app. Check
+// the same AX objects both before and after the focus handoff.
+static uint8_t prepareInput(BOOL (^valid)(void)) {
+    if (!driving || !valid()) return 4;
+    char request = GlintPrepareInput, response = 0;
+    struct timeval deadline = {2,0};
+    if (setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline)) ||
+        !glint_event((const uint8_t *)&request, 1) ||
+        recv(STDOUT_FILENO, &response, 1, 0) != 1 || response != GlintInputReady) return 10;
+    displayFor(.008);
+    return valid() ? 0 : 4;
 }
 
 static BOOL belongsToTarget(id element) {
@@ -497,7 +496,8 @@ uint8_t glint_press(uint64_t index) {
                 [labels[index] isEqual:nameOf(button)] &&
                 NSEqualRects(rect, screenRect(button)) && belongsToTarget(button);
         };
-        uint8_t code = review(GlintPress, rect, valid);
+        if (NSIsEmptyRect(rect)) return 4;
+        uint8_t code = prepareInput(valid);
         if (code) return code;
         if (!valid() || !driveTo(rect, valid)) return 4;
         BOOL copy = [labels[index] caseInsensitiveCompare:@"Copy Link"] == NSOrderedSame;
@@ -535,10 +535,10 @@ static BOOL editable(id field, CFRange *selection) {
 
 uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *bytes, size_t count) {
     @autoreleasepool {
-        if (!driving || !expectedOwner || !count || count > 4096) return 9;
+        if (!driving || !owner || !count || count > 4096) return 9;
         NSString *text = [[NSString alloc] initWithBytes:bytes length:count encoding:NSUTF8StringEncoding];
         if (!text || [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return 9;
-        // Blood keeps the initial task identity. Only an approved open_app
+        // Blood keeps the initial task identity. Only a verified open_app
         // can rebind the worker's current owner and focused window.
         if (expectedOwner != initialOwner || selected != watched || !focusedWindow || !sameWindow()) return 4;
         id field = focusedField();
@@ -552,7 +552,8 @@ uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *b
                 editable(field, &now) && now.location == caret.location &&
                 NSEqualRects(rect, screenRect(field)) && belongsToTarget(field);
         };
-        uint8_t code = review(GlintInsert, rect, valid);
+        if (NSIsEmptyRect(rect)) return 4;
+        uint8_t code = prepareInput(valid);
         if (code) return code;
         if (!valid()) return 4;
         AXError error = AXUIElementSetAttributeValue((__bridge AXUIElementRef)field,

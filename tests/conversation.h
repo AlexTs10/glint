@@ -30,6 +30,7 @@ static void testConversation(Glint *app) {
     [session finish:session.reply];
     [session begin:@"Notes"];
     next = [session context:@{} pinned:YES];
+    assert([next[@"awaitingClarification"] boolValue] && ![next[@"canOpenApps"] boolValue]);
     assert(session.awaitingClarification && [next[@"history"] count] == 2 && !next[@"previousActions"]);
     assert([session accept:replyData(@"action", @"", @[@{@"action":@"drag",@"target":@"1,2,3,4"}])] == 1);
     assert(session.needsImage);
@@ -50,13 +51,24 @@ static void testConversation(Glint *app) {
     [app start:@[@"--task", @"0", @"0", @"drive"] input:[@"Open it" dataUsingEncoding:NSUTF8StringEncoding]];
     waitForWorker(app);
     assert([app.note.stringValue isEqual:question] && app.session.awaitingClarification);
-    assert([chat.submittedContext[@"desktopUnavailable"] boolValue] && !app.steps.count);
+    assert([chat.submittedContext[@"windowUnavailable"] boolValue] && !app.steps.count);
     ScriptedPlanner *blocked = scripted(@"chatgpt", YES, @"completed", @"click");
     app.planner = blocked;
     [app start:@[@"--task", @"0", @"0", @"drive"] input:[@"Find" dataUsingEncoding:NSUTF8StringEncoding]];
     waitForWorker(app);
-    assert([app.note.stringValue containsString:@"Target changed"] && !app.steps.count);
+    assert([app.note.stringValue containsString:@"active window"] && !app.steps.count);
     assert([blocked.submittedContext[@"history"][0][@"reply"] isEqual:question]);
+    // A real unbound worker can reach app resolution. Use a rejected
+    // path so this test can never launch an app on the host.
+    [app newConversation];
+    ScriptedPlanner *launch = scripted(@"chatgpt", YES, @"completed", @"open_app");
+    launch.script[1] = chatEvent([[NSString alloc] initWithData:replyData(@"action", @"",
+        @[@{@"action":@"open_app", @"target":@"invalid/path"}]) encoding:NSUTF8StringEncoding]);
+    app.planner = launch;
+    [app submitCommand:@"Chrome"];
+    waitForWorker(app);
+    assert([app.note.stringValue containsString:@"unique app"] && app.steps.count == 1);
+    assert([launch.submittedContext[@"windowUnavailable"] boolValue] && [launch.submittedContext[@"canOpenApps"] boolValue]);
     [app newConversation];
     GlintVoice *real = app.voice;
     SimulatedVoice *voice = [SimulatedVoice new];

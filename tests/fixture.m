@@ -5,7 +5,11 @@
 
 static const char *label = "Share";
 static int rounds;
-int32_t glint_begin(uint32_t owner, uint32_t window, const uint8_t *mode, size_t n) { return 1; }
+int32_t glint_begin(uint32_t owner, uint32_t window, const uint8_t *mode, size_t n) {
+    if (!owner) return -2;
+    if (owner == 2) return -1;
+    return 1;
+}
 int32_t glint_rescan(void) { return 1; }
 uint64_t glint_label(uint64_t i, uint8_t *out, size_t capacity) {
     assert(!i && strlen(label) <= capacity);
@@ -23,6 +27,12 @@ uint8_t glint_press(uint64_t index) {
     return 0;
 }
 uint8_t glint_control(const uint8_t *verb, size_t n, const uint8_t *target, size_t m) {
+    if (n == 8 && !memcmp(verb, "open_app", 8)) {
+        assert(m == 13 && !memcmp(target, "Google Chrome", 13));
+        puts("open Google Chrome");
+        label = "Chrome";
+        return 0;
+    }
     assert(n == 3 && !memcmp(verb,"key",3) && m == 5 && !memcmp(target,"cmd+f",5));
     puts("key cmd+f");
     label = "Search";
@@ -32,7 +42,11 @@ int32_t glint_plan(const uint8_t *goal, size_t n, uint8_t *out, size_t cap) {
     printf("observe %s\n", label);
     ++rounds;
     const char *verb = "click", *target = rounds == 1 ? "Missing" : label;
-    if (*goal == 'l' || *goal == 's') {
+    if (*goal == 'C') {
+        if (rounds > 2) return -7;
+        verb = rounds == 1 ? "open_app" : "key";
+        target = rounds == 1 ? "Google Chrome" : "cmd+f";
+    } else if (*goal == 'l' || *goal == 's') {
         if (*goal == 's' && rounds > 1) return -7;
         verb = "key";
         target = "cmd+f";

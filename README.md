@@ -2,7 +2,7 @@
 
 A native macOS computer-use agent that answers questions, asks for clarification and carries out short tasks. Press **⌥ Space** to start listening immediately, or choose **Show Glint** from the wing menu to type.
 
-Apple Speech transcribes on the Mac. [Jev-Style 0.8B](https://huggingface.co/chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX) can suggest a control while you speak and handle simple pointing requests locally. Codex handles conversation and chooses the next action through your ChatGPT sign-in. [Blood](https://github.com/anomalyco/blood) checks each plan and resolves targets against the current window. AppKit displays the bar, highlights and approval prompts.
+Apple Speech transcribes on the Mac. [Jev-Style 0.8B](https://huggingface.co/chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX) can suggest a control while you speak and handle simple pointing requests locally. Codex handles conversation and chooses the next action through your ChatGPT sign-in. [Blood](https://github.com/anomalyco/blood) checks each plan and resolves targets against the current window. AppKit displays the bar, highlights and progress.
 
 ## Try it
 
@@ -29,48 +29,49 @@ Type **demo** or choose **Try Share Demo** in the wing menu. The assistant finds
 
 ## Give Glint a task
 
-Open the bar from the app you want to use. Glint starts in that window. After each action it observes the window again before deciding what to do next. No screen sharing setup is required for ordinary commands. For a first live test, choose a disposable document with visible, labelled controls.
+Glint checks the foreground app at the start of each request unless you have pinned a window. After each action it observes the window again before deciding what to do next. No screen sharing setup is required for ordinary commands. For a first live test, choose a disposable document with visible, labelled controls.
 
 | Request | Expected result |
 | --- | --- |
 | Hey there | A conversational reply. No desktop action. |
-| Open TextEdit | Review the app switch before Glint rebinds to TextEdit. |
-| Scroll down | Scroll at the center of the target window after approval. |
+| Chrome | Bring Google Chrome to the front if installed. |
+| Open TextEdit | Open TextEdit and use its foreground window. |
+| Scroll down | Scroll at the center of the target window. |
 | Where is the Share button? | An animated marker and outline point to the matching control. |
 | Find the Share button and copy the link | Glint looks for Share, then Copy Link. Both controls must be available in the same window. |
-| Click Show notes then click Hide notes | Two exact button presses, each reviewed separately. |
+| Click Show notes then click Hide notes | Press both buttons, checking the window after each step. |
 | Type Hello world | Insert text at the active caret. Select an editable field with no text selected first. |
 | Help | Show examples. |
 
 **Voice.** Press **⌥ Space** from any app to start listening, even when the bar is open or minimized. Glint keeps listening for follow-ups after each request. Press **⌥ Space** again to stop listening and cancel any running task. The microphone button and **⌘D** toggle listening in the bar. A filled microphone means Glint is listening.
 
-Apple Speech submits each phrase on a final result or after 700 ms without a transcript update. Press Return to submit sooner and keep listening. New speech interrupts the current task, including a pending approval. Pauses can split a sentence and nearby voices can be picked up.
+Apple Speech submits each phrase on a final result or after 700 ms without a transcript update. Press Return to submit sooner and keep listening. New speech interrupts the current task. Pauses can split a sentence and nearby voices can be picked up.
 
 **Language.** Glint requires on-device recognition for your current language. If unavailable, type instead. No audio goes to Codex.
 
 **Interrupt.** Edit the current request or start dictating a replacement to cancel the worker. Use the orange Stop button or ⌥ Space to stop the task. Escape dismisses the active bar. Double Escape outside the bar also ends sharing when macOS permits global key monitoring. Already delivered actions cannot be undone by stopping. Use Stop on the preview to end window sharing independently.
 
-**Review.** Each real input or app switch needs explicit approval within 12 seconds. Check the target app, action and text. Glint can ask Codex for another approach when a label is missing or ambiguous. A stale target, interrupted input or failed action stops the task.
+**Automatic actions.** Once you submit a request, Glint can open apps, type, click and send shortcuts without asking for confirmation. While listening, it can also act on nearby speech. Press **⌥ Space** to stop. Glint can ask Codex for another approach when a label is missing or ambiguous. A stale target, interrupted input or failed action stops the task.
 
 **Minimize.** Click the wing or switch away from the bar. The compact control remains available for the next request. You can drag the bar by its background. If ⌥ Space is taken, Glint tries ⌃⌥ Space. The wing menu lists the registered shortcut and **Quit Glint**.
 
 ## How actions work
 
-Glint always uses **Drive**. Desktop actions require a foreground window. Ask where a control is to get a highlight, or ask Glint to click it and review the proposed action. No mode selection is needed.
+Glint always uses **Drive**. Clicks, typing and keyboard shortcuts require a verified foreground window. Ask where a control is to get a highlight, or ask Glint to click it directly. No mode selection is needed.
 
-Drive supports key presses such as Return, Tab and arrow keys, a limited set of shortcuts such as ⌘F, ⌘S and ⌘Z, and scrolling in four directions. See the [shortcut list](controls.h). To open another app, start in a foreground window without a pinned watch. Glint accepts an exact, unique name from the standard Applications and Utilities folders or Finder. It asks for approval before opening the app, then binds to its foreground window. It does not open arbitrary paths or URLs.
+Drive supports key presses such as Return, Tab and arrow keys, a limited set of shortcuts such as ⌘F, ⌘S and ⌘Z, and scrolling in four directions. See the [shortcut list](controls.h). With no pinned window, you can ask Glint to open an app even when there is no focused window. Glint accepts an exact, unique name from the standard Applications and Utilities folders or Finder. It opens the app and verifies its foreground window before any further input. If the current window is too complex to scan, Glint can still answer questions and switch apps without control labels. It does not open arbitrary paths or URLs.
 
 ### Screen sharing
 
 For a custom canvas, select **Watch Specific Window…** and choose the window with the macOS picker. With Codex enabled, opt into **Share Changed Window Frames with Codex**. The app samples that one window locally at up to 15 FPS. It compares a 96 × 64 color grid between frames. The first planning turn of each request can send a JPEG. Later turns wait up to 320 ms for a changed frame to settle and skip unchanged images. Video and audio are never streamed to Codex. The preview stays local when image sharing is off.
 
-Coordinate-based moves, clicks, double-clicks and drags require a current shared image. The worker checks the window geometry and hit targets. Glint rejects coordinate actions if the image revision changed before approval. Small changes can escape the sampled grid. Window changes, overlapping apps, secure text fields and custom controls can prevent actions. Use **Stop** on the preview or type `stop` to end sharing and clear image consent.
+Coordinate-based moves, clicks, double-clicks and drags require a current shared image. The worker checks the window geometry and hit targets. Glint rejects coordinate actions if the image revision changed before execution. Small changes can escape the sampled grid. Window changes, overlapping apps, secure text fields and custom controls can prevent actions. Use **Stop** on the preview or type `stop` to end sharing and clear image consent.
 
 ## Conversation and execution
 
 A live turn can answer, ask a clarifying question, propose one action, or report completion. The Blood worker validates actions and resolves each target. After input it reads the new controls and returns the result to Codex. Glint stops after eight action attempts or a repeated non-scroll action. A successful input event alone cannot establish that a task succeeded. For Copy Link, Glint also checks for a clipboard change without reading the contents.
 
-The Codex conversation stays warm for the same target. After 60 seconds idle the connection expires. Glint keeps up to six recent Codex exchanges in memory for follow-ups. **New Conversation**, closing the panel, or toggling image sharing clears that context. Changing target apps outside an approved switch starts a new context on the next request.
+The Codex conversation stays warm for the same target. After 60 seconds idle the connection expires. Glint keeps up to six recent Codex exchanges in memory for follow-ups. **New Conversation**, closing the panel, or toggling image sharing clears that context. Changing target apps outside a Glint-initiated switch starts a new context on the next request.
 
 ## Local suggestions
 
@@ -114,7 +115,7 @@ Microphone and speech permissions are requested when you first use dictation.
 blood bench --samples 15
 ```
 
-Quit Glint before the panel test to release its shortcut. Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, review and preview behavior without sending requests to a provider. Run `GLINT_TEST_JEV=1 ./tests/panel.sh` after installing the model to test corrected transcripts, prediction reuse and local highlighting with the real MLX helper. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send synthetic greeting, typing and pointing requests through your actual Codex session without executing the proposed actions. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
+Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, automatic execution and preview behavior without sending requests to a provider. Run `GLINT_TEST_JEV=1 ./tests/panel.sh` after installing the model to test corrected transcripts, prediction reuse and local highlighting with the real MLX helper. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send synthetic greeting, typing, pointing and app-switch requests through your actual Codex session without executing the proposed actions. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
 
 ```sh
 ./glint --demo 'click Show notes' 'point to Hide notes' 'click Hide notes'
@@ -126,7 +127,7 @@ Quit Glint before the panel test to release its shortcut. Tests use synthetic fr
 | [main.blood](main.blood) | Worker, command line, fresh observations and dispatch |
 | [plan.blood](plan.blood) | Plan validation, guidance restrictions and sample steps |
 | [target.blood](target.blood) | Label matching and mode restrictions |
-| [bar.m](bar.m) | Floating assistant, shortcut, progress and review |
+| [bar.m](bar.m) | Floating assistant, shortcut, progress and cancellation |
 | [agent.m](agent.m) | Conversation context, response validation and attempt history |
 | [controls.h](controls.h) | Drive keyboard, pointer, scroll and app switching |
 | [mac.m](mac.m) | AppKit sample, accessibility tree, pointer and actions |

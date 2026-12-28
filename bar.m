@@ -4,7 +4,7 @@
 
 #import "mark.h"
 #import "watch.h"
-#import "review.h"
+#import "channel.h"
 
 @interface GlintPanel : NSPanel
 @end
@@ -41,7 +41,7 @@
 @property(strong) GlintPanel *panel;
 @property(strong) NSStatusItem *status;
 @property(strong) NSTextField *field, *note;
-@property(strong) NSButton *submit, *settings, *mic, *approve, *expand, *options;
+@property(strong) NSButton *submit, *settings, *mic, *expand, *options;
 @property(strong) NSTask *worker;
 @property(strong) GlintWatch *watch;
 @property(strong) NSMenuItem *watchItem, *imageItem, *codexItem;
@@ -66,7 +66,7 @@
 @property(strong) GlintVoice *voice;
 @property(strong) id globalMonitor;
 @property BOOL sampleTask, hasTranscript;
-@property BOOL compact, inMenu, reviewing;
+@property BOOL compact, inMenu;
 @property NSInteger currentStep;
 @property NSTimeInterval escapeTime;
 @property EventHotKeyRef key;
@@ -264,10 +264,6 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.settings = [NSButton buttonWithTitle:@"Open Settings…" target:self action:@selector(openSettings)];
     self.settings.hidden = YES;
     [surface addSubview:self.settings];
-    self.approve = [NSButton buttonWithTitle:@"Confirm Click" target:self action:@selector(confirm)];
-    self.approve.hidden = YES;
-    self.approve.bezelColor = ink();
-    [surface addSubview:self.approve];
 }
 
 - (NSString *)command {
@@ -279,11 +275,11 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 
 - (void)layout {
     BOOL small = self.compact;
-    BOOL hasAction = !self.approve.hidden || !self.settings.hidden;
+    BOOL hasAction = !self.settings.hidden;
     BOOL status = self.note.stringValue.length && !small;
     CGFloat height = small ? 44 : (status ? 99 : 62);
     CGFloat lines = 20;
-    BOOL wrapText = self.reviewing || (!self.worker && status);
+    BOOL wrapText = (!self.worker && status);
     self.note.lineBreakMode = wrapText ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
     self.note.maximumNumberOfLines = wrapText ? 0 : 1;
     NSRect frame = self.panel.frame;
@@ -315,14 +311,13 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.options.hidden = small && self.worker;
     self.note.hidden = small ? !self.worker : !status;
     self.note.frame = small ? NSMakeRect(44,12,width-137,20) : NSMakeRect(21,13,width-(hasAction ? 164 : 43),lines);
-    self.settings.frame = self.approve.frame = NSMakeRect(width-143,9,130,31);
+    self.settings.frame = NSMakeRect(width-143,9,130,31);
 }
 
 - (void)message:(NSString *)text settings:(BOOL)settings {
     self.note.stringValue = text ?: @"";
     self.note.toolTip = text;
     self.settings.hidden = !settings;
-    self.approve.hidden = YES;
     if (settings) self.compact = NO;
     [self layout];
     if (text.length) NSAccessibilityPostNotification(self.note, NSAccessibilityValueChangedNotification);
@@ -352,8 +347,6 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self.channel closeFile];
     }
     self.channel = nil;
-    self.reviewing = NO;
-    self.approve.hidden = YES;
 }
 
 - (void)endSuggestions {
@@ -373,7 +366,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self endSuggestions];
     [self.decider forget];
     if (self.worker) {
-        if (self.planningAt) [self.session finish:@"Interrupted. An approved action may already have run. Do not resume automatically."];
+        if (self.planningAt) [self.session finish:@"Interrupted. An action may already have run. Do not resume automatically."];
         [self closePlanner];
     }
     [self closeChannel];
@@ -447,7 +440,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     }
 }
 - (void)fold {
-    if (self.compact || self.voice.active || self.reviewing) { [self show]; return; }
+    if (self.compact || self.voice.active) { [self show]; return; }
     self.compact = YES;
     [self.field abortEditing];
     [self refresh];
@@ -458,7 +451,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self dictate];
 }
 - (void)windowDidResignKey:(NSNotification *)note {
-    if (self.inMenu || self.compact || self.voice.active || self.reviewing || self.restoreEditor || !self.panel.visible) return;
+    if (self.inMenu || self.compact || self.voice.active || self.restoreEditor || !self.panel.visible) return;
     if (self.worker && !self.sampleTask) { [self stopTask]; return; }
     self.compact = YES;
     [self refresh];
@@ -684,23 +677,12 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (self.currentStep < 0 || self.currentStep >= (NSInteger)self.steps.count) return @"";
     return self.steps[self.currentStep];
 }
-- (void)requestReview:(char)kind {
+// Release keyboard focus only when the worker is ready to act. A stale
+// frame or a different foreground app must never receive the input.
+- (void)prepareInput {
     if (!self.worker || !self.channel || !self.currentLabel.length) return;
-    if (kind != GlintPress && kind != GlintInsert) return;
-    self.reviewing = YES;
-    self.compact = NO;
-    NSString *check = [NSString stringWithFormat:@"%@  ·  %@", self.appName, self.currentLabel];
-    [self message:check settings:NO];
-    self.approve.title = kind == GlintInsert ? @"Insert Text" :
-        ([self.currentLabel hasPrefix:@"click "] ? @"Confirm Click" : @"Allow Once");
-    self.approve.hidden = NO;
-    [self refresh];
-    [self.panel orderFrontRegardless];
-}
-- (void)confirm {
-    if (self.approve.hidden || !self.reviewing || !self.worker || !self.channel) return;
     if (![self currentImageValid]) {
-        [self cancelWork];
+        [self interruptWorker];
         [self message:@"The window changed. Try again with a fresh view." settings:NO];
         return;
     }
@@ -708,14 +690,16 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         self.restoreEditor = YES;
         [self.panel resignKeyWindow];
     }
-    if (self.target.processIdentifier != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier ||
-        !glintSend(self.channel.fileDescriptor, GlintApprove)) {
-        [self cancelWork];
-        [self message:@"Target changed. Check the window and try again." settings:NO];
+    BOOL opening = [self.currentLabel hasPrefix:@"open_app "];
+    BOOL unboundLaunch = opening && !self.target && !self.watch;
+    if ((!unboundLaunch && self.target.processIdentifier != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) ||
+        !glintSend(self.channel.fileDescriptor, GlintInputReady)) {
+        [self interruptWorker];
+        [self message:@"I couldn’t verify the active app. I stopped before sending input." settings:NO];
         return;
     }
-    self.reviewing = NO;
-    [self message:@"Applying action…" settings:NO];
+    if (opening) [self message:[NSString stringWithFormat:@"Opening %@…",
+        [self.currentLabel substringFromIndex:@"open_app ".length]] settings:NO];
 }
 
 - (void)receiveEvent:(NSString *)line {
@@ -725,6 +709,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         case 'B':
             self.target = [NSRunningApplication runningApplicationWithProcessIdentifier:value.intValue];
             self.session.scope = [self scope];
+            self.session.bindingError = 0;
             break;
         case 'X': self.session.bindingError = value.integerValue; break;
         case 'R':
@@ -750,8 +735,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
                 self.currentLabel] settings:NO];
             break;
         }
-        case GlintPress:
-        case GlintInsert: [self requestReview:(char)[line characterAtIndex:0]]; break;
+        case GlintPrepareInput: [self prepareInput]; break;
     }
 }
 
@@ -811,13 +795,15 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     NSDictionary *errors = @{
         @2:@"This action is unavailable in the current window.",
         @3:@"Enable Glint in Accessibility. Already on? Re-add it.",
-        @4:@"Target changed. Check the window and try again.",
+        @4:self.watch ? @"Bring the shared window to the front and try again." :
+            (self.session.bindingError ? @"I can’t see an active window. Open one or tell me which app to open." :
+             @"I lost track of the window. I stopped to avoid acting in the wrong place."),
         @5:@"Window too complex. Try a smaller window.",
         @6:@"No labelled controls in this window.",
         @7:@"No match. Try a visible button name.",
         @8:@"Several matches. Use the full button name.",
         @9:@"Place the caret in an editable field with no selection.",
-        @10:@"Confirmation expired. No action was sent.",
+        @10:@"Glint couldn’t prepare the window in time. No input was sent.",
         @11:@"Check the app. It didn’t confirm the action.",
         @12:@"Choose Use Codex in the menu to plan this request.",
         @13:@"Run codex login and sign in with ChatGPT.",
@@ -830,7 +816,9 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         @20:@"Codex timed out. Please try again.",
         @21:@"Try “find” and the name of the control.",
         @22:@"Stopped at a repeated step or the action limit. Check progress before continuing.",
-        @23:@"The screen changed or no fresh image is available. Try again."
+        @23:@"The screen changed or no fresh image is available. Try again.",
+        @24:@"I couldn’t find a unique app with that name. What’s its full name?",
+        @25:@"The app launched, but I couldn’t verify its window. Bring it to the front."
     };
     NSString *note = errors[@(code)] ?: @"Task interrupted. Try again.";
     if (self.currentLabel.length && self.steps.count > 1)
@@ -941,6 +929,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (data.length > 4096) { [self message:@"Try a shorter task." settings:NO]; return; }
     if (self.watch && !self.watch.windowID) { [self message:@"Choose a window or cancel the picker." settings:NO]; return; }
     if (self.watch) self.target = [NSRunningApplication runningApplicationWithProcessIdentifier:self.watch.owner];
+    else if (!demo) [self targetCurrentApp];
     if (self.target.terminated) self.target = nil;
     if (demo) self.field.stringValue = @"Find Share and copy the link";
     [self start:@[@"--task", @(self.target.processIdentifier).stringValue, @(self.watch.windowID).stringValue,
