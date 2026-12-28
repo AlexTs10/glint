@@ -1,0 +1,133 @@
+namespace glint
+
+priv extern service Desktop {
+    fn demo() -> i32 = "glint_demo"
+    fn bar() -> u8 = "glint_bar"
+    fn press(index: u64) -> u8 = "glint_press"
+    fn insert(owner: u32, window: u32, text: [u8]) -> u8 = "glint_insert"
+    fn scan(owner: u32, window: u32) -> i32 = "glint_scan"
+    fn label(index: u64, mut buf: [u8]) -> u64 = "glint_label"
+    fn point(index: u64) -> i32 = "glint_point"
+    fn toggle(index: u64, expected: [u8]) -> i32 = "glint_toggle"
+}
+
+priv fn observe(n: u64) -> Vec<str> needs { Desktop } {
+    let labels: Vec<str> = []
+    let buf = Vec.filled<u8>(1024, 0)
+    for i in 0..n {
+        let size = Desktop.label(i, mut buf.items.slice_mut(0, 1024))
+        if size == 0 || size > 1024 { return [] }
+        let label = std.bytes.to_str(buf.view_of()[0..size]) ?? ""
+        if label.is_empty() { return [] }
+        labels.push(move label)
+    }
+    labels
+}
+
+priv fn problem(message: str) -> u8 needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(message)
+    1
+}
+
+// Short-lived worker. Keep the menu and shortcut responsive during AX calls.
+// The parent passes the target PID separately and never puts typed text in argv.
+priv fn bar_find(owner: u32, window: u32, command: str) -> u8 needs { Desktop } {
+    if command.trim().is_empty() { return 1 }
+    let mode: Mode = if window == 0 { .Live } else { .Watched }
+    let intent = decide(mode, command, [])
+    if intent is .Stop { return 0 }
+    if intent is .Blocked { return 2 }
+    if intent is .Insert {
+        let text = insertion(command)
+        if text.is_empty() || text.contains("\n") || text.contains("\r") { return 9 }
+        return Desktop.insert(owner, window, text)
+    }
+    let count = Desktop.scan(owner, window)
+    if count == -1 { return 3 }
+    if count == -2 { return 4 }
+    if count == -3 { return 5 }
+    if count <= 0 { return 6 }
+    let labels = observe(count.to_u64())
+    if labels.is_empty() { return 6 }
+    match decide(mode, command, labels) {
+        .Stop => 0,
+        .Blocked => 2,
+        .Missing => 7,
+        .Ambiguous => 8,
+        .Point(i) => if Desktop.point(i) == 1 { 0 } else { 4 },
+        .Press(i) => Desktop.press(i),
+        .Insert => 2,
+    }
+}
+
+priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Clock, Desktop } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.is_empty() || (args.len() == 1 && args[0] == "--bar") {
+        return Desktop.bar()
+    }
+    if (args.len() == 2 || args.len() == 3) && args[0] == "--bar-find" {
+        let owner = std.num.parse_u32(args[1]) ?? 0
+        if owner == 0 { return 1 }
+        let input = std.sys.Stdio.read_all_bytes(4096)?
+        let command = input.to_str() ?? ""
+        let window: u32 = if args.len() == 3 { std.num.parse_u32(args[2]) ?? 0 } else { 0 }
+        if args.len() == 3 && window == 0 { return 1 }
+        return bar_find(owner, window, command)
+    }
+    if args[0] == "--help" {
+        std.sys.Stdio.write_out("Glint · macOS control finder\n  glint --bar   (default, Option-Space to toggle)\n  glint --demo 'click Show notes' 'find Hide notes'\n  glint --live 'show me Share'  (switch windows within 3 seconds)\n")?
+        return 0
+    }
+    let mode: Mode = if args[0] == "--demo" && args.len() > 1 {
+        .Demo
+    } else if args[0] == "--live" && args.len() == 2 {
+        .Live
+    } else {
+        return problem("Expected --demo with one or more commands, or --live with one. See --help.")
+    }
+    let first = decide(mode, args[1], [])
+    if first is .Stop { return 0 }
+    if first is .Blocked { return problem("Live mode can only point to controls.") }
+    let count = if mode is .Demo {
+        Desktop.demo()
+    } else {
+        std.sys.Stdio.write_out("Switch to the target window now. Reading control labels in 3 seconds. Ctrl-C cancels.\n")?
+        std.time.sleep(std.time.millis(3000))
+        Desktop.scan(0, 0)
+    }
+    if count == -1 { return problem("macOS Accessibility access is unavailable. Use --demo without permissions.") }
+    if count == -2 { return problem("Could not read the focused window or focus changed.") }
+    if count == -3 { return problem("Window scan exceeded the time or size limit.") }
+    if count <= 0 { return problem("No supported, labelled controls found.") }
+    for k in 1..args.len() {
+        let labels = observe(count.to_u64())
+        if labels.is_empty() { return problem("Control labels are unavailable.") }
+        let decision = decide(mode, args[k], labels)
+        match decision {
+            .Stop => return 0,
+            .Insert => return problem("Text insertion needs a watched window."),
+            .Blocked => return problem("Live mode can only point to controls."),
+            .Missing => return problem("No matching control. Demo clicks need the full label."),
+            .Ambiguous => return problem("Multiple matches. Try a more specific label."),
+            .Point(i) => {
+                if Desktop.point(i) != 1 { return problem("Target changed or is no longer visible.") }
+                std.sys.Stdio.write_out("Highlighted control ${i + 1}.\n")?
+            },
+            .Press(i) => {
+                if Desktop.toggle(i, labels[i]) != 1 { return problem("Demo control changed. Stopping.") }
+                let after = observe(count.to_u64())
+                if !verified_toggle(labels, after, i) {
+                    return problem("Unexpected demo state. Stopping.")
+                }
+                std.sys.Stdio.write_out("Verified ${labels[i]} → ${after[i]}.\n")?
+            },
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, Desktop } {
+        run()?
+    }
+}

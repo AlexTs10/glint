@@ -1,0 +1,15 @@
+namespace glint
+
+// Measures command parsing and target selection only, including label normalization.
+pub fn bench_match_500(mut b: std.perf.Bencher) -> u64 {
+    let labels: Vec<str> = []
+    for i in 0..499 { labels.push("Document $i") }
+    labels.push("Document settings")
+    let checksum: u64 = 0
+    while b.step() {
+        if decide(.Live, "Show me settings", labels) is .Point(i) {
+            checksum = checksum.wrapping_add(i)
+        }
+    }
+    checksum
+}

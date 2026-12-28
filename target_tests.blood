@@ -1,0 +1,67 @@
+namespace glint
+
+test "exact wins even after two partial matches" {
+    let labels: Vec<str> = ["Show notes", "Hide notes", "Notes"]
+    assert decide(.Live, "  Show  me NOTES  ", labels) is .Point(2)
+}
+
+test "partial search uses whole words" {
+    assert decide(.Live, "find save", ["Autosave"]) is .Missing
+    assert decide(.Live, "point to save", ["Save As"]) is .Point(0)
+}
+
+test "ties require clarification" {
+    assert decide(.Live, "show", ["Show notes", "Show details"]) is .Ambiguous
+    assert decide(.Demo, "click save", ["Save", "SAVE"]) is .Ambiguous
+}
+
+test "only exact demo commands can press" {
+    assert decide(.Demo, "click notes", ["Show notes"]) is .Missing
+    assert decide(.Demo, "click show notes", ["Show notes"]) is .Press(0)
+    assert decide(.Live, "click show notes", ["Show notes"]) is .Blocked
+}
+
+test "stop and empty input cannot target a control" {
+    assert decide(.Demo, "STOP", ["Stop"]) is .Stop
+    assert decide(.Live, "show me stop", ["Stop"]) is .Point(0)
+    assert decide(.Demo, " ", [""]) is .Missing
+    assert decide(.Demo, "click", [""]) is .Missing
+}
+
+test "a label is data, never a command" {
+    assert decide(.Live, "find click save", ["Click Save", "Save"]) is .Point(0)
+}
+
+test "postcondition rejects stale, missing and unrelated changes" {
+    let labels: Vec<str> = ["Show notes", "Show details"]
+    assert verified_toggle(labels, ["Hide notes", "Show details"], 0)
+    assert !verified_toggle(labels, labels, 0)
+    assert !verified_toggle(labels, [], 0)
+    assert !verified_toggle(labels, ["Hide notes", "Hide details"], 0)
+    assert !verified_toggle(labels, ["Other", "Show details"], 0)
+    assert !verified_toggle(labels, labels, 2)
+}
+
+test "live sessions never return press for generated labels" (seed: u64) {
+    let name = "Section $seed"
+    let labels: Vec<str> = [name.clone(), "Section"]
+    assert decide(.Live, "CLICK $name", labels) is .Blocked
+    assert decide(.Live, name, labels) is .Point(0)
+}
+
+test "watched clicks require a unique full label" {
+    assert decide(.Watched, "Click Show", ["Show details"]) is .Missing
+    assert decide(.Watched, "click Show details", ["Show details"]) is .Press(0)
+    assert decide(.Watched, "click Go", ["Go", "GO"]) is .Ambiguous
+    assert decide(.Watched, "find Click Go", ["Click Go"]) is .Point(0)
+}
+
+test "typing preserves user text and requires a watched window" {
+    assert decide(.Live, "type Sample", []) is .Blocked
+    assert decide(.Demo, "type Sample", []) is .Blocked
+    assert decide(.Watched, "type  ", []) is .Missing
+    assert decide(.Watched, "Type Hi  Κόσμε", []) is .Insert
+    assert insertion("  Type Hi  Κόσμε ") == "Hi  Κόσμε"
+    assert insertion("type click Save") == "click Save"
+    assert insertion("typewriter") == ""
+}

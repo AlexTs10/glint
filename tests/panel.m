@@ -1,0 +1,95 @@
+#import "../bar.m"
+
+// Send only to this test process. No system input, screen capture or AX grants.
+static void pressShortcut(void) {
+    EventRef event;
+    EventHotKeyID identifier = {'Glnt', 1};
+    assert(CreateEvent(NULL, kEventClassKeyboard, kEventHotKeyPressed, 0,
+                       kEventAttributeNone, &event) == noErr);
+    assert(SetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID,
+                             sizeof(identifier), &identifier) == noErr);
+    assert(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr);
+    ReleaseEvent(event);
+}
+
+static void pump(double seconds) {
+    NSDate *end = [NSDate dateWithTimeIntervalSinceNow:seconds];
+    while (end.timeIntervalSinceNow > 0) {
+        NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:end
+                                               inMode:NSDefaultRunLoopMode dequeue:YES];
+        if (event) [NSApp sendEvent:event];
+        [NSApp updateWindows];
+    }
+}
+
+static void render(NSView *view, NSString *file) {
+    if (!getenv("GLINT_TEST_IMAGES")) return;
+    [view displayIfNeeded];
+    NSBitmapImageRep *bitmap = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmap];
+    NSData *image = [bitmap representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    assert([image writeToFile:file atomically:YES]);
+}
+
+static void input(Glint *app, NSString *text) {
+    NSTextView *editor = (NSTextView *)app.field.currentEditor;
+    assert(editor != nil);
+    [editor selectAll:nil];
+    [editor insertText:text replacementRange:editor.selectedRange];
+    assert([app.field.stringValue isEqual:text]);
+}
+
+static void waitForWorker(Glint *app) {
+    for (int i = 0; i < 120 && app.worker; i++) pump(.05);
+    assert(!app.worker);
+}
+
+int main(int argc, char **argv) {
+    @autoreleasepool {
+        [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        Glint *app = [Glint new];
+        NSApp.delegate = app;
+        [NSApp finishLaunching];
+        pump(.2);
+        app.executable = [NSURL fileURLWithPath:@(argv[1])];
+        assert(app.panel.visible && app.panel.keyWindow && app.field.currentEditor);
+        assert(app.key && app.handler);
+        NSLog(@"Shortcut %@", app.shortcut);
+        app.panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        pump(.1);
+        render(app.panel.contentView, @"light.png");
+        pressShortcut();
+        assert(!app.panel.visible);
+        CFTimeInterval start = CACurrentMediaTime();
+        pressShortcut();
+        assert(app.panel.keyWindow && app.field.currentEditor);
+        NSLog(@"Warm shortcut to key window %.2f ms", (CACurrentMediaTime()-start)*1000);
+        input(app, @"click Save");
+        assert(app.submit.enabled);
+        app.panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        pump(.15);
+        render(app.panel.contentView, @"dark.png");
+        [(NSTextView *)app.field.currentEditor doCommandBySelector:@selector(insertNewline:)];
+        waitForWorker(app);
+        assert([app.note.stringValue containsString:@"highlight"]);
+        render(app.panel.contentView, @"warning.png");
+        input(app, @"demo");
+        assert(app.note.hidden);
+        [app.submit performClick:nil];
+        assert(app.worker);
+        [(NSTextView *)app.field.currentEditor doCommandBySelector:@selector(cancelOperation:)];
+        assert(!app.worker && !app.panel.visible);
+        pressShortcut();
+        assert(!app.command.length);
+        input(app, @"help");
+        [app runCommand];
+        pump(.15);
+        assert([app.note.stringValue containsString:@"demo"]);
+        [app demo];
+        waitForWorker(app);
+        assert(!app.panel.visible);
+        [app applicationWillTerminate:[NSNotification notificationWithName:NSApplicationWillTerminateNotification object:NSApp]];
+        puts("Panel tests passed.");
+    }
+}

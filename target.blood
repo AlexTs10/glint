@@ -1,0 +1,93 @@
+namespace glint
+
+@derive(Copy)
+pub enum Mode { Demo, Live, Watched }
+
+@derive(Copy)
+pub enum Decision {
+    Point(u64)
+    Press(u64)
+    Insert
+    Missing
+    Ambiguous
+    Blocked
+    Stop
+}
+
+priv fn normalize(s: str) -> str {
+    std.text.join(std.text.split_whitespace(std.text.lower(s)), " ")
+}
+
+// A literal label always outranks a longer phrase. Never break ties by tree order.
+priv fn resolve(labels: Vec<str>, query: str, press: bool) -> Decision {
+    if query.is_empty() { return .Missing }
+    let phrase = " $query "
+    let best: u8 = 0
+    let index: u64 = 0
+    let tied = false
+    for i in 0..labels.len() {
+        let label = normalize(labels[i])
+        let score: u8 = if label == query {
+            2
+        } else if !press && " $label ".contains(phrase) {
+            1
+        } else {
+            0
+        }
+        if score > best {
+            best = score
+            index = i
+            tied = false
+        } else if score == best {
+            tied = true
+        }
+    }
+    if best == 0 { return .Missing }
+    if tied { return .Ambiguous }
+    if press { .Press(index) } else { .Point(index) }
+}
+
+pub fn decide(mode: Mode, command: str, labels: Vec<str>) -> Decision {
+    let line = normalize(command)
+    if line == "type" || line.starts_with("type ") {
+        if !(mode is .Watched) { return .Blocked }
+        if line == "type" { return .Missing }
+        return .Insert
+    }
+    if line == "stop" { return .Stop }
+    if line == "click" || line.starts_with("click ") {
+        if mode is .Live { return .Blocked }
+        return resolve(labels, std.text.strip_prefix(line, "click ") ?? "", true)
+    }
+    for prefix in ["show me ", "point to ", "find "] {
+        if line.starts_with(prefix) {
+            return resolve(labels, std.text.strip_prefix(line, prefix) ?? "", false)
+        }
+    }
+    resolve(labels, line, false)
+}
+
+// Only fold the verb. Preserve the spelling, spaces and Unicode of the payload.
+pub fn insertion(command: str) -> str {
+    let line = command.trim()
+    if !std.text.ascii_lower_str(line).starts_with("type ") { return "" }
+    line[5..line.len()].trim()
+}
+
+// The sample has two reversible buttons. Check the requested change and make
+// sure no other control changed before accepting another command.
+pub fn verified_toggle(before: Vec<str>, after: Vec<str>, index: u64) -> bool {
+    if before.len() != after.len() || index >= before.len() { return false }
+    let old = before[index]
+    let expected = if old.starts_with("Show ") {
+        std.text.concat("Hide ", std.text.strip_prefix(old, "Show ") ?? "")
+    } else if old.starts_with("Hide ") {
+        std.text.concat("Show ", std.text.strip_prefix(old, "Hide ") ?? "")
+    } else {
+        return false
+    }
+    for i in 0..before.len() {
+        if i != index && before[i] != after[i] { return false }
+    }
+    after[index] == expected
+}
