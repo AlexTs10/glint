@@ -122,7 +122,7 @@ static CGRect boundsOf(id element) {
 // Public AX has no reliable CGWindowID attribute. Require a unique geometry
 // match and the frontmost normal window of this PID. Refuse overlapping twins.
 static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID selected) {
-    if (CGRectIsNull(frame) || !selected || pid <= 0) return NO;
+    if (CGRectIsNull(frame) || CGRectIsEmpty(frame) || !selected || pid <= 0) return NO;
     NSUInteger matches = 0;
     CGWindowID front = 0;
     for (NSDictionary *info in windows) {
@@ -133,7 +133,8 @@ static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID 
         if (!front) front = number;
         if (front != selected) return NO;
         CGRect rect;
-        if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)info[(id)kCGWindowBounds], &rect))
+        if (!info[(id)kCGWindowBounds] || !CGRectMakeWithDictionaryRepresentation(
+                (__bridge CFDictionaryRef)info[(id)kCGWindowBounds], &rect))
             return NO;
         if (fabs(rect.origin.x-frame.origin.x) <= 1 && fabs(rect.origin.y-frame.origin.y) <= 1 &&
             fabs(rect.size.width-frame.size.width) <= 1 && fabs(rect.size.height-frame.size.height) <= 1) {
@@ -157,14 +158,14 @@ static BOOL sameWindow(void) {
 }
 
 static int32_t bindWindow(uint32_t expectedOwner, uint32_t selected) {
-        watched = selected;
-        if (!AXIsProcessTrusted()) return -1;
-        [NSApplication sharedApplication];
-        [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        owner = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-        if (expectedOwner && expectedOwner != (uint32_t)owner) return -2;
-        focusedWindow = currentWindow();
-        return focusedWindow && matchesWatch() ? 1 : -2;
+    watched = selected;
+    if (!AXIsProcessTrusted()) return -1;
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    owner = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+    if (expectedOwner && expectedOwner != (uint32_t)owner) return -2;
+    focusedWindow = currentWindow();
+    return focusedWindow && matchesWatch() ? 1 : -2;
 }
 
 int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
@@ -231,16 +232,16 @@ static NSRect liveRect(uint64_t index) {
 }
 
 static NSPanel *glintOutline(NSRect rect) {
-        NSPanel *ring = panel(NSInsetRect(rect, -5, -5));
-        ring.hasShadow = NO;
-        ring.level = NSFloatingWindowLevel + 1;
-        ring.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
-                                  NSWindowCollectionBehaviorFullScreenAuxiliary;
-        ring.contentView.layer.borderColor = NSColor.systemOrangeColor.CGColor;
-        ring.contentView.layer.borderWidth = 3;
-        ring.contentView.layer.cornerRadius = 10;
-        [ring orderFrontRegardless];
-        return ring;
+    NSPanel *ring = panel(NSInsetRect(rect, -5, -5));
+    ring.hasShadow = NO;
+    ring.level = NSFloatingWindowLevel + 1;
+    ring.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
+                              NSWindowCollectionBehaviorFullScreenAuxiliary;
+    ring.contentView.layer.borderColor = NSColor.systemOrangeColor.CGColor;
+    ring.contentView.layer.borderWidth = 3;
+    ring.contentView.layer.cornerRadius = 10;
+    [ring orderFrontRegardless];
+    return ring;
 }
 
 int32_t glint_point(uint64_t index) {

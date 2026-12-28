@@ -48,6 +48,7 @@
     SCStream *stream = self.stream;
     self.stream = nil;
     self.ready = NO;
+    @synchronized (self) { self.pending = nil; }
     self.windowID = 0;
     self.owner = 0;
     [self.panel orderOut:nil];
@@ -156,8 +157,16 @@
         return;
     }
     [self showPreview];
-    [self.stream startCaptureWithCompletionHandler:^(NSError *error) {
-        if (error) dispatch_async(dispatch_get_main_queue(), ^{ [self end:@"Couldn’t start window sharing."]; });
+    SCStream *starting = self.stream;
+    [starting startCaptureWithCompletionHandler:^(NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.stopped || self.stream != starting) {
+                // A stop can race the system's asynchronous start.
+                if (!error) [starting stopCaptureWithCompletionHandler:nil];
+            } else if (error) {
+                [self end:@"Couldn’t start window sharing."];
+            }
+        });
     }];
 }
 
@@ -165,7 +174,10 @@
 // retained while the main thread is busy, including during window dragging.
 - (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample
         ofType:(SCStreamOutputType)type {
-    if (type != SCStreamOutputTypeScreen || !CMSampleBufferIsValid(sample)) return;
+    if (type == SCStreamOutputTypeScreen) [self receive:sample stream:stream];
+}
+- (void)receive:(CMSampleBufferRef)sample stream:(SCStream *)stream {
+    if (!CMSampleBufferIsValid(sample)) return;
     NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(sample, false);
     NSNumber *state = attachments.firstObject[SCStreamFrameInfoStatus];
     if (!state || state.integerValue == SCFrameStatusIdle) return;
@@ -193,6 +205,11 @@
 }
 - (void)display:(CVPixelBufferRef)pixels {
     CIImage *frame = pixels ? [CIImage imageWithCVPixelBuffer:pixels] : nil;
+    if (frame) {
+        // Only render the preview at display resolution.
+        CGFloat scale = MIN(1, MIN(556 / frame.extent.size.width, 310 / frame.extent.size.height));
+        frame = [frame imageByApplyingTransform:CGAffineTransformMakeScale(scale, scale)];
+    }
     CGImageRef image = frame ? [self.context createCGImage:frame fromRect:frame.extent] : NULL;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];

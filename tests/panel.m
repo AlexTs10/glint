@@ -44,10 +44,13 @@ static void waitForWorker(Glint *app) {
     assert(!app.worker);
 }
 
+#import "session.h"
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        if (argc == 4 && !strcmp(argv[1], "--bar-find")) return reviewSample();
         Glint *app = [Glint new];
         NSApp.delegate = app;
         [NSApp finishLaunching];
@@ -89,6 +92,7 @@ int main(int argc, char **argv) {
         [app demo];
         waitForWorker(app);
         assert(!app.panel.visible);
+        testSession(app);
         [app applicationWillTerminate:[NSNotification notificationWithName:NSApplicationWillTerminateNotification object:NSApp]];
         puts("Panel tests passed.");
     }

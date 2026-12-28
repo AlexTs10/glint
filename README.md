@@ -53,7 +53,7 @@ If ⌥ Space is taken, Glint tries ⌃⌥ Space. The wing menu shows the active 
 blood bench --samples 15
 ```
 
-Quit Glint before the panel test so the shortcut is available. The tests need a graphical desktop. The command-line demo and read-only finder are also available directly.
+Quit Glint before the panel test so the shortcut is available. The tests need a graphical desktop. The session tests supply synthetic video frames, exercise the review channel against the disposable sample, and simulate a changing target. They never share the desktop or send input to another app. A live end-to-end test still needs the system picker, a selected app, and a user confirmation. The command-line demo and read-only finder are also available directly.
 
 ```sh
 ./glint --demo 'click Show notes' 'point to Hide notes' 'click Hide notes'
