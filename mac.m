@@ -1,7 +1,7 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import "review.h"
-#import "planner.h"
+
 #import "mark.h"
 
 // One short-lived, main-thread session. Live controls are never NSButtons.
@@ -266,25 +266,26 @@ int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
 
 int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t capacity) {
     @autoreleasepool {
-        if (!glintCloudEnabled()) return -1;
-        if (glint_rescan() < 0) return 0;
+        // A preview never binds to an app, so it can also run without AX access.
+        if (focusedWindow && glint_rescan() < 0) return 0;
         NSString *goal = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
-        NSString *app = [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName;
-        NSMutableData *image = nil;
-        if (watched) {
-            struct timeval deadline = {3,0};
-            setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline));
-            uint32_t length;
-            if (!glint_event((const uint8_t *)"F", 1) ||
-                recv(STDOUT_FILENO,&length,sizeof(length),MSG_WAITALL) != sizeof(length) ||
-                length > 4000000) return 0;
-            if (length) {
-                image = [NSMutableData dataWithLength:length];
-                if (recv(STDOUT_FILENO,image.mutableBytes,length,MSG_WAITALL) != length) return 0;
-            }
+        NSString *app = focusedWindow ? [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName : nil;
+        NSMutableArray *names = [NSMutableArray array];
+        for (NSString *label in labels) {
+            if (label.length <= 120) [names addObject:label];
+            if (names.count == 150) break;
         }
-        if (!sameWindow()) return 0;
-        return glintCloudPlan(goal, labels, app ?: @"App", image, out, capacity);
+        NSDictionary *request = @{@"request":goal, @"app":app ?: @"Preview", @"controls":names};
+        NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
+        if (!data || data.length > 131072 || (focusedWindow && !sameWindow())) return 0;
+        struct timeval deadline = {90,0};
+        setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline));
+        int32_t size;
+        if (!glintSend(STDOUT_FILENO, 'C') || !glint_event(data.bytes, data.length) ||
+            recv(STDOUT_FILENO, &size, sizeof(size), MSG_WAITALL) != sizeof(size)) return -3;
+        if (size <= 0) return size;
+        if (size > capacity || recv(STDOUT_FILENO, out, size, MSG_WAITALL) != size) return 0;
+        return size;
     }
 }
 

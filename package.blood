@@ -1,6 +1,6 @@
 Package {
     name: "glint"
-    version: "0.3.0"
+    version: "0.4.0"
     entry: "glint.main"
     toolchain: "0.0.23"
     caps: [.Env, .Stdio, .Clock]
@@ -9,7 +9,7 @@ Package {
         macos: Link {
             c_sources: ["mac.m", "bar.m", "watch.m", "planner.m", "voice.m"]
             c_flags: ["-fobjc-arc"]
-            frameworks: ["AppKit", "ApplicationServices", "Carbon", "QuartzCore", "CoreMedia", "CoreVideo", "CoreImage", "ScreenCaptureKit", "Security", "AVFoundation", "Speech"]
+            frameworks: ["AppKit", "ApplicationServices", "Carbon", "QuartzCore", "CoreMedia", "CoreVideo", "CoreImage", "ScreenCaptureKit", "AVFoundation", "Speech"]
         }
     }
 }

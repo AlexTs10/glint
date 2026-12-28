@@ -70,14 +70,9 @@ static void waitForReview(Glint *app) {
 
 static void testSession(Glint *app) {
     testBinding();
-    NSDictionary *request = plannerBody(@"Show me share", @[@"Share"], @"Sample", nil);
-    assert([request[@"store"] isEqual:@NO]);
-    assert([request[@"input"][0][@"content"][0][@"text"] containsString:@"Share"]);
-    assert([request[@"input"][0][@"content"] count] == 1);
-    assert(!outputText(@{@"status":@"incomplete"}));
-    NSDictionary *answer = @{@"type":@"output_text", @"text":@"ok"};
-    NSDictionary *msg = @{@"type":@"message", @"content":@[answer]};
-    assert([outputText(@{@"status":@"completed", @"output":@[msg]}) isEqual:@"ok"]);
+    assert([threadOptions()[@"isolatedDynamicTools"] boolValue]);
+    assert([threadOptions()[@"dynamicTools"] count] == 0);
+    assert([planInput(@"Sample", nil) count] == 1);
     GlintWatch *watch = [GlintWatch new];
     watch.name = @"Sample";
     watch.windowID = 101;
@@ -90,8 +85,8 @@ static void testSession(Glint *app) {
     assert(watch.ready);
     NSData *jpeg = [watch planningImage];
     assert(jpeg.length > 10);
-    NSDictionary *vision = plannerBody(@"show", @[], @"Sample", jpeg);
-    assert([vision[@"input"][0][@"content"][1][@"image_url"] hasPrefix:@"data:image/jpeg;base64,"]);
+    NSArray *vision = planInput(@"show", jpeg);
+    assert([vision[1][@"url"] hasPrefix:@"data:image/jpeg;base64,"]);
     assert(CGImageGetWidth((__bridge CGImageRef)watch.preview.layer.contents) == 120);
     frame(watch, 80, SCFrameStatusIdle);
     pump(.04);
@@ -130,4 +125,72 @@ static void testSession(Glint *app) {
     assert(![watch planningImage]);
     assert(!watch.ready && !watch.panel && !watch.preview.layer.contents && !app.panel.visible);
     puts("Window binding, frame coalescing, review and cancellation passed.");
+}
+
+// Feed only synthetic events through the real request and response validators.
+@interface ScriptedPlanner : GlintPlanner
+@property(nonatomic, strong) NSMutableArray *script;
+@end
+@implementation ScriptedPlanner
+- (void)prepare {}
+- (NSDictionary *)nextEvent {
+    NSDictionary *event = self.script.firstObject;
+    if (event) [self.script removeObjectAtIndex:0];
+    return event;
+}
+- (BOOL)send:(NSDictionary *)message { return YES; }
+@end
+
+static ScriptedPlanner *scripted(NSString *account, BOOL isolated, NSString *status, NSString *verb) {
+    ScriptedPlanner *p = [ScriptedPlanner new];
+    p.queue = dispatch_queue_create("dev.glint.test", DISPATCH_QUEUE_SERIAL);
+    NSString *json = [NSString stringWithFormat:@"{\"steps\":[{\"action\":\"%@\",\"target\":\"Find\"}]}", verb];
+    p.script = [@[
+        @{@"id":@1, @"result":@{}},
+        @{@"id":@2, @"result":@{@"account":@{@"type":account}}},
+        @{@"id":@3, @"result":@{@"isolatedDynamicTools":@(isolated), @"modelProvider":@"openai", @"thread":@{@"id":@"t"}}},
+        @{@"id":@4, @"result":@{@"turn":@{@"id":@"r"}}},
+        @{@"method":@"item/completed", @"params":@{@"threadId":@"t", @"turnId":@"r",
+            @"item":@{@"type":@"agentMessage", @"text":json}}},
+        @{@"method":@"turn/completed", @"params":@{@"threadId":@"t", @"turn":@{@"id":@"r", @"status":status}}}
+    ] mutableCopy];
+    p.failure = [p handshake];
+    return p;
+}
+
+static void testPlanner(Glint *app) {
+    assert(scripted(@"apiKey", YES, @"completed", @"find").failure == -2);
+    assert(scripted(@"chatgpt", NO, @"completed", @"find").failure == -5);
+    assert(![scripted(@"chatgpt", YES, @"failed", @"find") responseFor:@[]]);
+    ScriptedPlanner *old = scripted(@"chatgpt", YES, @"completed", @"find");
+    [old plan:@"synthetic" image:nil completion:^(NSData *plan, int32_t error) { assert(0); }];
+    [old cancel];
+    pump(.05);
+    [app show];
+    app.mode = @"preview";
+    app.codexItem.state = NSControlStateValueOn;
+    NSString *ask = @"Which button should I use to locate a word? Point to Find.";
+    app.planner = scripted(@"chatgpt", YES, @"completed", @"click");
+    input(app, ask);
+    [app runCommand];
+    waitForWorker(app);
+    assert([app.note.stringValue containsString:@"Try “find”"]);
+    app.planner = scripted(@"chatgpt", YES, @"completed", @"find");
+    input(app, ask);
+    [app runCommand];
+    waitForWorker(app);
+    assert([app.note.stringValue isEqual:@"Preview   find Find"]);
+    if (getenv("GLINT_TEST_CODEX")) {
+        // This path uses no desktop, user transcript, or microphone.
+        [app.voice setValue:@YES forKey:@"active"];
+        [app.voice transcript:@"Which button" final:NO];
+        pump(.55);
+        [app.voice transcript:ask final:NO];
+        CFTimeInterval start = CACurrentMediaTime();
+        for (int i=0; i<600 && (app.voice.active || app.worker); ++i) pump(.05);
+        NSLog(@"Synthetic last partial to live preview %.0f ms, %@", (CACurrentMediaTime()-start)*1000, app.note.stringValue);
+        assert([app.note.stringValue.lowercaseString containsString:@"preview   find find"]);
+    }
+    app.codexItem.state = NSControlStateValueOff;
+    app.mode = @"background";
 }

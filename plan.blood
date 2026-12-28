@@ -35,6 +35,16 @@ pub fn copy_plan() -> Plan {
     ] }
 }
 
+priv fn control_label(text: str) -> str {
+    let name = text.trim()
+    if name.ends_with("?") || name.ends_with(".") { name = name[0..name.len() - 1].trim() }
+    let lower = std.text.ascii_lower_str(name)
+    if lower.starts_with("the ") && lower.ends_with(" button") && name.len() > 11 {
+        return name[4..name.len() - 7].trim()
+    }
+    name
+}
+
 // Common requests skip the network. A text argument is always literal,
 // including words like "then click" that happen to be in the insertion.
 pub fn quick_plan(command: str) -> Plan {
@@ -51,11 +61,7 @@ pub fn quick_plan(command: str) -> Plan {
     }
     for prefix in ["show me ", "where is ", "point to ", "find "] {
         if lower.starts_with(prefix) && !lower.contains(" and ") && !lower.contains(" then ") {
-            let name = line[prefix.len()..line.len()].trim()
-            if name.ends_with("?") { name = name[0..name.len() - 1].trim() }
-            if std.text.ascii_lower_str(name).starts_with("the ") && std.text.ascii_lower_str(name).ends_with(" button") && name.len() > 11 {
-                name = name[4..name.len() - 7].trim()
-            }
+            let name = control_label(line[prefix.len()..line.len()])
             return Plan { steps: [Step { action: "find", target: name }] }
         }
     }
@@ -65,7 +71,7 @@ pub fn quick_plan(command: str) -> Plan {
         let verb = std.text.ascii_lower_str(piece)
         if verb.starts_with("click ") || verb.starts_with("press ") {
             if verb.contains(" and ") { return Plan { steps: [] } }
-            steps.push(Step { action: "click", target: piece[6..piece.len()].trim() })
+            steps.push(Step { action: "click", target: control_label(piece[6..piece.len()]) })
         } else {
             return Plan { steps: [] }
         }
@@ -81,4 +87,21 @@ pub fn plan_decision(step: Step, labels: Vec<str>, guide: bool) -> Decision {
     if step.action != "find" && step.action != "click" { return .Blocked }
     let action = if guide { "find" } else { step.action.clone() }
     decide(.Watched, "$action ${step.target}", labels)
+}
+
+// A question about a control must never become a write, even if a model
+// proposes one. Direct requests such as "Could you click Save?" still work.
+pub fn asks_for_guidance(goal: str) -> bool {
+    let line = std.text.ascii_lower_str(goal.trim())
+    for prefix in ["where ", "which ", "what ", "how ", "show me ", "point to "] {
+        if line.starts_with(prefix) { return true }
+    }
+    false
+}
+
+pub fn read_only(plan: Plan) -> bool {
+    for step in plan.steps {
+        if step.action != "find" { return false }
+    }
+    true
 }

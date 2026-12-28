@@ -2,7 +2,7 @@
 
 A native macOS assistant for asking about controls, pointing at them, and carrying out short tasks. Press **⌥ Space**, speak or type a request, and follow the result on your desktop.
 
-Glint uses [Blood](https://github.com/anomalyco/blood) for planning rules, matching, and step execution. AppKit supplies the floating controls, Apple Speech transcribes voice input, and optional OpenAI planning translates more complex requests into up to six actions.
+Glint uses [Blood](https://github.com/anomalyco/blood) for planning rules, matching, and step execution. AppKit supplies the floating controls, Apple Speech transcribes on the Mac, and Codex can turn more complex requests into up to six actions. No API key or local model download is needed.
 
 ## Try it
 
@@ -15,6 +15,8 @@ export PATH="$HOME/.blood/bin:$PATH"
 ./build-app.sh
 open -g ./Glint.app
 ```
+
+For a voice test without desktop access, choose **… → Preview**, press **⌘D**, and say “Which button should I use to locate a word? Point to Find.” Choose **Use Codex** when prompted. The bar should preview a find step. Switch back to **Background** to work in a real window.
 
 Type **demo** or choose **Try Share Demo** in the wing menu. The assistant finds Share, presses it, scans again, and presses Copy Link in a sample document. This exercise runs without a key or desktop permissions. The sample simulates the copy and leaves the clipboard unchanged.
 
@@ -30,7 +32,7 @@ Open the bar from the app you want to use. Glint targets that app and binds the 
 | Type Hello world | Insert text at the active caret. Select an editable field with no text selected first. |
 | Help | Show examples. |
 
-**Voice.** Click the microphone or press ⌘D in the bar. The transcript updates as you speak and submits after a final recognition result or a 1.25 second pause. Tap the microphone again before submission to edit the draft. The microphone stops after each request. Apple Speech may send audio to Apple.
+**Voice.** Click the microphone or press ⌘D in the bar. The transcript updates as you speak and submits after a final recognition result or 700 ms without a new transcript. Tap the microphone again before submission to edit the draft. The microphone stops after each request. Glint requires on-device recognition for your current language. If unavailable, type instead. No audio goes to Codex.
 
 **Interrupt.** Edit the current request or start dictating a replacement to cancel the worker. Use the orange Stop button or ⌥ Space to stop the task. Escape dismisses the active bar. Double Escape outside the bar also ends sharing when macOS permits global key monitoring. Already delivered actions cannot be undone by stopping. Use Stop on the preview to end window sharing independently.
 
@@ -47,17 +49,19 @@ Choose a mode from the ellipsis or wing menu. Background is the default at launc
 | Background | Uses macOS Accessibility actions in the target application and leaves your pointer alone. Some apps require foreground focus. |
 | Drive | Requires the target app in front. Moves the pointer to an approved control and activates it through Accessibility. Moving the pointer during travel interrupts the action. |
 | Guide | Points to controls without pressing buttons or entering text. You perform each action yourself. |
-| Preview | Shows the intended steps without executing them. Built-in plans need no desktop permissions. |
+| Preview | Shows the intended steps without executing them. Preview uses the request alone and needs no desktop permissions. |
 
 The assistant is experimental. It operates on accessible controls, not arbitrary pixel coordinates. It cannot navigate across apps, handle every custom canvas or follow a menu that opens in a separate window. It does not continuously stream desktop video or microphone audio to a model. A successful Accessibility request does not verify the entire app state. After a Copy Link press it checks for a clipboard change without reading the contents.
 
-## Optional cloud planning
+## Codex planning
 
-Choose **… → Cloud Planning**. Enter an OpenAI API key in the secure field and click **Save and Enable**. Glint stores the key in macOS Keychain. Use **Disable and Forget** to remove it. API charges may apply.
+Install the [Codex CLI](https://developers.openai.com/codex/cli/) and run `codex login` with ChatGPT. Glint checks Homebrew, `~/.local/bin`, and the Codex app bundle for the executable. Tested with Codex 0.180.0. The installed version must support isolated threads. The local [Codex app-server](https://developers.openai.com/codex/app-server/) manages its own sign-in. Glint rejects API-key sessions and never reads the old Glint Keychain item. If upgrading from 0.3, you can remove the unused `dev.glint.commandbar.openai` item in Keychain Access.
 
-For requests outside the built-in phrases, Glint sends the request, target app name and up to 150 accessible control labels to the [OpenAI Responses API](https://developers.openai.com/api/docs/guides/structured-outputs) with GPT-5.4 mini and `store: false`. Labels can contain private information. The worker validates the returned plan and only accepts find, click and type steps. It cannot run model-supplied scripts.
+Choose **… → Use Codex** or accept the first planning prompt. Your ChatGPT plan limits apply. Glint starts the connection while you speak or type. Built-in commands use Blood rules directly. Only requests that need reasoning send a model turn. Each turn uses a fresh, isolated GPT-6 Luna thread at low reasoning effort, without tools. Glint sends the submitted text, app name and up to 150 accessible control labels. Labels may contain private information. Preview omits the app and controls.
 
-To pin a specific window, use **Watch Specific Window…** or type `watch`. Select a window with the [macOS picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker). A floating preview shows the selected window at up to 15 FPS. When cloud planning is enabled, **Include Watched Window in Cloud Plans** opts in to sending a single current JPEG with each cloud planning request in this session. This setting resets when sharing ends. Glint does not save captured frames to disk. Type `stop` or choose **Stop Watching** to end capture.
+Blood checks the returned steps before execution. Only find, click and type are accepted. Questions starting with “which”, “what”, “where” or “how” can only produce find steps. Editing or stopping drops the pending plan. Glint logs plan latency and Codex wait time without logging request text.
+
+To pin a specific window, use **Watch Specific Window…** or type `watch`. Select a window with the [macOS picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker). The floating preview shows up to 15 FPS. **Include Watched Window in Codex Requests** opts in to a single current JPEG per non-preview Codex request when a frame is available. This setting resets when sharing ends. Glint does not save captured frames to disk. Type `stop` or choose **Stop Watching** to end capture.
 
 ## Development
 
@@ -69,7 +73,7 @@ The build is ad hoc signed for local testing. macOS may require you to grant Acc
 blood bench --samples 15
 ```
 
-Quit Glint before the panel test to release its shortcut. Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, review and preview behavior without sending requests to a provider. Live speech, cloud access and another application's accessibility behavior require separate testing.
+Quit Glint before the panel test to release its shortcut. Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, review and preview behavior without sending requests to a provider. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send a synthetic preview request through your actual Codex session and measure the time from the last simulated transcript update. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
 
 ```sh
 ./glint --demo 'click Show notes' 'point to Hide notes' 'click Hide notes'
@@ -83,6 +87,6 @@ Quit Glint before the panel test to release its shortcut. Tests use synthetic fr
 | [target.blood](target.blood) | Label matching and mode restrictions |
 | [bar.m](bar.m) | Floating assistant, shortcut, progress and review |
 | [mac.m](mac.m) | AppKit sample, accessibility tree, pointer and actions |
-| [planner.m](planner.m) | Keychain, structured cloud requests and responses |
+| [planner.m](planner.m) | Isolated Codex session, structured plans and cancellation |
 | [voice.m](voice.m) | Microphone, transcription and speech endpoint detection |
 | [watch.m](watch.m) | Window picker, frame delivery and preview lifecycle |

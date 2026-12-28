@@ -8,11 +8,11 @@
     <key>CFBundleExecutable</key><string>Glint</string>
     <key>CFBundleIconFile</key><string>Glint.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.3.0</string>
-    <key>CFBundleVersion</key><string>3</string>
+    <key>CFBundleShortVersionString</key><string>0.4.0</string>
+    <key>CFBundleVersion</key><string>4</string>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSMicrophoneUsageDescription</key><string>Glint uses the microphone while you dictate a task.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>Transcribe your request with Apple Speech. Audio may be sent to Apple.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Glint uses Apple Speech to transcribe your request on this Mac.</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
 </dict>

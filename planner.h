@@ -1,4 +1,10 @@
-#import <AppKit/AppKit.h>
-BOOL glintCloudEnabled(void);
-BOOL glintSetKey(NSString *value);
-int32_t glintCloudPlan(NSString *goal, NSArray *labels, NSString *app, NSData *image, uint8_t *out, size_t capacity);
+#import <Foundation/Foundation.h>
+
+// A single request gets an isolated Codex process. Start the handshake during
+// dictation so no transcript or screen data leaves Glint until submission.
+@interface GlintPlanner : NSObject
+@property(nonatomic, readonly) BOOL cancelled;
+- (void)prepare;
+- (void)plan:(NSString *)context image:(NSData *)image completion:(void (^)(NSData *plan, int32_t error))completion;
+- (void)cancel;
+@end

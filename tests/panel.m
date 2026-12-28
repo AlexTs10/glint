@@ -44,11 +44,11 @@ static void waitForWorker(Glint *app) {
     assert(!app.worker);
 }
 
-#import "session.h"
-
 @interface GlintVoice (Test)
 - (void)transcript:(NSString *)text final:(BOOL)final;
 @end
+
+#import "session.h"
 
 static void testVoice(void) {
     GlintVoice *voice = [GlintVoice new];
@@ -67,6 +67,14 @@ static void testVoice(void) {
     [voice stop];
     pump(.08);
     assert(submitted == 1);
+    [voice setValue:@YES forKey:@"active"];
+    [voice transcript:@"find" final:NO];
+    pump(.40);
+    [voice transcript:@"find Share" final:NO];
+    pump(.40);
+    assert(submitted == 1 && voice.active);
+    pump(.40);
+    assert(submitted == 2 && !voice.active);
 }
 
 
@@ -75,6 +83,7 @@ int main(int argc, char **argv) {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         if (argc == 5 && !strcmp(argv[1], "--task")) return reviewSample();
+        [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@NO}];
         Glint *app = [Glint new];
         NSApp.delegate = app;
         [NSApp finishLaunching];
@@ -127,6 +136,7 @@ int main(int argc, char **argv) {
         assert(app.panel.visible && [app.note.stringValue containsString:@"Demo complete"]);
         assert(app.steps.count == 2 && app.currentStep == 1);
         testVoice();
+        testPlanner(app);
         testSession(app);
         [app applicationWillTerminate:[NSNotification notificationWithName:NSApplicationWillTerminateNotification object:NSApp]];
         puts("Panel tests passed.");

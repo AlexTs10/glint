@@ -28,8 +28,23 @@ test "text stays literal and invalid model output fails closed" {
     assert !valid_plan(quick_plan("click a then click b then click c then click d then click e then click f then click g"))
 }
 
-test "decode cloud plan" {
+test "decode Codex plan" {
     let plan = std.json.decode<Plan>(r#"{"steps":[{"action":"find","target":"Share"}]}"#)?
     assert valid_plan(plan)
     assert plan_decision(plan.steps[0], ["Share"], false) is .Point(0)
+}
+
+test "dictated button names stay local and type keeps punctuation" {
+    let press = quick_plan("Click the Share button.")
+    assert plan_decision(press.steps[0], ["Save", "Share"], false) is .Press(1)
+    assert quick_plan("Type Hi.").steps[0].target == "Hi."
+    assert quick_plan("Could you locate the export option?").steps.is_empty()
+}
+
+test "guidance questions are read only" {
+    assert asks_for_guidance("Which one helps me find a word?")
+    assert !asks_for_guidance("Could you click Save?")
+    assert !read_only(copy_plan())
+    assert !read_only(quick_plan("type hello"))
+    assert read_only(quick_plan("find Share"))
 }

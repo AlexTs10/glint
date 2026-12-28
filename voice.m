@@ -36,7 +36,7 @@
     if (!self.active || !words.length) return;
     NSUInteger generation = self.generation, revision = ++self.utterance;
     self.changed(words, @"Listening… Pause to run, or tap the mic to edit.");
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, final ? 0 : 1250*NSEC_PER_MSEC),
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, final ? 0 : 700*NSEC_PER_MSEC),
                    dispatch_get_main_queue(), ^{
         if (generation != self.generation || revision != self.utterance || !self.active) return;
         [self stop];
@@ -50,11 +50,16 @@
         [self fail:@"Speech recognition is unavailable. Try typing instead."];
         return;
     }
+    if (!self.recognizer.supportsOnDeviceRecognition) {
+        [self fail:@"On-device dictation unavailable for this language. Try typing."];
+        return;
+    }
     AVAudioEngine *engine = [AVAudioEngine new];
     AVAudioFormat *format = [engine.inputNode outputFormatForBus:0];
     if (!format.channelCount || !format.sampleRate) { [self fail:@"No microphone is available."]; return; }
     SFSpeechAudioBufferRecognitionRequest *request = [SFSpeechAudioBufferRecognitionRequest new];
     self.request = request;
+    request.requiresOnDeviceRecognition = YES;
     request.shouldReportPartialResults = YES;
     AVAudioNodeTapBlock tap = ^(AVAudioPCMBuffer *buffer, AVAudioTime *time) { [request appendAudioPCMBuffer:buffer]; };
 #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000

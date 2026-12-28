@@ -42,7 +42,9 @@
 @property(strong) NSButton *submit, *settings, *mic, *approve, *expand, *options;
 @property(strong) NSTask *worker;
 @property(strong) GlintWatch *watch;
-@property(strong) NSMenuItem *watchItem, *imageItem;
+@property(strong) NSMenuItem *watchItem, *imageItem, *codexItem;
+@property(strong) GlintPlanner *planner;
+@property CFTimeInterval submittedAt, planningAt;
 @property(strong) NSFileHandle *channel;
 @property(strong) dispatch_source_t source;
 @property(strong) NSMutableData *incoming;
@@ -101,7 +103,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [menu addItemWithTitle:@"Try Share Demo" action:@selector(demo) keyEquivalent:@""].target = self;
     self.watchItem = [menu addItemWithTitle:@"Watch Specific Window…" action:@selector(toggleWatch) keyEquivalent:@""];
     self.watchItem.target = self;
-    self.imageItem = [menu addItemWithTitle:@"Include Watched Window in Cloud Plans" action:@selector(toggleImage) keyEquivalent:@""];
+    self.imageItem = [menu addItemWithTitle:@"Include Watched Window in Codex Requests" action:@selector(toggleImage) keyEquivalent:@""];
     self.imageItem.target = self;
     self.imageItem.hidden = YES;
     [menu addItem:NSMenuItem.separatorItem];
@@ -113,7 +115,9 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         item.state = [item.representedObject isEqual:self.mode] ? NSControlStateValueOn : NSControlStateValueOff;
     }
     [menu addItem:NSMenuItem.separatorItem];
-    [menu addItemWithTitle:@"Cloud Planning…" action:@selector(configure) keyEquivalent:@""].target = self;
+    self.codexItem = [menu addItemWithTitle:@"Use Codex" action:@selector(configure) keyEquivalent:@""];
+    self.codexItem.target = self;
+    self.codexItem.state = [NSUserDefaults.standardUserDefaults boolForKey:@"UseCodex"];
     [menu addItemWithTitle:@"Accessibility Settings…" action:@selector(openSettings) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Quit Glint" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
     self.status.menu = menu;
@@ -137,30 +141,44 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self.status.menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0,-5) inView:self.options];
     self.inMenu = NO;
 }
-- (void)configure {
-    [self hide];
+- (void)setCodexEnabled:(BOOL)enabled {
+    [NSUserDefaults.standardUserDefaults setBool:enabled forKey:@"UseCodex"];
+    self.codexItem.state = enabled;
+    self.imageItem.hidden = !self.watch || !enabled;
+    if (!enabled) self.imageItem.state = NSControlStateValueOff;
+}
+
+- (BOOL)askCodex {
     NSAlert *alert = [NSAlert new];
-    alert.messageText = @"Cloud planning";
-    alert.informativeText = @"For requests outside the built-in commands, send your request, app name and up to 150 control labels to OpenAI (GPT-5.4 mini). Audio stays out of these requests. A screenshot is included only if you separately opt in while sharing a window. API charges may apply. Your API key is stored in macOS Keychain.";
-    NSSecureTextField *key = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0,0,350,28)];
-    key.placeholderString = glintCloudEnabled() ? @"Replace OpenAI API key" : @"OpenAI API key";
-    alert.accessoryView = key;
-    [alert addButtonWithTitle:@"Save and Enable"];
-    [alert addButtonWithTitle:@"Cancel"];
-    if (glintCloudEnabled()) [alert addButtonWithTitle:@"Disable and Forget"];
-    alert.window.initialFirstResponder = key;
+    alert.messageText = @"Use your Codex sign-in?";
+    alert.informativeText = @"For requests Glint can’t match directly, Codex receives the text, app name and up to 150 control labels. This uses your ChatGPT allowance. Screenshots are off unless you enable them separately. You can change this in the Glint menu.";
+    [alert addButtonWithTitle:@"Use Codex"];
+    [alert addButtonWithTitle:@"Keep Local"];
+    self.inMenu = YES;
     [NSApp activate];
-    NSModalResponse choice = [alert runModal];
-    if (choice == NSAlertSecondButtonReturn) return;
-    NSString *value = [key.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    BOOL remove = choice == NSAlertThirdButtonReturn;
-    BOOL saved = (remove || value.length) && glintSetKey(remove ? @"" : value);
-    key.stringValue = @"";
-    if (saved && remove) self.imageItem.state = NSControlStateValueOff;
-    self.imageItem.hidden = !self.watch || !glintCloudEnabled();
+    BOOL enabled = [alert runModal] == NSAlertFirstButtonReturn;
+    self.inMenu = NO;
+    [self setCodexEnabled:enabled];
+    return enabled;
+}
+
+- (void)configure {
+    [self cancelWork];
+    if (self.codexItem.state) [self setCodexEnabled:NO];
+    else [self askCodex];
     [self show];
-    [self message:saved ? (remove ? @"Cloud planning off." : @"Cloud planning enabled.") :
-        @"Couldn’t save settings. Check the key and Keychain access." settings:NO];
+    [self message:self.codexItem.state ? @"Codex enabled for natural requests." : @"Built-in commands only." settings:NO];
+}
+
+- (void)warmCodex {
+    if (!self.codexItem.state || (self.planner && !self.planner.cancelled)) return;
+    self.planner = [GlintPlanner new];
+    [self.planner prepare];
+}
+
+- (void)closePlanner {
+    [self.planner cancel];
+    self.planner = nil;
 }
 
 - (NSButton *)button:(NSString *)icon label:(NSString *)title action:(SEL)action {
@@ -312,6 +330,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)cancelWork {
+    [self closePlanner];
     [self.voice stop];
     [self closeChannel];
     NSTask *task = self.worker;
@@ -397,6 +416,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)controlTextDidChange:(NSNotification *)note {
     if (self.voice.active || self.worker) [self cancelWork];
     if (!self.note.hidden) [self message:nil settings:NO];
+    if (self.command.length >= 4) [self warmCodex];
+    else if (!self.command.length) [self closePlanner];
     [self refresh];
 }
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)view doCommandBySelector:(SEL)action {
@@ -434,21 +455,40 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self cancelWork];
     self.imageItem.state = self.imageItem.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
     [self show];
-    [self message:self.imageItem.state ? @"Cloud plans include a screenshot until sharing stops." :
-                                       @"Screenshot sharing with OpenAI is off." settings:NO];
+    [self message:self.imageItem.state ? @"Codex gets one image per request until sharing stops." :
+                                       @"Screenshot sharing with Codex is off." settings:NO];
 }
 
-- (void)sendPlanningImage {
-    NSData *image = self.imageItem.state == NSControlStateValueOn ? [self.watch planningImage] : nil;
-    uint32_t count = image.length <= 4000000 ? (uint32_t)image.length : 0;
+- (void)sendPlan:(NSData *)plan error:(int32_t)error {
+    int32_t count = error ?: (plan.length <= 16384 ? (int32_t)plan.length : 0);
     int socket = dup(self.channel.fileDescriptor);
     if (socket < 0) { [self stopTask]; return; }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         struct timeval deadline = {2,0};
         setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &deadline, sizeof(deadline));
-        if (glintWrite(socket, &count, sizeof(count)) && count) glintWrite(socket, image.bytes, count);
+        if (glintWrite(socket, &count, sizeof(count)) && count > 0) glintWrite(socket, plan.bytes, count);
         close(socket);
     });
+}
+
+- (void)planRequest:(NSString *)context {
+    NSTask *worker = self.worker;
+    if (![NSUserDefaults.standardUserDefaults objectForKey:@"UseCodex"]) {
+        [self askCodex];
+        if (worker != self.worker) return;
+        [self show];
+    }
+    if (!self.codexItem.state) { [self sendPlan:nil error:-1]; return; }
+    [self warmCodex];
+    self.planningAt = CACurrentMediaTime();
+    NSData *image = self.imageItem.state && ![self.taskMode isEqual:@"preview"] ? [self.watch planningImage] : nil;
+    __weak Glint *weakSelf = self;
+    [self.planner plan:context image:image completion:^(NSData *plan, int32_t error) {
+        Glint *app = weakSelf;
+        if (!app || app.worker != worker) return;
+        [app closePlanner];
+        [app sendPlan:plan error:error];
+    }];
 }
 
 - (void)toggleWatch {
@@ -457,7 +497,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     GlintWatch *watch = [GlintWatch new];
     self.watch = watch;
     self.watchItem.title = @"Stop Watching";
-    self.imageItem.hidden = !glintCloudEnabled();
+    self.imageItem.hidden = !self.codexItem.state;
     __weak Glint *weakSelf = self;
     watch.ended = ^(NSString *error) {
         Glint *app = weakSelf;
@@ -507,8 +547,17 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (!line.length || !self.worker) return;
     NSString *value = [line substringFromIndex:1];
     switch ([line characterAtIndex:0]) {
-        case 'F': [self sendPlanningImage]; break;
-        case 'L': [self.steps addObject:value]; break;
+        case 'C': [self planRequest:value]; break;
+        case 'L':
+            if (!self.steps.count) {
+                CFTimeInterval now = CACurrentMediaTime();
+                NSLog(@"Glint %@ plan ready %.0f ms after submit (Codex wait %.0f ms)",
+                    self.planningAt ? @"Codex" : @"built-in", (now-self.submittedAt)*1000,
+                    self.planningAt ? (now-self.planningAt)*1000 : 0);
+                [self closePlanner];
+            }
+            [self.steps addObject:value];
+            break;
         case 'T': [self message:value settings:NO]; break;
         case 'A':
         case 'D': {
@@ -537,7 +586,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
                 NSString *event = [[NSString alloc] initWithData:self.incoming encoding:NSUTF8StringEncoding];
                 self.incoming.length = 0;
                 [self receiveEvent:event];
-            } else if (self.incoming.length < 2048) {
+            } else if (self.incoming.length < 131073) {
                 [self.incoming appendBytes:bytes+i length:1];
             }
         }
@@ -547,6 +596,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)finish:(NSTask *)task {
     if (task != self.worker) return;
     [self drain:self.channel];
+    [self closePlanner];
     self.worker = nil;
     [self closeChannel];
     self.compact = NO;
@@ -576,12 +626,16 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         @9:@"Place the caret in an editable field with no selection.",
         @10:@"Confirmation expired. No action was sent.",
         @11:@"Check the app. It didn’t confirm the action.",
-        @12:@"Open Cloud Planning in the menu for this request.",
-        @13:@"Check your OpenAI key in Cloud Planning.",
-        @14:@"Planner unavailable. Check your connection or API quota.",
+        @12:@"Enable Use Codex in the menu for this request.",
+        @13:@"Run codex login and sign in with ChatGPT.",
+        @14:@"Check your connection and Codex usage limits.",
         @15:@"Couldn’t make a supported plan. Try a simpler task.",
         @16:@"Copy Link pressed, but the clipboard didn’t change.",
-        @17:@"Bring the target app forward to see its highlight."
+        @17:@"Bring the target app forward to see its highlight.",
+        @18:@"Install the Codex CLI, then sign in with ChatGPT.",
+        @19:@"Update Codex to support isolated planning.",
+        @20:@"Codex timed out. Please try again.",
+        @21:@"Try “find” and the name of the control."
     };
     NSString *note = errors[@(code)] ?: @"Task interrupted. Try again.";
     if (self.currentLabel.length && self.steps.count > 1)
@@ -592,6 +646,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 
 - (void)start:(NSArray<NSString *> *)arguments input:(NSData *)input {
     if (self.worker) return;
+    self.submittedAt = CACurrentMediaTime();
+    self.planningAt = 0;
     NSTask *task = [NSTask new];
     task.executableURL = self.executable;
     task.arguments = arguments;
@@ -680,7 +736,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     __weak Glint *weakSelf = self;
     self.voice.changed = ^(NSString *words, NSString *status) {
         Glint *app = weakSelf;
-        if (words.length) app.field.stringValue = words;
+        if (words.length) {
+            app.field.stringValue = words;
+            [app warmCodex];
+        } else if (!app.voice.active) [app closePlanner];
         [app message:status settings:NO];
         [app refresh];
     };
