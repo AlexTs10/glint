@@ -1,7 +1,8 @@
 #import <Foundation/Foundation.h>
 
-// A single request gets an isolated Codex process. Start the handshake during
-// dictation so no transcript or screen data leaves Glint until submission.
+// Main-thread API. Each instance owns one ephemeral Codex conversation.
+// Prepare sends no transcript or screen data. Submit one observation at a time.
+// After cancellation, transport failure or idle expiry, create a new planner.
 @interface GlintPlanner : NSObject
 @property(nonatomic, readonly) BOOL cancelled;
 - (void)prepare;

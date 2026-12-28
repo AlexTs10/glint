@@ -3,9 +3,66 @@
 #import <CoreImage/CoreImage.h>
 #import <QuartzCore/QuartzCore.h>
 
+// Sample BGRA on the stream queue, capped at 15 Hz. Keep only a small
+// RGB grid for comparison with the last meaningful change, never a video.
+enum { WatchColumns = 96, WatchRows = 64 };
+typedef struct {
+    size_t width, height;
+    uint8_t rgb[WatchRows * WatchColumns][3];
+} GlintGrid;
+
+static NSData *watchGrid(CVPixelBufferRef pixels) {
+    if (!pixels || CVPixelBufferGetPixelFormatType(pixels) != kCVPixelFormatType_32BGRA ||
+        CVPixelBufferLockBaseAddress(pixels, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess) return nil;
+    const uint8_t *base = CVPixelBufferGetBaseAddress(pixels);
+    size_t stride = CVPixelBufferGetBytesPerRow(pixels);
+    NSMutableData *data = [NSMutableData dataWithLength:sizeof(GlintGrid)];
+    GlintGrid *grid = data.mutableBytes;
+    grid->width = CVPixelBufferGetWidth(pixels);
+    grid->height = CVPixelBufferGetHeight(pixels);
+    if (base && grid->width && grid->height) {
+        for (size_t y = 0; y < WatchRows; y++) {
+            size_t row = (2*y+1) * grid->height / (2*WatchRows);
+            for (size_t x = 0; x < WatchColumns; x++) {
+                size_t col = (2*x+1) * grid->width / (2*WatchColumns);
+                memcpy(grid->rgb[y*WatchColumns + x], base + row*stride + col*4, 3);
+            }
+        }
+    } else data = nil;
+    CVPixelBufferUnlockBaseAddress(pixels, kCVPixelBufferLock_ReadOnly);
+    return data;
+}
+
+static BOOL watchChanged(NSData *prior, NSData *current) {
+    const GlintGrid *a = prior.bytes, *b = current.bytes;
+    if (!a || !b || a->width != b->width || a->height != b->height) return YES;
+    int changed = 0;
+    for (size_t i = 0; i < WatchRows * WatchColumns; i++) {
+        for (int c = 0; c < 3; c++) {
+            if (abs(a->rgb[i][c] - b->rgb[i][c]) < 24) continue;
+            if (++changed >= 3) return YES;
+            break;
+        }
+    }
+    return NO;
+}
+
+static NSData *watchJPEG(CIContext *context, id pixels) {
+    if (!context || !pixels) return nil;
+    CIImage *frame = [CIImage imageWithCVPixelBuffer:(__bridge CVPixelBufferRef)pixels];
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    NSData *jpeg = [context JPEGRepresentationOfImage:frame colorSpace:space options:@{}];
+    CGColorSpaceRelease(space);
+    return jpeg;
+}
+
 @interface GlintWatch () <SCContentSharingPickerObserver, SCStreamDelegate, SCStreamOutput>
 @property(nonatomic, strong) id pending, latestPixels;
-@property(nonatomic) BOOL scheduled;
+@property(nonatomic) BOOL scheduled, interrupted;
+@property(nonatomic, strong) NSData *pendingGrid, *grid;
+@property(nonatomic) NSUInteger revision;
+@property(nonatomic) CFTimeInterval changedAt;
+@property(nonatomic, strong) NSMutableArray<GlintObservation> *encoding;
 @property(nonatomic) pid_t owner;
 @property(nonatomic) CGWindowID windowID;
 @property(nonatomic, copy) NSString *name;
@@ -48,7 +105,11 @@
     SCStream *stream = self.stream;
     self.stream = nil;
     self.ready = NO;
-    @synchronized (self) { self.pending = nil; }
+    @synchronized (self) {
+        self.pending = nil;
+        self.pendingGrid = nil;
+    }
+    self.grid = nil;
     self.windowID = 0;
     self.owner = 0;
     [self.panel orderOut:nil];
@@ -148,7 +209,9 @@
     config.capturesAudio = NO;
     config.showsCursor = NO;
     config.ignoreShadowsSingleWindow = YES;
-    config.preservesAspectRatio = YES;
+    // Avoid letterboxing on resize. Normalized coordinates always correspond
+    // to the full window, even if the stream has a different aspect ratio.
+    config.preservesAspectRatio = NO;
     config.scalesToFit = YES;
     self.stream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:self];
     self.context = [CIContext contextWithOptions:@{kCIContextCacheIntermediates:@NO}];
@@ -178,42 +241,101 @@
     if (type == SCStreamOutputTypeScreen) [self receive:sample stream:stream];
 }
 - (void)receive:(CMSampleBufferRef)sample stream:(SCStream *)stream {
-    if (!CMSampleBufferIsValid(sample)) return;
+    if (!CMSampleBufferIsValid(sample)) { [self enqueue:nil stream:stream]; return; }
     NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(sample, false);
     NSNumber *state = attachments.firstObject[SCStreamFrameInfoStatus];
-    if (!state || state.integerValue == SCFrameStatusIdle) return;
+    // Idle means the display did not change. Reuse its last complete frame.
+    if ([state isEqual:@(SCFrameStatusIdle)]) return;
     CVPixelBufferRef pixels = CMSampleBufferGetImageBuffer(sample);
-    if (state.integerValue != SCFrameStatusComplete && state.integerValue != SCFrameStatusStarted) pixels = NULL;
+    if (!state || (state.integerValue != SCFrameStatusComplete && state.integerValue != SCFrameStatusStarted)) pixels = NULL;
     [self enqueue:(__bridge id)pixels stream:stream];
 }
 
 - (void)enqueue:(id)pixels stream:(SCStream *)stream {
+    NSData *grid = watchGrid((__bridge CVPixelBufferRef)pixels);
     @synchronized (self) {
+        // Preserve the interruption even if a matching frame arrives
+        // before main processes the pause. It starts a new revision.
+        if (!pixels) self.interrupted = YES;
         self.pending = pixels;
+        self.pendingGrid = grid;
         if (self.scheduled) return;
         self.scheduled = YES;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
         id latest;
+        NSData *signature;
+        BOOL interrupted;
         @synchronized (self) {
+            interrupted = self.interrupted;
+            self.interrupted = NO;
             latest = self.pending;
+            signature = self.pendingGrid;
             self.pending = nil;
+            self.pendingGrid = nil;
             self.scheduled = NO;
         }
         if (self.stopped || stream != self.stream) return;
         [self display:(__bridge CVPixelBufferRef)latest];
+        if (!self.ready) self.grid = nil;
+        else if (interrupted || watchChanged(self.grid, signature)) {
+            self.grid = signature;
+            self.revision++;
+            self.changedAt = CACurrentMediaTime();
+        }
     });
 }
-// Render for the model only on explicit request. No frame history or disk cache.
+// The planning path below only encodes when explicitly asked. Limit
+// concurrent encodes to one retained stream buffer, even during cancellation.
+- (void)encodeCurrent:(GlintObservation)completion {
+    if (self.encoding) {
+        [self.encoding addObject:completion];
+        return;
+    }
+    self.encoding = [NSMutableArray arrayWithObject:completion];
+    NSUInteger revision = self.revision;
+    id pixels = self.latestPixels;
+    CIContext *context = self.context;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSData *jpeg = watchJPEG(context, pixels);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSArray<GlintObservation> *callbacks = self.encoding;
+            self.encoding = nil;
+            for (GlintObservation callback in callbacks) {
+                callback(jpeg, revision);
+            }
+        });
+    });
+}
+
+- (void)observeAfterRevision:(NSUInteger)prior completion:(GlintObservation)completion {
+    [self observeAfterRevision:prior until:CACurrentMediaTime()+.32 completion:completion];
+}
+
+- (void)observeAfterRevision:(NSUInteger)prior until:(CFTimeInterval)deadline completion:(GlintObservation)completion {
+    if (self.stopped || (!self.ready && self.revision)) { completion(nil, 0); return; }
+    CFTimeInterval now = CACurrentMediaTime();
+    BOOL changed = self.ready && self.revision != prior;
+    // Wait through short animations after an action. The first request
+    // already has a current image, so it needn't wait for a quiet interval.
+    if (now < deadline && (!changed || (prior && now-self.changedAt < .09))) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20*NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+            [self observeAfterRevision:prior until:deadline completion:completion];
+        });
+        return;
+    }
+    if (!changed) { completion(nil, self.ready ? prior : 0); return; }
+    [self encodeCurrent:^(NSData *jpeg, NSUInteger revision) {
+        if (!self.ready || !jpeg.length) { completion(nil, 0); return; }
+        if (self.revision == revision) { completion(jpeg, revision); return; }
+        // A newer change landed during encoding. Never deliver obsolete pixels.
+        if (CACurrentMediaTime() >= deadline) { completion(nil, 0); return; }
+        [self observeAfterRevision:prior until:deadline completion:completion];
+    }];
+}
+
 - (NSData *)planningImage {
-    if (!self.ready || !self.latestPixels) return nil;
-    CIImage *frame = [CIImage imageWithCVPixelBuffer:(__bridge CVPixelBufferRef)self.latestPixels];
-    CGImageRef image = [self.context createCGImage:frame fromRect:frame.extent];
-    if (!image) return nil;
-    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithCGImage:image];
-    CGImageRelease(image);
-    return [bitmap representationUsingType:NSBitmapImageFileTypeJPEG
-                               properties:@{NSImageCompressionFactor:@.8}];
+    return self.ready ? watchJPEG(self.context, self.latestPixels) : nil;
 }
 
 - (void)display:(CVPixelBufferRef)pixels {

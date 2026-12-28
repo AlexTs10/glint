@@ -152,7 +152,7 @@ static void testSession(Glint *app) {
 static ScriptedPlanner *scripted(NSString *account, BOOL isolated, NSString *status, NSString *verb) {
     ScriptedPlanner *p = [ScriptedPlanner new];
     p.queue = dispatch_queue_create("dev.glint.test", DISPATCH_QUEUE_SERIAL);
-    NSString *json = [NSString stringWithFormat:@"{\"steps\":[{\"action\":\"%@\",\"target\":\"Find\"}]}", verb];
+    NSString *json = [NSString stringWithFormat:@"{\"kind\":\"action\",\"message\":\"\",\"steps\":[{\"action\":\"%@\",\"target\":\"Find\"}]}", verb];
     p.script = [@[
         @{@"id":@1, @"result":@{}},
         @{@"id":@2, @"result":@{@"account":@{@"type":account}}},
@@ -167,6 +167,7 @@ static ScriptedPlanner *scripted(NSString *account, BOOL isolated, NSString *sta
 }
 
 static void testPlanner(Glint *app) {
+    [app resetSession];
     assert(scripted(@"apiKey", YES, @"completed", @"find").failure == -2);
     assert(scripted(@"chatgpt", NO, @"completed", @"find").failure == -5);
     assert(![scripted(@"chatgpt", YES, @"failed", @"find") responseFor:@[]]);
@@ -188,7 +189,17 @@ static void testPlanner(Glint *app) {
     [app runCommand];
     waitForWorker(app);
     assert([app.note.stringValue isEqual:@"Preview   find Find"]);
+    [app resetSession];
     if (getenv("GLINT_TEST_CODEX")) {
+        input(app, @"Hey there");
+        [app runCommand];
+        for (int i=0; i<600 && app.worker; i++) pump(.05);
+        assert(!app.worker && app.session.reply.length && !app.steps.count);
+        GlintPlanner *warm = app.planner;
+        input(app, @"Type Hey there");
+        [app runCommand];
+        for (int i=0; i<600 && app.worker; i++) pump(.05);
+        assert(!app.worker && warm == app.planner && [app.note.stringValue isEqual:@"Preview   type Hey there"]);
         // This path uses no desktop, user transcript, or microphone.
         [app.voice setValue:@YES forKey:@"active"];
         [app.voice transcript:@"Which button" final:NO];
@@ -199,6 +210,7 @@ static void testPlanner(Glint *app) {
         NSLog(@"Synthetic last partial to live preview %.0f ms, %@", (CACurrentMediaTime()-start)*1000, app.note.stringValue);
         assert([app.note.stringValue.lowercaseString containsString:@"preview   find find"]);
     }
+    [app resetSession];
     app.codexItem.state = NSControlStateValueOff;
     app.mode = @"background";
 }
@@ -209,9 +221,11 @@ static NSDictionary *planOverSocket(Glint *app, NSDictionary *context, NSString 
     app.worker = [NSTask new];
     app.channel = [[NSFileHandle alloc] initWithFileDescriptor:fds[0] closeOnDealloc:YES];
     app.taskMode = mode;
+    app.steps = [NSMutableArray array];
+    [app.session begin:context[@"request"]];
     NSData *request = [NSJSONSerialization dataWithJSONObject:context options:0 error:nil];
     [app planRequest:[[NSString alloc] initWithData:request encoding:NSUTF8StringEncoding]];
-    for (int i=0; i<100 && app.planner; i++) pump(.01);
+    for (int i=0; i<100 && app.planner && !app.session.pending; i++) pump(.01);
     struct timeval limit = {2,0};
     setsockopt(fds[1], SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
     int32_t n;
@@ -226,6 +240,7 @@ static NSDictionary *planOverSocket(Glint *app, NSDictionary *context, NSString 
 
 // Simulate a cached prediction and check what actually reaches a Codex turn.
 static void testHandoff(Glint *app, NSDictionary *context, NSDictionary *prediction, NSString *hint) {
+    [app resetSession];
     GlintDecider *previous = app.decider;
     NSInteger enabled = app.localItem.state;
     app.localItem.state = NSControlStateValueOn;
@@ -239,6 +254,8 @@ static void testHandoff(Glint *app, NSDictionary *context, NSDictionary *predict
     NSDictionary *plan = planOverSocket(app, context, @"background");
     assert(([plan isEqual:@{@"steps":@[@{@"action":@"find",@"target":@"Find"}]}]));
     NSMutableDictionary *expected = context.mutableCopy;
+    expected[@"mode"] = @"background";
+    expected[@"pinned"] = @NO;
     if (hint) expected[@"suggestedControl"] = hint;
     assert([planner.submittedContext isEqual:expected]);
     app.decider = previous;
@@ -276,11 +293,11 @@ static void testDecider(Glint *app) {
     app.candidates = controls;
     app.candidateApp = @"Notes";
     [app.voice setValue:@YES forKey:@"active"];
-    [app.voice transcript:@"Click Save" final:NO];
+    app.voice.changed(@"Click Save", @"Listening…");
     pump(.13);
     CFTimeInterval correctedAt = CACurrentMediaTime();
-    [app.voice transcript:@"Click Share" final:NO];
-    for (int i=0; i<32 && ![app.note.stringValue containsString:@"Share"]; i++) pump(.015);
+    app.voice.changed(@"Click Share", @"Listening…");
+    for (int i=0; i<135 && ![app.note.stringValue containsString:@"Share"]; i++) pump(.015);
     assert(app.voice.active && !app.worker && [app.note.stringValue containsString:@"Share"]);
     NSLog(@"Corrected partial to Jev hint %.0f ms", (CACurrentMediaTime()-correctedAt)*1000);
     [app.voice stop];

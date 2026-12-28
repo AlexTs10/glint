@@ -49,6 +49,10 @@ static void waitForWorker(Glint *app) {
 @end
 
 #import "session.h"
+#import "controls.h"
+#import "perception.h"
+#import "planner_extra.h"
+#import "conversation.h"
 
 static void testVoice(void) {
     GlintVoice *voice = [GlintVoice new];
@@ -135,6 +139,7 @@ int main(int argc, char **argv) {
         assert(app.worker);
         render(app.panel.contentView, @"working.png");
         waitForWorker(app);
+        NSLog(@"Demo status %@, steps %@", app.note.stringValue, app.steps);
         assert(app.panel.visible && [app.note.stringValue containsString:@"Demo complete"]);
         assert(app.steps.count == 2 && app.currentStep == 1);
         // A permission change must never replay a pending command.
@@ -146,6 +151,10 @@ int main(int argc, char **argv) {
         assert(app.settings.hidden && !app.worker && [app.command isEqual:@"Click Share"]);
         assert([app.note.stringValue containsString:@"press Return"]);
         testVoice();
+        testControls();
+        testPerception();
+        testPlannerExtra();
+        testConversation(app);
         testPlanner(app);
         testDecider(app);
         testSession(app);

@@ -7,7 +7,7 @@
 @property(nonatomic) NSUInteger generation, utterance;
 @property(nonatomic, strong) AVAudioEngine *engine;
 @property(nonatomic, strong) SFSpeechRecognizer *recognizer;
-@property(nonatomic, strong) SFSpeechAudioBufferRecognitionRequest *request;
+@property(atomic, strong) SFSpeechAudioBufferRecognitionRequest *request;
 @property(nonatomic, strong) SFSpeechRecognitionTask *recognition;
 @end
 
@@ -39,12 +39,44 @@
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, final ? 0 : 700*NSEC_PER_MSEC),
                    dispatch_get_main_queue(), ^{
         if (generation != self.generation || revision != self.utterance || !self.active) return;
-        [self stop];
+        if (self.continuous) [self beginSegment];
+        else [self stop];
         if (self.submit) self.submit();
     });
 }
 
-- (void)listen:(NSUInteger)generation {
+// Keep the microphone tap running while splitting speech into requests.
+// Each recognizer has its own generation so late corrections cannot replace
+// a more recent phrase or submit a cancelled request.
+- (void)beginSegment {
+    NSUInteger generation = ++self.generation;
+    SFSpeechRecognitionTask *old = self.recognition;
+    SFSpeechAudioBufferRecognitionRequest *request = [SFSpeechAudioBufferRecognitionRequest new];
+    request.requiresOnDeviceRecognition = YES;
+    request.shouldReportPartialResults = YES;
+    self.request = request;
+    [old cancel];
+    __weak GlintVoice *weakSelf = self;
+    self.recognition = [self.recognizer recognitionTaskWithRequest:request resultHandler:
+        ^(SFSpeechRecognitionResult *result, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                GlintVoice *voice = weakSelf;
+                if (!voice || voice.generation != generation) return;
+                if (error) { [voice fail:@"Dictation stopped. Check the text or try again."]; return; }
+                if (!result) return;
+                [voice transcript:result.bestTranscription.formattedString final:result.final];
+            });
+        }];
+    NSUInteger initial = self.utterance;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 45*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        GlintVoice *voice = weakSelf;
+        if (!voice || voice.generation != generation) return;
+        if (voice.continuous && voice.utterance == initial) [voice beginSegment];
+        else [voice fail:@"Dictation ended. Press Return to submit."];
+    });
+}
+
+- (void)listen {
     self.recognizer = [[SFSpeechRecognizer alloc] initWithLocale:NSLocale.currentLocale];
     if (!self.recognizer.available) {
         [self fail:@"Speech recognition is unavailable. Try typing instead."];
@@ -57,11 +89,10 @@
     AVAudioEngine *engine = [AVAudioEngine new];
     AVAudioFormat *format = [engine.inputNode outputFormatForBus:0];
     if (!format.channelCount || !format.sampleRate) { [self fail:@"No microphone is available."]; return; }
-    SFSpeechAudioBufferRecognitionRequest *request = [SFSpeechAudioBufferRecognitionRequest new];
-    self.request = request;
-    request.requiresOnDeviceRecognition = YES;
-    request.shouldReportPartialResults = YES;
-    AVAudioNodeTapBlock tap = ^(AVAudioPCMBuffer *buffer, AVAudioTime *time) { [request appendAudioPCMBuffer:buffer]; };
+    __weak GlintVoice *weakSelf = self;
+    AVAudioNodeTapBlock tap = ^(AVAudioPCMBuffer *buffer, AVAudioTime *time) {
+        [weakSelf.request appendAudioPCMBuffer:buffer];
+    };
 #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000
     if (@available(macOS 27, *)) {
         NSError *tapError = nil;
@@ -78,24 +109,10 @@
 #pragma clang diagnostic pop
     }
     self.engine = engine;
-    __weak GlintVoice *weakSelf = self;
-    self.recognition = [self.recognizer recognitionTaskWithRequest:request resultHandler:
-        ^(SFSpeechRecognitionResult *result, NSError *error) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                GlintVoice *voice = weakSelf;
-                if (!voice || voice.generation != generation) return;
-                if (error) { [voice fail:@"Dictation stopped. Check the text or try again."]; return; }
-                if (!result) return;
-                [voice transcript:result.bestTranscription.formattedString final:result.final];
-            });
-        }];
+    [self beginSegment];
     NSError *error = nil;
     if (![engine startAndReturnError:&error]) { [self fail:@"Couldn’t start the microphone."]; return; }
     self.changed(nil, @"Listening… Pause to run, or tap the mic to edit.");
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 45*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        GlintVoice *voice = weakSelf;
-        if (voice.generation == generation) [voice fail:@"Dictation ended. Press Return to submit."];
-    });
 }
 
 - (void)start {
@@ -114,7 +131,7 @@
                         [self fail:@"Allow Speech Recognition in System Settings."];
                         return;
                     }
-                    [self listen:generation];
+                    [self listen];
                 });
             }];
         });

@@ -11,6 +11,11 @@ pub struct Plan {
     steps: Vec<Step>
 }
 
+pub fn drive_action(verb: str) -> bool {
+    verb == "key" || verb == "scroll" || verb == "open_app" || verb == "move" ||
+        verb == "click_at" || verb == "double_click" || verb == "drag"
+}
+
 pub fn valid_plan(plan: Plan) -> bool {
     if plan.steps.is_empty() || plan.steps.len() > 6 { return false }
     for step in plan.steps {
@@ -21,7 +26,7 @@ pub fn valid_plan(plan: Plan) -> bool {
                 return false
             }
         }
-        if step.action != "find" && step.action != "click" && step.action != "type" {
+        if step.action != "find" && step.action != "click" && step.action != "type" && !drive_action(step.action) {
             return false
         }
     }
@@ -60,4 +65,21 @@ pub fn read_only(plan: Plan) -> bool {
         if step.action != "find" { return false }
     }
     true
+}
+
+// A live decision authorizes one step against one observation. Preview
+// may render a longer proposal, but never enters the execution path.
+pub fn check_turn(plan: Plan, mode: str, goal: str, window: u32) -> u8 {
+    if !valid_plan(plan) { return 15 }
+    if asks_for_guidance(goal) && !read_only(plan) { return 21 }
+    if mode == "preview" { return 0 }
+    if plan.steps.len() != 1 { return 15 }
+    let verb = plan.steps[0].action
+    if mode == "guide" && verb != "find" { return 2 }
+    if drive_action(verb) {
+        if mode != "drive" { return 2 }
+        if verb == "open_app" && window != 0 { return 2 }
+        if verb != "open_app" && verb != "scroll" && verb != "key" && window == 0 { return 2 }
+    }
+    0
 }

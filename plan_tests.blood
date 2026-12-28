@@ -43,3 +43,22 @@ test "guidance questions are read only" {
     assert !read_only(copy_plan())
     assert !read_only(Plan {steps: [Step {action:"type", target:"hello"}]})
 }
+
+test "live decisions cannot queue actions or write from guide" {
+    assert check_turn(copy_plan(), "background", "copy link", 0) == 15
+    assert check_turn(copy_plan(), "preview", "copy link", 0) == 0
+    let key = Plan {steps:[Step {action:"key",target:"cmd+f"}]}
+    assert check_turn(key, "guide", "search", 0) == 2
+    assert check_turn(key, "background", "search", 0) == 2
+    assert check_turn(key, "drive", "search", 0) == 0
+    assert check_turn(key, "drive", "how do I search", 0) == 21
+}
+
+test "screen coordinates require a pinned window and app changes require an unpinned one" {
+    let drag = Plan {steps:[Step {action:"drag",target:"200,200,600,600"}]}
+    assert check_turn(drag, "drive", "move it", 0) == 2
+    assert check_turn(drag, "drive", "move it", 83) == 0
+    let launch = Plan {steps:[Step {action:"open_app",target:"Notes"}]}
+    assert check_turn(launch, "drive", "open notes", 83) == 2
+    assert check_turn(launch, "drive", "open notes", 0) == 0
+}

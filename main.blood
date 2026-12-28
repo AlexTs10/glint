@@ -8,6 +8,7 @@ priv extern service Desktop {
     fn rescan() -> i32 = "glint_rescan"
     fn bar() -> u8 = "glint_bar"
     fn press(index: u64) -> u8 = "glint_press"
+    fn control(verb: [u8], target: [u8]) -> u8 = "glint_control"
     fn insert(owner: u32, window: u32, text: [u8]) -> u8 = "glint_insert"
     fn scan(owner: u32, window: u32) -> i32 = "glint_scan"
     fn label(index: u64, mut buf: [u8]) -> u64 = "glint_label"
@@ -33,7 +34,7 @@ priv fn problem(message: str) -> u8 needs { std.sys.Stdio } {
     1
 }
 
-// One worker owns the same AX window and socket throughout a task.
+// A worker holds the bound window and review channel across observations.
 priv fn snapshot_error(n: i32) -> u8 {
     if n == -1 { return 3 }
     if n == -2 { return 4 }
@@ -69,15 +70,27 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
     let dry = mode == "preview"
     let guide = mode == "guide"
     if !sample && !dry && !guide && mode != "background" && mode != "drive" { return 1 }
-    let plan = if sample { copy_plan() } else { Plan { steps: [] } }
-    if !dry {
-        if owner == 0 && !sample { return 4 }
-        let n = Desktop.begin(owner, window, mode)
-        if n < 0 { return snapshot_error(n) }
+    if sample {
+        if Desktop.begin(owner, window, mode) < 0 { return 4 }
+        let demo = copy_plan()
+        for step in demo.steps {
+            if Desktop.event("Lclick ${step.target}") == 0 { return 1 }
+        }
+        for i in 0..demo.steps.len() {
+            if Desktop.event("A$i") == 0 { return 1 }
+            let code = resolve_step(demo.steps[i], false, i > 0)
+            if code != 0 { return code }
+            if Desktop.event("D$i") == 0 { return 1 }
+        }
+        return 0
     }
-    if plan.steps.is_empty() {
+
+    // Conversation is available even when Accessibility is unavailable.
+    let bound: i32 = if dry { 0 } else if owner == 0 { -2 } else { Desktop.begin(owner, window, mode) }
+    if bound < 0 && Desktop.event("X${snapshot_error(bound)}") == 0 { return 1 }
+    let buf = Vec.filled<u8>(16384, 0)
+    for turn in 0..9 {
         if Desktop.event("TChecking the request…") == 0 { return 1 }
-        let buf = Vec.filled<u8>(16384, 0)
         let size = Desktop.plan(goal, mut buf.items.slice_mut(0, 16384))
         if size == -1 { return 12 }
         if size == -2 { return 13 }
@@ -85,32 +98,42 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         if size == -4 { return 18 }
         if size == -5 { return 19 }
         if size == -6 { return 20 }
+        if size == -7 { return 0 } // The panel holds a validated text response.
+        if size == -8 { return 4 }
+        if size == -9 { return 22 }
+        if size == -10 { return 23 }
         if size <= 0 || size > 16384 { return 15 }
         let json = std.bytes.to_str(buf.view_of()[0..size.to_u64()]) ?? ""
-        let parsed = std.json.decode<Plan>(json) ?? Plan { steps: [] }
-        if asks_for_guidance(goal) && !read_only(parsed) { return 21 }
-        plan = move parsed
-    }
-    if !valid_plan(plan) { return 15 }
-    for step in plan.steps {
-        let verb = if guide && step.action == "click" { "find" } else { step.action.clone() }
-        if Desktop.event("L$verb ${step.target}") == 0 { return 1 }
-    }
-    if dry { return 0 }
-    for i in 0..plan.steps.len() {
-        let step = plan.steps[i]
-        if Desktop.event("A$i") == 0 { return 1 }
-        let code: u8 = if step.action == "type" {
-            if guide { return 2 }
-            Desktop.insert(owner, window, step.target)
-        } else {
-            resolve_step(step, guide, i > 0)
+        let plan = std.json.decode<Plan>(json) ?? Plan { steps: [] }
+        let check = check_turn(plan, mode, goal, window)
+        if check != 0 { return check }
+        if turn == 8 { return 22 }
+        if bound < 0 { return snapshot_error(bound) }
+        for step in plan.steps {
+            if Desktop.event("L${step.action} ${step.target}") == 0 { return 1 }
         }
-        if code != 0 { return code }
-        if Desktop.event("D$i") == 0 { return 1 }
-        if i + 1 < plan.steps.len() { std.time.sleep(std.time.millis(175)) }
+        if dry { return 0 }
+        let step = plan.steps[0]
+        if Desktop.event("A$turn") == 0 { return 1 }
+        let code: u8 = if step.action == "type" {
+            Desktop.insert(owner, window, step.target)
+        } else if drive_action(step.action) {
+            Desktop.control(step.action, step.target)
+        } else {
+            resolve_step(step, guide, turn > 0)
+        }
+        if code == 0 {
+            if Desktop.event("D$turn") == 0 { return 1 }
+            if step.action == "find" { return 0 }
+        } else if code == 6 || code == 7 || code == 8 {
+            // No input was sent. Report the failed lookup before replanning.
+            if Desktop.event("R$code") == 0 { return 1 }
+        } else {
+            return code
+        }
+        std.time.sleep(std.time.millis(150))
     }
-    0
+    22
 }
 
 priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Clock, Desktop } fails { std.sys.IoError } {

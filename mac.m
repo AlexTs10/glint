@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import <Carbon/Carbon.h>
 #import "review.h"
 #import "decision.h"
 
@@ -12,7 +13,9 @@ static NSArray *elements;
 static NSArray<NSString *> *labels;
 static id focusedWindow;
 static pid_t owner;
+static uint32_t initialOwner;
 static CGWindowID watched;
+static CGRect observedWindow;
 static BOOL background, driving, mayAct, session;
 static NSPoint lastSpot;
 static BOOL matchesWindow(NSArray *, CGRect, pid_t, CGWindowID, BOOL);
@@ -193,11 +196,15 @@ static BOOL matchesWatch(void) {
 }
 
 static BOOL sameWindow(void) {
+    if (!focusedWindow) return NO;
     id window = currentWindow();
     return window && CFEqual((__bridge CFTypeRef)window, (__bridge CFTypeRef)focusedWindow) && matchesWatch();
 }
 
 static int32_t bindWindow(uint32_t expectedOwner, uint32_t selected) {
+    focusedWindow = nil;
+    labels = nil;
+    elements = nil;
     watched = selected;
     if (!AXIsProcessTrusted()) return -1;
     [NSApplication sharedApplication];
@@ -205,13 +212,16 @@ static int32_t bindWindow(uint32_t expectedOwner, uint32_t selected) {
     owner = expectedOwner ?: NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
     if (owner <= 0) return -2;
     focusedWindow = currentWindow();
-    return focusedWindow && matchesWatch() ? 1 : -2;
+    if (focusedWindow && matchesWatch()) return 1;
+    focusedWindow = nil;
+    return -2;
 }
 
 int32_t glint_begin(uint32_t pid, uint32_t selected, const uint8_t *mode, size_t size) {
     @autoreleasepool {
         NSString *name = [[NSString alloc] initWithBytes:mode length:size encoding:NSUTF8StringEncoding];
         session = YES;
+        initialOwner = pid;
         driving = [name isEqual:@"drive"];
         background = !driving;
         mayAct = driving || [name isEqual:@"background"];
@@ -298,13 +308,15 @@ int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
 int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t capacity) {
     @autoreleasepool {
         // A preview never binds to an app, so it can also run without AX access.
-        if (focusedWindow && glint_rescan() < 0) return 0;
+        if (focusedWindow && glint_rescan() < 0) return -8;
+        observedWindow = focusedWindow ? boundsOf(focusedWindow) : CGRectNull;
         NSString *goal = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
         NSString *app = focusedWindow ? [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName : nil;
-        NSArray *names = planningLabels(labels);
+        NSArray *names = focusedWindow ? planningLabels(labels) : @[];
         NSDictionary *request = @{@"request":goal, @"app":app ?: @"Preview", @"controls":names};
         NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
-        if (!data || data.length > 131072 || (focusedWindow && !sameWindow())) return 0;
+        if (focusedWindow && !sameWindow()) return -8;
+        if (!data || data.length > 131072) return 0;
         struct timeval deadline = {90,0};
         setsockopt(STDOUT_FILENO, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline));
         int32_t size;
@@ -528,7 +540,9 @@ uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *b
         if (!mayAct || !expectedOwner || !count || count > 4096) return 9;
         NSString *text = [[NSString alloc] initWithBytes:bytes length:count encoding:NSUTF8StringEncoding];
         if (!text || [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return 9;
-        if (expectedOwner != (uint32_t)owner || selected != watched || !sameWindow()) return 4;
+        // Blood keeps the initial task identity. Only an approved open_app
+        // can rebind the worker's current owner and focused window.
+        if (expectedOwner != initialOwner || selected != watched || !focusedWindow || !sameWindow()) return 4;
         id field = focusedField();
         CFRange caret;
         if (!field || !editable(field, &caret)) return 9;
@@ -548,3 +562,5 @@ uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *b
         return error == kAXErrorSuccess ? 0 : 11;
     }
 }
+
+#import "controls.h"
