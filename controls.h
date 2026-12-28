@@ -309,7 +309,7 @@ static uint8_t pointerAction(NSString *action, NSString *target, CGRect window) 
 
 uint8_t glint_control(const uint8_t *verb, size_t len, const uint8_t *target, size_t count) {
     @autoreleasepool {
-        if (!driving || !session || !mayAct || sample || !focusedWindow ||
+        if (!driving || !session || sample || !focusedWindow ||
             !len || len > 32 || !count || count > 512) return 2;
         NSString *action = [[NSString alloc] initWithBytes:verb length:len encoding:NSUTF8StringEncoding];
         NSString *value = [[NSString alloc] initWithBytes:target length:count encoding:NSUTF8StringEncoding];

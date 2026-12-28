@@ -47,7 +47,7 @@
 @property(strong) NSMenuItem *watchItem, *imageItem, *codexItem;
 @property(strong) GlintPlanner *planner;
 @property(strong) GlintSession *session;
-@property(strong) NSMenuItem *continuousItem;
+@property(strong) NSMenuItem *continuousItem, *voiceItem;
 @property BOOL sendingImage;
 @property BOOL restoreEditor;
 @property(strong) GlintDecider *decider;
@@ -65,14 +65,14 @@
 @property(strong) NSRunningApplication *target;
 @property(strong) GlintVoice *voice;
 @property(strong) id globalMonitor;
-@property(copy) NSString *mode, *taskMode;
+@property BOOL sampleTask, hasTranscript;
 @property BOOL compact, inMenu, reviewing;
 @property NSInteger currentStep;
 @property NSTimeInterval escapeTime;
 @property EventHotKeyRef key;
 @property EventHandlerRef handler;
 @property(copy) NSString *shortcut;
-- (void)toggle;
+- (void)voiceShortcut;
 - (void)runCommand;
 - (void)dictate;
 @end
@@ -88,7 +88,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL,
                           sizeof(key), NULL, &key) != noErr ||
         key.signature != 'Glnt' || key.id != 1) return eventNotHandledErr;
-    [(__bridge Glint *)context toggle];
+    [(__bridge Glint *)context voiceShortcut];
     return noErr;
 }
 
@@ -110,22 +110,15 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.status.button.toolTip = @"Glint";
     [self.status.button setAccessibilityLabel:@"Glint"];
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Glint"];
-    NSString *title = self.shortcut ? [@"Show Glint     " stringByAppendingString:self.shortcut] : @"Show Glint";
-    [menu addItemWithTitle:title action:@selector(show) keyEquivalent:@""].target = self;
+    [menu addItemWithTitle:@"Show Glint" action:@selector(show) keyEquivalent:@""].target = self;
+    self.voiceItem = [menu addItemWithTitle:@"Start Listening" action:@selector(voiceShortcut) keyEquivalent:@""];
+    self.voiceItem.target = self;
     [menu addItemWithTitle:@"Try Share Demo" action:@selector(demo) keyEquivalent:@""].target = self;
     self.watchItem = [menu addItemWithTitle:@"Watch Specific Window…" action:@selector(toggleWatch) keyEquivalent:@""];
     self.watchItem.target = self;
     self.imageItem = [menu addItemWithTitle:@"Share Changed Window Frames with Codex" action:@selector(toggleImage) keyEquivalent:@""];
     self.imageItem.target = self;
     self.imageItem.hidden = YES;
-    [menu addItem:NSMenuItem.separatorItem];
-    NSArray *names = @[@"Background", @"Drive", @"Guide", @"Preview"];
-    for (NSString *name in names) {
-        NSMenuItem *item = [menu addItemWithTitle:name action:@selector(changeMode:) keyEquivalent:@""];
-        item.target = self;
-        item.representedObject = name.lowercaseString;
-        item.state = [item.representedObject isEqual:self.mode] ? NSControlStateValueOn : NSControlStateValueOff;
-    }
     [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:@"New Conversation" action:@selector(newConversation) keyEquivalent:@""].target = self;
     self.continuousItem = [menu addItemWithTitle:@"Continuous Voice" action:@selector(toggleContinuous) keyEquivalent:@""];
@@ -142,21 +135,6 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [menu addItemWithTitle:@"Show Glint in Finder" action:@selector(revealApp) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Quit Glint" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
     self.status.menu = menu;
-}
-- (void)changeMode:(NSMenuItem *)item {
-    [self cancelWork];
-    [self resetSession];
-    self.mode = item.representedObject;
-    for (NSMenuItem *option in self.status.menu.itemArray)
-        if (option.representedObject) option.state = option == item;
-    [self show];
-    NSDictionary *hints = @{
-        @"background":@"Works in the selected app without moving your pointer.",
-        @"drive":@"Review each click, shortcut or app switch. Esc stops.",
-        @"guide":@"Points to controls. No clicks or typing.",
-        @"preview":@"Shows the plan without performing it."
-    };
-    [self message:hints[self.mode] settings:NO];
 }
 - (void)menu {
     self.inMenu = YES;
@@ -214,7 +192,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self.decider forget];
     if (self.worker) { [self refresh]; return; }
     [self show];
-    [self message:self.continuousItem.state ? @"Press ⌘D to listen across turns. Each pause submits a request. Tap the mic to stop." :
+    [self message:self.continuousItem.state ? @"Start listening to speak across turns. Each pause submits a request. Tap the mic to stop." :
                                               @"Dictation stops after one request." settings:NO];
 }
 
@@ -290,7 +268,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self.field setAccessibilityLabel:@"Ask Glint"];
     [surface addSubview:self.field];
     self.mic = [self button:@"mic" label:@"Dictate a task (⌘D)" action:@selector(dictate)];
-    self.options = [self button:@"ellipsis" label:@"Modes and settings" action:@selector(menu)];
+    self.options = [self button:@"ellipsis" label:@"Glint settings" action:@selector(menu)];
     self.submit = [self button:@"arrow.up" label:@"Run task" action:@selector(submitOrStop)];
     self.note = [NSTextField labelWithString:@""];
     self.note.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium];
@@ -394,6 +372,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)endSuggestions {
+    self.hasTranscript = NO;
     self.speechSession++;
     self.partialRevision++;
     self.candidates = nil;
@@ -460,7 +439,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self.panel setFrame:NSMakeRect(round(NSMidX(bounds)-264), NSMaxY(bounds)-82,528,62) display:NO];
         [self message:nil settings:NO];
         if (!self.shortcut) [self message:@"Shortcut unavailable. Use the Glint menu to reopen." settings:NO];
-        else if (![self.shortcut isEqual:@"⌥ Space"]) [self message:@"⌥ Space is taken. Use ⌃⌥ Space for Glint." settings:NO];
+        else if (![self.shortcut isEqual:@"⌥ Space"]) [self message:@"⌥ Space is taken. Use ⌃⌥ Space to dictate." settings:NO];
     }
     if (self.returningFromSettings) {
         self.returningFromSettings = NO;
@@ -489,13 +468,13 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self refresh];
     [self.panel resignKeyWindow];
 }
-- (void)toggle {
-    if (self.worker || self.voice.active) { [self stopTask]; return; }
-    if (self.panel.visible && !self.compact) [self hide]; else [self show];
+- (void)voiceShortcut {
+    if (self.worker) { [self stopTask]; return; }
+    [self dictate];
 }
 - (void)windowDidResignKey:(NSNotification *)note {
     if (self.inMenu || self.compact || self.voice.active || self.reviewing || self.restoreEditor || !self.panel.visible) return;
-    if (self.worker && [self.taskMode isEqual:@"drive"]) { [self stopTask]; return; }
+    if (self.worker && !self.sampleTask) { [self stopTask]; return; }
     self.compact = YES;
     [self refresh];
 }
@@ -515,6 +494,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     return NO;
 }
 - (void)menuWillOpen:(NSMenu *)menu {
+    NSString *action = self.worker ? @"Stop Task" : self.voice.active ? @"Stop Listening" : @"Start Listening";
+    self.voiceItem.title = self.shortcut ? [NSString stringWithFormat:@"%@     %@", action, self.shortcut] : action;
     self.accessItem.title = AXIsProcessTrusted() ? @"Accessibility Enabled…" : @"Enable Accessibility…";
 }
 - (void)revealApp {
@@ -539,13 +520,13 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 // Use one read-only snapshot for speculative hints. Submission always
 // supplies the worker’s fresh snapshot before a result can be reused.
 - (void)prepareSuggestions {
-    if (!self.localItem.state || !self.decider.ready || self.candidates || [self.mode isEqual:@"preview"]) return;
+    if (!self.localItem.state || !self.decider.ready || self.candidates) return;
     self.candidates = @[]; // Suppress duplicate scans during partial transcripts.
     pid_t pid = self.watch ? self.watch.owner : self.target.processIdentifier;
     if (pid <= 0) return;
     uint32_t window = self.watch.windowID;
     NSUInteger session = self.speechSession;
-    NSString *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].localizedName ?: @"Preview";
+    NSString *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid].localizedName ?: @"Unavailable";
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSArray *labels = glintCandidateLabels(pid, window);
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -560,11 +541,11 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)suggest {
     NSUInteger revision = ++self.partialRevision;
     NSString *words = self.command;
-    if (!self.candidates.count || !words.length) return;
+    if (!self.candidates.count || !words.length || !self.hasTranscript) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 110*NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
         if (revision != self.partialRevision || !self.voice.active) return;
         NSDictionary *context = @{@"app":self.candidateApp, @"controls":self.candidates, @"request":words};
-        [self.decider predict:context guide:[self.mode isEqual:@"guide"] completion:^(NSString *target, BOOL point) {
+        [self.decider predict:context completion:^(NSString *target, BOOL point) {
             if (revision != self.partialRevision || !self.voice.active || !target.length) return;
             [self message:[@"Listening…   Possible target · " stringByAppendingString:target] settings:NO];
         }];
@@ -582,7 +563,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     }
     [self cancelWork];
     [self show];
-    self.field.stringValue = @"";
+    // Keep an existing draft until the first transcript actually arrives.
+    [self.field selectText:nil];
     [self.voice start];
     [self prepareSuggestions];
 }
@@ -630,11 +612,11 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self askPlanner:input];
     };
     if (self.steps.count || self.session.actions.count || self.session.awaitingClarification || !self.decider.ready ||
-        !self.localItem.state || [self.taskMode isEqual:@"preview"]) {
+        !self.localItem.state) {
         finish(nil, NO);
         return;
     }
-    [self.decider predict:request guide:[self.taskMode isEqual:@"guide"] completion:finish];
+    [self.decider predict:request completion:finish];
     // Never queue an extra slow inference in front of Codex.
     if (!resolved) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250*NSEC_PER_MSEC),
         dispatch_get_main_queue(), ^{ finish(nil, NO); });
@@ -650,9 +632,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (!self.codexItem.state) { [self sendPlan:nil error:-1]; return; }
     [self message:self.session.actions.count ? @"Checking what changed…" : @"Thinking…" settings:NO];
     [self warmCodex];
-    BOOL preview = [self.taskMode isEqual:@"preview"];
-    BOOL pinned = !preview && self.watch.windowID != 0;
-    NSDictionary *input = [self.session context:snapshot mode:self.taskMode pinned:pinned];
+    BOOL pinned = self.watch.windowID != 0;
+    NSDictionary *input = [self.session context:snapshot pinned:pinned];
     NSData *encoded = [NSJSONSerialization dataWithJSONObject:input options:0 error:nil];
     NSString *context = [[NSString alloc] initWithData:encoded encoding:NSUTF8StringEncoding];
     __weak Glint *weakSelf = self;
@@ -666,12 +647,12 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             Glint *bar = weakSelf;
             if (!bar || bar.worker != worker) return;
             if (error) { [bar sendPlan:nil error:error]; return; }
-            int32_t status = [bar.session accept:response preview:preview];
+            int32_t status = [bar.session accept:response];
             if (status != 1) {
                 [bar sendPlan:nil error:status];
                 return;
             }
-            if (!preview && ![bar currentImageValid]) {
+            if (![bar currentImageValid]) {
                 [bar sendPlan:nil error:-10];
                 return;
             }
@@ -738,11 +719,11 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self message:@"The window changed. Try again with a fresh view." settings:NO];
         return;
     }
-    if ([self.taskMode isEqual:@"drive"] && self.panel.keyWindow) {
+    if (self.panel.keyWindow) {
         self.restoreEditor = YES;
         [self.panel resignKeyWindow];
     }
-    if (([self.taskMode isEqual:@"drive"] && self.target.processIdentifier != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) ||
+    if (self.target.processIdentifier != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier ||
         !glintSend(self.channel.fileDescriptor, GlintApprove)) {
         [self cancelWork];
         [self message:@"Target changed. Check the window and try again." settings:NO];
@@ -769,7 +750,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             if (!self.steps.count) {
                 CFTimeInterval now = CACurrentMediaTime();
                 NSLog(@"Glint %@ plan ready %.0f ms after submit (Codex wait %.0f ms)",
-                    self.planningAt ? @"Codex" : ([self.taskMode isEqual:@"sample"] ? @"sample" : @"local"), (now-self.submittedAt)*1000,
+                    self.planningAt ? @"Codex" : (self.sampleTask ? @"sample" : @"local"), (now-self.submittedAt)*1000,
                     self.planningAt ? (now-self.planningAt)*1000 : 0);
             }
             [self.steps addObject:value];
@@ -829,9 +810,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     if (code == 0) {
         NSString *result;
         if (self.session.reply.length) result = self.session.reply;
-        else if ([self.taskMode isEqual:@"sample"]) result = @"Demo complete. Your clipboard hasn’t changed.";
-        else if ([self.taskMode isEqual:@"preview"]) result = [@"Preview   " stringByAppendingString:[self.steps componentsJoinedByString:@" → "]];
-        else if ([self.taskMode isEqual:@"guide"] || [self.currentLabel hasPrefix:@"find "]) result = @"Highlighted in the target window.";
+        else if (self.sampleTask) result = @"Demo complete. Your clipboard hasn’t changed.";
+        else if ([self.currentLabel hasPrefix:@"find "]) result = @"Highlighted in the target window.";
         else if ([self.currentLabel.lowercaseString isEqual:@"click copy link"]) result = @"Copy Link pressed. Clipboard updated.";
         else result = [NSString stringWithFormat:@"Finished %lu %@ in %@.", (unsigned long)self.steps.count,
             self.steps.count == 1 ? @"step" : @"steps", self.appName];
@@ -844,7 +824,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self closePlanner];
     if (self.planningAt) [self.session finish:@"Request stopped without a verified result."];
     NSDictionary *errors = @{
-        @2:@"This action is unavailable in this mode or window.",
+        @2:@"This action is unavailable in the current window.",
         @3:@"Enable Glint in Accessibility. Already on? Re-add it.",
         @4:@"Target changed. Check the window and try again.",
         @5:@"Window too complex. Try a smaller window.",
@@ -875,8 +855,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (NSString *)scope {
-    if ([self.taskMode isEqual:@"preview"]) return @"preview";
-    return [NSString stringWithFormat:@"%@/%d/%u", self.taskMode, self.target.processIdentifier, self.watch.windowID];
+    if (self.sampleTask) return @"sample";
+    return [NSString stringWithFormat:@"%d/%u", self.target.processIdentifier, self.watch.windowID];
 }
 
 - (void)start:(NSArray<NSString *> *)arguments input:(NSData *)input {
@@ -913,6 +893,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     }
     [child closeFile];
     self.worker = task;
+    self.sampleTask = [arguments.lastObject isEqual:@"sample"];
     NSString *scope = [self scope];
     if (self.session.scope && ![self.session.scope isEqual:scope]) [self resetSession];
     self.session.scope = scope;
@@ -921,7 +902,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     self.currentStep = -1;
     [pipe.fileHandleForWriting writeData:input error:nil];
     [pipe.fileHandleForWriting closeFile];
-    [self message:[self.taskMode isEqual:@"sample"] ? @"Opening the sample…" :
+    [self message:self.sampleTask ? @"Opening the sample…" :
         [NSString stringWithFormat:@"Checking %@…", self.appName] settings:NO];
     [self refresh];
     [self.field selectText:nil];
@@ -967,20 +948,19 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         [self.field selectText:nil];
         return;
     }
-    self.taskMode = [command.lowercaseString isEqual:@"demo"] ? @"sample" : self.mode;
+    BOOL demo = [command.lowercaseString isEqual:@"demo"];
     NSData *data = [command dataUsingEncoding:NSUTF8StringEncoding];
     if (data.length > 4096) { [self message:@"Try a shorter task." settings:NO]; return; }
     if (self.watch && !self.watch.windowID) { [self message:@"Choose a window or cancel the picker." settings:NO]; return; }
     if (self.watch) self.target = [NSRunningApplication runningApplicationWithProcessIdentifier:self.watch.owner];
     if (self.target.terminated) self.target = nil;
-    if ([self.taskMode isEqual:@"sample"]) self.field.stringValue = @"Find Share and copy the link";
+    if (demo) self.field.stringValue = @"Find Share and copy the link";
     [self start:@[@"--task", @(self.target.processIdentifier).stringValue, @(self.watch.windowID).stringValue,
-                  self.taskMode] input:data];
+                  demo ? @"sample" : @"drive"] input:data];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     self.session = [GlintSession new];
-    self.mode = @"background";
     self.executable = NSBundle.mainBundle.executableURL;
     self.voice = [GlintVoice new];
     __weak Glint *weakSelf = self;
@@ -990,6 +970,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             if (app.worker) {
                 [app interruptWorker];
             }
+            app.hasTranscript = YES;
             app.field.stringValue = words;
             if (app.voice.continuous && !app.candidates) [app prepareSuggestions];
             [app warmCodex];
@@ -1027,7 +1008,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             }
             else if (app.worker || app.voice.active) [app stopTask];
             app.escapeTime = event.timestamp;
-        } else if (app.worker && [app.taskMode isEqual:@"drive"]) [app stopTask];
+        } else if (app.worker && !app.sampleTask) [app stopTask];
     }];
     [self show];
 }

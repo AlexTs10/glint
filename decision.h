@@ -8,7 +8,7 @@ typedef void (^GlintSuggestion)(NSString *target, BOOL point);
 @property(nonatomic, readonly) BOOL ready;
 @property(nonatomic, copy) void (^status)(NSString *);
 - (void)start;
-- (void)predict:(NSDictionary *)context guide:(BOOL)guide completion:(GlintSuggestion)completion;
+- (void)predict:(NSDictionary *)context completion:(GlintSuggestion)completion;
 - (void)forget;
 - (void)stop;
 @end

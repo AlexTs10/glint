@@ -16,7 +16,7 @@ static pid_t owner;
 static uint32_t initialOwner;
 static CGWindowID watched;
 static CGRect observedWindow;
-static BOOL background, driving, mayAct, session;
+static BOOL driving, session;
 static NSPoint lastSpot;
 static BOOL matchesWindow(NSArray *, CGRect, pid_t, CGWindowID, BOOL);
 static CGRect boundsOf(id element);
@@ -134,8 +134,8 @@ static id readWindow(pid_t pid, CGWindowID selection, BOOL allowBackground) {
 }
 
 static id currentWindow(void) {
-    if (!background && !inFront()) return nil;
-    return readWindow(owner, watched, background);
+    if (!inFront()) return nil;
+    return readWindow(owner, watched, NO);
 }
 
 static NSString *nameOf(id element) {
@@ -192,7 +192,7 @@ static NSArray *visibleWindows(void) {
         kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
 }
 static BOOL matchesWatch(void) {
-    return !watched || matchesWindow(visibleWindows(), boundsOf(focusedWindow), owner, watched, !background);
+    return !watched || matchesWindow(visibleWindows(), boundsOf(focusedWindow), owner, watched, YES);
 }
 
 static BOOL sameWindow(void) {
@@ -223,8 +223,7 @@ int32_t glint_begin(uint32_t pid, uint32_t selected, const uint8_t *mode, size_t
         session = YES;
         initialOwner = pid;
         driving = [name isEqual:@"drive"];
-        background = !driving;
-        mayAct = driving || [name isEqual:@"background"];
+        if (!driving && ![name isEqual:@"sample"]) return -2;
         if ([name isEqual:@"sample"]) {
             if (glint_demo() != 2) return -2;
             buttons[0].title = @"Share";
@@ -307,13 +306,13 @@ int32_t glint_scan(uint32_t expectedOwner, uint32_t selected) {
 
 int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t capacity) {
     @autoreleasepool {
-        // A preview never binds to an app, so it can also run without AX access.
+        // With no foreground window, only a conversational response is allowed.
         if (focusedWindow && glint_rescan() < 0) return -8;
         observedWindow = focusedWindow ? boundsOf(focusedWindow) : CGRectNull;
         NSString *goal = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
         NSString *app = focusedWindow ? [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName : nil;
         NSArray *names = focusedWindow ? planningLabels(labels) : @[];
-        NSDictionary *request = @{@"request":goal, @"app":app ?: @"Preview", @"controls":names};
+        NSDictionary *request = @{@"request":goal, @"app":app ?: @"Unavailable", @"controls":names};
         NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
         if (focusedWindow && !sameWindow()) return -8;
         if (!data || data.length > 131072) return 0;
@@ -429,7 +428,7 @@ int32_t glint_toggle(uint64_t index, const uint8_t *expected, size_t length) {
 // The worker retains the actual AX object during review. A new search with
 // the same text cannot silently substitute a different control.
 static uint8_t review(char action, NSRect rect, BOOL (^valid)(void)) {
-    if (!mayAct || NSIsEmptyRect(rect) || !valid()) return 4;
+    if (!driving || NSIsEmptyRect(rect) || !valid()) return 4;
     NSPanel *ring = inFront() || sample ? glintOutline(rect) : nil;
     uint8_t result = 10;
     if (glint_event((const uint8_t *)&action, 1)) {
@@ -440,7 +439,6 @@ static uint8_t review(char action, NSRect rect, BOOL (^valid)(void)) {
             ssize_t n = recv(STDOUT_FILENO, &choice, 1, MSG_DONTWAIT);
             if (!n || (n < 0 && errno != EAGAIN && errno != EINTR)) break;
             if (!valid()) { result = 4; break; }
-            if (!sample && background && !inFront() && ring) { [ring orderOut:nil]; ring = nil; }
             if (n == 1) {
                 if (choice == GlintApprove && NSProcessInfo.processInfo.systemUptime < until) result = 0;
                 break;
@@ -462,7 +460,7 @@ static BOOL belongsToTarget(id element) {
 // Drive only moves the real pointer to the verified element. Activation
 // still uses AXPress so a stale coordinate can never click another window.
 static BOOL driveTo(NSRect rect, BOOL (^valid)(void)) {
-    if (!driving) return YES;
+    if (!driving) return NO;
     CGPoint goal = CGPointMake(NSMidX(rect), NSMaxY(NSScreen.screens.firstObject.frame)-NSMidY(rect));
     NSPoint p = NSEvent.mouseLocation;
     CGPoint origin = CGPointMake(p.x, NSMaxY(NSScreen.screens.firstObject.frame)-p.y);
@@ -490,7 +488,7 @@ uint8_t glint_press(uint64_t index) {
             displayFor(.32);
             return [b.title isEqual:(first ? @"Copy Link" : @"Copied")] ? 0 : 11;
         }
-        if (!mayAct || index >= elements.count) return 4;
+        if (!driving || index >= elements.count) return 4;
         id button = elements[index];
         NSString *role = attribute(button, @"AXRole");
         NSRect rect = liveRect(index);
@@ -537,7 +535,7 @@ static BOOL editable(id field, CFRange *selection) {
 
 uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *bytes, size_t count) {
     @autoreleasepool {
-        if (!mayAct || !expectedOwner || !count || count > 4096) return 9;
+        if (!driving || !expectedOwner || !count || count > 4096) return 9;
         NSString *text = [[NSString alloc] initWithBytes:bytes length:count encoding:NSUTF8StringEncoding];
         if (!text || [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return 9;
         // Blood keeps the initial task identity. Only an approved open_app

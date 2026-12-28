@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
 
-// A session belongs to one open panel, mode, and target. Keep the last few
+// A session belongs to one open panel and target. Keep the last few
 // exchanges in memory so an idle Codex restart doesn't lose a clarification.
 @interface GlintSession : NSObject
 @property(nonatomic, copy) NSString *scope;
@@ -12,8 +12,8 @@
 @property(nonatomic) NSInteger bindingError;
 - (void)begin:(NSString *)goal;
 - (void)finish:(NSString *)result;
-- (NSDictionary *)context:(NSDictionary *)snapshot mode:(NSString *)mode pinned:(BOOL)pinned;
-- (int32_t)accept:(NSData *)response preview:(BOOL)preview;
+- (NSDictionary *)context:(NSDictionary *)snapshot pinned:(BOOL)pinned;
+- (int32_t)accept:(NSData *)response;
 - (BOOL)needsImage;
 - (void)record:(NSString *)result;
 @end

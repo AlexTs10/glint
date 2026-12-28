@@ -28,9 +28,9 @@
     self.pending = nil;
 }
 
-- (NSDictionary *)context:(NSDictionary *)snapshot mode:(NSString *)mode pinned:(BOOL)pinned {
+- (NSDictionary *)context:(NSDictionary *)snapshot pinned:(BOOL)pinned {
     NSMutableDictionary *input = snapshot.mutableCopy;
-    input[@"mode"] = mode;
+    input[@"mode"] = @"drive";
     input[@"pinned"] = @(pinned);
     if (self.bindingError) {
         input[@"desktopUnavailable"] = @YES;
@@ -47,7 +47,7 @@
 
 // Only steps go to the worker. Text is rendered as plain text in the panel
 // and never interpreted as an event or as an action.
-- (int32_t)accept:(NSData *)response preview:(BOOL)preview {
+- (int32_t)accept:(NSData *)response {
     if (!response.length || response.length > 16384) return 0;
     NSDictionary *d = [NSJSONSerialization JSONObjectWithData:response options:0 error:nil];
     if (![d isKindOfClass:NSDictionary.class] || d.count != 3) return 0;
@@ -65,7 +65,7 @@
         self.awaitingClarification = [kind isEqual:@"clarify"];
         return -7;
     }
-    if (message.length || !steps.count || steps.count > (preview ? 6 : 1)) return 0;
+    if (message.length || steps.count != 1) return 0;
     for (NSDictionary *step in steps) {
         if (![step isKindOfClass:NSDictionary.class] || step.count != 2 ||
             ![step[@"action"] isKindOfClass:NSString.class] || ![step[@"target"] isKindOfClass:NSString.class]) return 0;

@@ -10,7 +10,7 @@ static int reviewSample(void) {
     NSString *command = [[NSString alloc] initWithData:input encoding:NSUTF8StringEncoding];
     if (glint_demo() != 2) return 1;
     watched = 101;
-    mayAct = YES;
+    driving = YES;
     NSString *event = [NSString stringWithFormat:@"L%@\nA0", command];
     glint_event((const uint8_t *)event.UTF8String, strlen(event.UTF8String));
     NSRect rect = [sample convertRectToScreen:buttons[0].frame];
@@ -106,6 +106,9 @@ static void testSession(Glint *app) {
     waitForReview(app);
     assert([app.approve.title isEqual:@"Confirm Click"]);
     render(app.panel.contentView, @"review.png");
+    // The test executable handles the review itself. Simulate the
+    // foreground check without ever sending this PID to a worker.
+    app.target = NSWorkspace.sharedWorkspace.frontmostApplication;
     [app.approve performClick:nil];
     waitForWorker(app);
     assert(app.panel.visible && [app.note.stringValue containsString:@"Finished"]);
@@ -149,6 +152,11 @@ static void testSession(Glint *app) {
 }
 @end
 
+static NSDictionary *chatEvent(NSString *json) {
+    return @{@"method":@"item/completed", @"params":@{@"threadId":@"t", @"turnId":@"r",
+        @"item":@{@"type":@"agentMessage", @"text":json}}};
+}
+
 static ScriptedPlanner *scripted(NSString *account, BOOL isolated, NSString *status, NSString *verb) {
     ScriptedPlanner *p = [ScriptedPlanner new];
     p.queue = dispatch_queue_create("dev.glint.test", DISPATCH_QUEUE_SERIAL);
@@ -158,8 +166,7 @@ static ScriptedPlanner *scripted(NSString *account, BOOL isolated, NSString *sta
         @{@"id":@2, @"result":@{@"account":@{@"type":account}}},
         @{@"id":@3, @"result":@{@"isolatedDynamicTools":@(isolated), @"modelProvider":@"openai", @"thread":@{@"id":@"t"}}},
         @{@"id":@4, @"result":@{@"turn":@{@"id":@"r"}}},
-        @{@"method":@"item/completed", @"params":@{@"threadId":@"t", @"turnId":@"r",
-            @"item":@{@"type":@"agentMessage", @"text":json}}},
+        chatEvent(json),
         @{@"method":@"turn/completed", @"params":@{@"threadId":@"t", @"turn":@{@"id":@"r", @"status":status}}}
     ] mutableCopy];
     p.failure = [p handshake];
@@ -176,7 +183,6 @@ static void testPlanner(Glint *app) {
     [old cancel];
     pump(.05);
     [app show];
-    app.mode = @"preview";
     app.codexItem.state = NSControlStateValueOn;
     NSString *ask = @"Which button should I use to locate a word? Point to Find.";
     app.planner = scripted(@"chatgpt", YES, @"completed", @"click");
@@ -188,7 +194,7 @@ static void testPlanner(Glint *app) {
     input(app, ask);
     [app runCommand];
     waitForWorker(app);
-    assert([app.note.stringValue isEqual:@"Preview   find Find"]);
+    assert([app.note.stringValue containsString:@"Target changed"] && !app.steps.count);
     [app resetSession];
     if (getenv("GLINT_TEST_CODEX")) {
         input(app, @"Hey there");
@@ -196,31 +202,35 @@ static void testPlanner(Glint *app) {
         for (int i=0; i<600 && app.worker; i++) pump(.05);
         assert(!app.worker && app.session.reply.length && !app.steps.count);
         GlintPlanner *warm = app.planner;
-        input(app, @"Type Hey there");
-        [app runCommand];
-        for (int i=0; i<600 && app.worker; i++) pump(.05);
-        assert(!app.worker && warm == app.planner && [app.note.stringValue isEqual:@"Preview   type Hey there"]);
-        // This path uses no desktop, user transcript, or microphone.
-        [app.voice setValue:@YES forKey:@"active"];
-        [app.voice transcript:@"Which button" final:NO];
-        pump(.55);
-        [app.voice transcript:ask final:NO];
-        CFTimeInterval start = CACurrentMediaTime();
-        for (int i=0; i<600 && (app.voice.active || app.worker); ++i) pump(.05);
-        NSLog(@"Synthetic last partial to live preview %.0f ms, %@", (CACurrentMediaTime()-start)*1000, app.note.stringValue);
-        assert([app.note.stringValue.lowercaseString containsString:@"preview   find find"]);
+        // Test actual Drive proposals with synthetic controls, without an executor.
+        for (NSString *request in @[@"Type Hey there", ask]) {
+            [app.session begin:request];
+            NSDictionary *snapshot = @{@"app":@"TextEdit", @"controls":@[@"Find"], @"request":request};
+            NSDictionary *context = [app.session context:snapshot pinned:NO];
+            NSData *json = [NSJSONSerialization dataWithJSONObject:context options:0 error:nil];
+            __block BOOL replied = NO;
+            [warm plan:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding] image:nil
+                 completion:^(NSData *response, int32_t error) {
+                NSLog(@"Synthetic Drive response error %d, %@", error, [[NSString alloc] initWithData:response encoding:NSUTF8StringEncoding]);
+                assert(!error && [app.session accept:response] == 1);
+                NSString *verb = [request isEqual:ask] ? @"find" : @"type";
+                NSString *target = [request isEqual:ask] ? @"Find" : @"Hey there";
+                assert([app.session.pending[@"action"] isEqual:verb] && [app.session.pending[@"target"] isEqual:target]);
+                replied = YES;
+            }];
+            for (int i=0; i<600 && !replied; i++) pump(.05);
+            assert(replied && !warm.cancelled);
+        }
     }
     [app resetSession];
     app.codexItem.state = NSControlStateValueOff;
-    app.mode = @"background";
 }
 
-static NSDictionary *planOverSocket(Glint *app, NSDictionary *context, NSString *mode) {
+static NSDictionary *planOverSocket(Glint *app, NSDictionary *context) {
     int fds[2];
     assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, fds));
     app.worker = [NSTask new];
     app.channel = [[NSFileHandle alloc] initWithFileDescriptor:fds[0] closeOnDealloc:YES];
-    app.taskMode = mode;
     app.steps = [NSMutableArray array];
     [app.session begin:context[@"request"]];
     NSData *request = [NSJSONSerialization dataWithJSONObject:context options:0 error:nil];
@@ -251,10 +261,10 @@ static void testHandoff(Glint *app, NSDictionary *context, NSDictionary *predict
     app.decider.answer = prediction;
     ScriptedPlanner *planner = scripted(@"chatgpt", YES, @"completed", @"find");
     app.planner = planner;
-    NSDictionary *plan = planOverSocket(app, context, @"background");
+    NSDictionary *plan = planOverSocket(app, context);
     assert(([plan isEqual:@{@"steps":@[@{@"action":@"find",@"target":@"Find"}]}]));
     NSMutableDictionary *expected = context.mutableCopy;
-    expected[@"mode"] = @"background";
+    expected[@"mode"] = @"drive";
     expected[@"pinned"] = @NO;
     if (hint) expected[@"suggestedControl"] = hint;
     assert([planner.submittedContext isEqual:expected]);
@@ -270,26 +280,40 @@ static void testDecider(Glint *app) {
     assert(!usable(@{@"controls":@[]}));
     assert(!usable(@{@"controls":@[@"Save", @"SAVE"]}));
     NSDictionary *likely = @{@"index":@1, @"probability":@.95, @"intent":@"click", @"confidence":@.92};
-    interpret(likely, controls, NO, ^(NSString *label, BOOL point) {
+    interpret(likely, controls, ^(NSString *label, BOOL point) {
         assert([label isEqual:@"Share"] && !point);
     });
-    interpret(likely, controls, YES, ^(NSString *label, BOOL point) {
+    NSMutableDictionary *find = likely.mutableCopy;
+    find[@"intent"] = @"find";
+    interpret(find, controls, ^(NSString *label, BOOL point) {
         assert([label isEqual:@"Share"] && point);
     });
     for (NSDictionary *bad in @[@{@"index":@8}, @{@"intent":@"plan"}, @{@"confidence":@.2},
                                 @{@"probability":@.1}, @{@"intent":@"type"}]) {
         NSMutableDictionary *r = likely.mutableCopy;
         [r addEntriesFromDictionary:bad];
-        interpret(r, controls, YES, ^(NSString *label, BOOL point) { assert(!label && !point); });
+        interpret(r, controls, ^(NSString *label, BOOL point) { assert(!label && !point); });
     }
     testHandoff(app, click, likely, @"Share");
     testHandoff(app, click, @{}, nil);
     testHandoff(app, click, nil, nil); // A pending prediction times out.
+    [app resetSession];
+    GlintDecider *previous = app.decider;
+    NSInteger enabled = app.localItem.state;
+    app.localItem.state = NSControlStateValueOn;
+    app.decider = [GlintDecider new];
+    app.decider.ready = YES;
+    NSDictionary *point = @{@"app":@"Notes", @"request":@"Find Share", @"controls":controls};
+    app.decider.context = point;
+    app.decider.answer = find;
+    NSDictionary *plan = planOverSocket(app, point);
+    assert(([plan isEqual:@{@"steps":@[@{@"action":@"find",@"target":@"Share"}]}]));
+    app.localItem.state = enabled;
+    app.decider = previous;
     if (!getenv("GLINT_TEST_JEV")) return;
     for (int i=0; i<400 && !app.decider.ready; i++) pump(.05);
     assert(app.decider.ready);
     [app show];
-    app.mode = @"guide";
     app.candidates = controls;
     app.candidateApp = @"Notes";
     [app.voice setValue:@YES forKey:@"active"];
@@ -303,27 +327,24 @@ static void testDecider(Glint *app) {
     [app.voice stop];
     [app endSuggestions];
     __block BOOL called = NO;
-    [app.decider predict:click guide:NO completion:^(NSString *target, BOOL point) {
+    [app.decider predict:click completion:^(NSString *target, BOOL point) {
         assert([target isEqual:@"Share"] && !point);
         called = YES;
     }];
     assert(called); // Synchronous reuse for an unchanged transcript and controls.
-    NSDictionary *plan = planOverSocket(app, click, @"guide");
-    assert(([plan isEqual:@{@"steps":@[@{@"action":@"find",@"target":@"Share"}]}]));
     NSMutableDictionary *changed = click.mutableCopy;
     changed[@"controls"] = @[@"Save", @"New", @"Delete"];
     called = NO;
-    [app.decider predict:changed guide:YES completion:^(NSString *target, BOOL point) {
+    [app.decider predict:changed completion:^(NSString *target, BOOL point) {
         assert(![target isEqual:@"Share"]);
         called = YES;
     }];
     assert(!called);
     for (int i=0; i<100 && !called; i++) pump(.02);
     assert(called);
-    [app.decider predict:click guide:NO completion:^(NSString *t, BOOL p) { assert(0); }];
+    [app.decider predict:click completion:^(NSString *t, BOOL p) { assert(0); }];
     [app cancelWork];
     pump(.3);
     assert(!app.worker && app.approve.hidden);
-    app.mode = @"background";
     puts("Live Jev correction, cache, read-only plan, target changes and cancellation passed.");
 }

@@ -4,15 +4,10 @@ test "copy task resolves fresh controls at each step" {
     let plan = copy_plan()
     assert valid_plan(plan)
     assert plan.steps.len() == 2
-    assert plan_decision(plan.steps[0], ["Save", "Share"], false) is .Press(1)
-    assert plan_decision(plan.steps[1], ["Share"], false) is .Missing
-    assert plan_decision(plan.steps[1], ["Copy link"], false) is .Press(0)
-    assert plan_decision(plan.steps[1], ["Copy link", "Copy Link"], false) is .Ambiguous
-}
-
-test "guide cannot change a control" {
-    assert plan_decision(copy_plan().steps[0], ["Share"], true) is .Point(0)
-    assert plan_decision(Step {action:"type", target:"hi"}, [], true) is .Blocked
+    assert plan_decision(plan.steps[0], ["Save", "Share"]) is .Press(1)
+    assert plan_decision(plan.steps[1], ["Share"]) is .Missing
+    assert plan_decision(plan.steps[1], ["Copy link"]) is .Press(0)
+    assert plan_decision(plan.steps[1], ["Copy link", "Copy Link"]) is .Ambiguous
 }
 
 test "text stays literal and invalid model output fails closed" {
@@ -31,9 +26,9 @@ test "local suggestion can only point" {
     let plan = std.json.decode<Plan>(r#"{"steps":[{"action":"find","target":"Share"}]}"#)?
     assert valid_plan(plan)
     assert read_only(plan)
-    assert plan_decision(plan.steps[0], ["Share"], false) is .Point(0)
-    assert plan_decision(plan.steps[0], ["Save"], false) is .Missing
-    assert plan_decision(plan.steps[0], ["Share", "Share"], false) is .Ambiguous
+    assert plan_decision(plan.steps[0], ["Share"]) is .Point(0)
+    assert plan_decision(plan.steps[0], ["Save"]) is .Missing
+    assert plan_decision(plan.steps[0], ["Share", "Share"]) is .Ambiguous
 }
 
 test "guidance questions are read only" {
@@ -44,21 +39,24 @@ test "guidance questions are read only" {
     assert !read_only(Plan {steps: [Step {action:"type", target:"hello"}]})
 }
 
-test "live decisions cannot queue actions or write from guide" {
-    assert check_turn(copy_plan(), "background", "copy link", 0) == 15
-    assert check_turn(copy_plan(), "preview", "copy link", 0) == 0
+test "Drive authorizes one step per observation" {
+    assert check_turn(copy_plan(), "copy link", 0) == 15
     let key = Plan {steps:[Step {action:"key",target:"cmd+f"}]}
-    assert check_turn(key, "guide", "search", 0) == 2
-    assert check_turn(key, "background", "search", 0) == 2
-    assert check_turn(key, "drive", "search", 0) == 0
-    assert check_turn(key, "drive", "how do I search", 0) == 21
+    assert check_turn(key, "search", 0) == 0
+    assert check_turn(key, "how do I search", 0) == 21
+}
+
+test "pointing requests never authorize a click" {
+    let press = Plan {steps:[Step {action:"click",target:"Save"}]}
+    assert check_turn(press, "show me Save", 0) == 21
+    assert check_turn(press, "click Save", 0) == 0
 }
 
 test "screen coordinates require a pinned window and app changes require an unpinned one" {
     let drag = Plan {steps:[Step {action:"drag",target:"200,200,600,600"}]}
-    assert check_turn(drag, "drive", "move it", 0) == 2
-    assert check_turn(drag, "drive", "move it", 83) == 0
+    assert check_turn(drag, "move it", 0) == 2
+    assert check_turn(drag, "move it", 83) == 0
     let launch = Plan {steps:[Step {action:"open_app",target:"Notes"}]}
-    assert check_turn(launch, "drive", "open notes", 83) == 2
-    assert check_turn(launch, "drive", "open notes", 0) == 0
+    assert check_turn(launch, "open notes", 83) == 2
+    assert check_turn(launch, "open notes", 0) == 0
 }

@@ -31,7 +31,7 @@ static BOOL usable(NSDictionary *context) {
     return YES;
 }
 
-static void interpret(NSDictionary *result, NSArray *labels, BOOL guide, GlintSuggestion completion) {
+static void interpret(NSDictionary *result, NSArray *labels, GlintSuggestion completion) {
     NSNumber *index = result[@"index"], *prob = result[@"probability"], *confidence = result[@"confidence"];
     NSString *intent = result[@"intent"];
     BOOL find = [intent isEqual:@"find"], click = [intent isEqual:@"click"];
@@ -43,7 +43,7 @@ static void interpret(NSDictionary *result, NSArray *labels, BOOL guide, GlintSu
         return;
     }
     // A confident answer can only produce a highlight. Codex plans all writes.
-    completion(labels[index.unsignedIntegerValue], (find || guide) && confidence.doubleValue >= .65);
+    completion(labels[index.unsignedIntegerValue], find && confidence.doubleValue >= .65);
 }
 
 @interface GlintDecider ()
@@ -54,7 +54,6 @@ static void interpret(NSDictionary *result, NSArray *labels, BOOL guide, GlintSu
 @property(nonatomic, strong) dispatch_queue_t queue;
 @property(nonatomic, copy) NSDictionary *context, *answer;
 @property(nonatomic, copy) GlintSuggestion pending;
-@property(nonatomic) BOOL guide;
 @end
 
 @implementation GlintDecider
@@ -134,17 +133,16 @@ static void interpret(NSDictionary *result, NSArray *labels, BOOL guide, GlintSu
     });
 }
 
-- (void)predict:(NSDictionary *)context guide:(BOOL)guide completion:(GlintSuggestion)completion {
+- (void)predict:(NSDictionary *)context completion:(GlintSuggestion)completion {
     if (!self.ready || !usable(context)) { [self forget]; completion(nil, NO); return; }
     if ([self.context isEqual:context]) {
-        if (self.answer) interpret(self.answer, context[@"controls"], guide, completion);
-        else { self.pending = completion; self.guide = guide; }
+        if (self.answer) interpret(self.answer, context[@"controls"], completion);
+        else self.pending = completion;
         return;
     }
     [self forget];
     self.context = context;
     self.pending = completion;
-    self.guide = guide;
     NSUInteger revision = self.revision;
     NSFileHandle *handle = self.channel;
     dispatch_async(self.queue, ^{
@@ -161,7 +159,7 @@ static void interpret(NSDictionary *result, NSArray *labels, BOOL guide, GlintSu
             self.answer = answer;
             GlintSuggestion callback = self.pending;
             self.pending = nil;
-            if (callback) interpret(answer, context[@"controls"], self.guide, callback);
+            if (callback) interpret(answer, context[@"controls"], callback);
         });
     });
 }

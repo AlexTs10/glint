@@ -42,15 +42,15 @@ priv fn snapshot_error(n: i32) -> u8 {
     6
 }
 
-priv fn resolve_step(step: Step, guide: bool, later: bool) -> u8 needs { Desktop, std.sys.Clock } {
-    let tries: u64 = if later && guide { 22 } else if later { 6 } else { 1 }
+priv fn resolve_step(step: Step, later: bool) -> u8 needs { Desktop, std.sys.Clock } {
+    let tries: u64 = if later { 6 } else { 1 }
     for i in 0..tries {
-        if i > 0 { std.time.sleep(std.time.millis(if guide { 350 } else { 120 })) }
+        if i > 0 { std.time.sleep(std.time.millis(120)) }
         let count = Desktop.rescan()
         if count < 0 { return snapshot_error(count) }
         if count == 0 && i + 1 == tries { return 6 }
         let labels = observe(count.to_u64())
-        match plan_decision(step, labels, guide) {
+        match plan_decision(step, labels) {
             .Missing => {},
             .Ambiguous => return 8,
             .Point(index) => {
@@ -67,9 +67,7 @@ priv fn resolve_step(step: Step, guide: bool, later: bool) -> u8 needs { Desktop
 
 priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Desktop, std.sys.Clock } {
     let sample = mode == "sample"
-    let dry = mode == "preview"
-    let guide = mode == "guide"
-    if !sample && !dry && !guide && mode != "background" && mode != "drive" { return 1 }
+    if !sample && mode != "drive" { return 1 }
     if sample {
         if Desktop.begin(owner, window, mode) < 0 { return 4 }
         let demo = copy_plan()
@@ -78,7 +76,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         }
         for i in 0..demo.steps.len() {
             if Desktop.event("A$i") == 0 { return 1 }
-            let code = resolve_step(demo.steps[i], false, i > 0)
+            let code = resolve_step(demo.steps[i], i > 0)
             if code != 0 { return code }
             if Desktop.event("D$i") == 0 { return 1 }
         }
@@ -86,7 +84,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
     }
 
     // Conversation is available even when Accessibility is unavailable.
-    let bound: i32 = if dry { 0 } else if owner == 0 { -2 } else { Desktop.begin(owner, window, mode) }
+    let bound: i32 = if owner == 0 { -2 } else { Desktop.begin(owner, window, mode) }
     if bound < 0 && Desktop.event("X${snapshot_error(bound)}") == 0 { return 1 }
     let buf = Vec.filled<u8>(16384, 0)
     for turn in 0..9 {
@@ -105,14 +103,13 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         if size <= 0 || size > 16384 { return 15 }
         let json = std.bytes.to_str(buf.view_of()[0..size.to_u64()]) ?? ""
         let plan = std.json.decode<Plan>(json) ?? Plan { steps: [] }
-        let check = check_turn(plan, mode, goal, window)
+        let check = check_turn(plan, goal, window)
         if check != 0 { return check }
         if turn == 8 { return 22 }
         if bound < 0 { return snapshot_error(bound) }
         for step in plan.steps {
             if Desktop.event("L${step.action} ${step.target}") == 0 { return 1 }
         }
-        if dry { return 0 }
         let step = plan.steps[0]
         if Desktop.event("A$turn") == 0 { return 1 }
         let code: u8 = if step.action == "type" {
@@ -120,7 +117,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         } else if drive_action(step.action) {
             Desktop.control(step.action, step.target)
         } else {
-            resolve_step(step, guide, turn > 0)
+            resolve_step(step, turn > 0)
         }
         if code == 0 {
             if Desktop.event("D$turn") == 0 { return 1 }
@@ -151,7 +148,7 @@ priv fn run() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Clock, Desktop }
         return task(owner, window, args[3], command)
     }
     if args[0] == "--help" {
-        std.sys.Stdio.write_out("Glint · macOS control finder\n  glint --bar   (default, Option-Space to toggle)\n  glint --demo 'click Show notes' 'find Hide notes'\n  glint --live 'show me Share'  (switch windows within 3 seconds)\n")?
+        std.sys.Stdio.write_out("Glint · macOS control finder\n  glint --bar   (default, Option-Space to start or stop voice)\n  glint --demo 'click Show notes' 'find Hide notes'\n  glint --live 'show me Share'  (switch windows within 3 seconds)\n")?
         return 0
     }
     let mode: Mode = if args[0] == "--demo" && args.len() > 1 {

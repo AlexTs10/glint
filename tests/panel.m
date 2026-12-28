@@ -82,13 +82,20 @@ static void testVoice(void) {
 }
 
 
+// Never pass a real app or its labels to the worker or the live planner.
+@interface TestGlint : Glint
+@end
+@implementation TestGlint
+- (void)targetCurrentApp { self.target = nil; }
+@end
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         if (argc == 5 && !strcmp(argv[1], "--task")) return reviewSample();
         [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@NO, @"DisableLocalSuggestions":@(!getenv("GLINT_TEST_JEV"))}];
-        Glint *app = [Glint new];
+        Glint *app = [TestGlint new];
         NSApp.delegate = app;
         [NSApp finishLaunching];
         pump(.2);
@@ -99,17 +106,38 @@ int main(int argc, char **argv) {
         app.panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
         pump(.1);
         render(app.panel.contentView, @"light.png");
+        GlintVoice *real = app.voice;
+        SimulatedVoice *mic = [SimulatedVoice new];
+        mic.changed = real.changed;
+        mic.submit = real.submit;
+        app.voice = mic;
+        assert(!mic.active);
+        input(app, @"Keep this draft");
         pressShortcut();
-        assert(!app.panel.visible);
+        assert(app.panel.visible && mic.active);
+        pressShortcut();
+        assert(!mic.active && [app.command isEqual:@"Keep this draft"]);
+        [app hide];
         CFTimeInterval start = CACurrentMediaTime();
         pressShortcut();
-        assert(app.panel.keyWindow && app.field.currentEditor);
-        NSLog(@"Warm shortcut to key window %.2f ms", (CACurrentMediaTime()-start)*1000);
+        assert(app.panel.keyWindow && app.field.currentEditor && mic.active);
+        NSLog(@"Warm voice shortcut to key window %.2f ms", (CACurrentMediaTime()-start)*1000);
+        [mic transcript:@"Do not submit" final:NO];
+        pressShortcut();
+        pump(.76);
+        assert(!mic.active && !app.worker && [app.command isEqual:@"Do not submit"]);
         [app fold];
         assert(app.compact && app.panel.visible);
         render(app.panel.contentView, @"compact.png");
+        pressShortcut();
+        assert(!app.compact && mic.active);
+        pressShortcut();
+        [app hide];
         [app show];
-        app.mode = @"preview";
+        assert(!mic.active);
+        app.voice = real;
+        for (NSString *title in @[@"Background", @"Drive", @"Guide", @"Preview"])
+            assert(![app.status.menu itemWithTitle:title]);
         input(app, @"Find the Share button and copy the link");
         assert(app.submit.enabled);
         app.panel.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
@@ -117,10 +145,9 @@ int main(int argc, char **argv) {
         render(app.panel.contentView, @"dark.png");
         [(NSTextView *)app.field.currentEditor doCommandBySelector:@selector(insertNewline:)];
         waitForWorker(app);
-        // No keyword bypass. With no Codex and no preview controls, the old
+        // No keyword bypass. With no Codex and no bound window, the old
         // hardwired Share → Copy Link example must not make its own plan.
         assert([app.note.stringValue containsString:@"Use Codex"] && !app.steps.count);
-        app.mode = @"background";
         render(app.panel.contentView, @"warning.png");
         input(app, @"demo");
         assert(app.note.hidden);
@@ -128,8 +155,8 @@ int main(int argc, char **argv) {
         assert(app.worker);
         [(NSTextView *)app.field.currentEditor doCommandBySelector:@selector(cancelOperation:)];
         assert(!app.worker && !app.panel.visible);
-        pressShortcut();
-        assert(!app.command.length);
+        [app show];
+        assert(!app.command.length && !app.voice.active);
         input(app, @"help");
         [app runCommand];
         pump(.15);

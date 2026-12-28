@@ -11,7 +11,7 @@ sed 's/c_sources: .*/c_sources: ["fixture.m"]/' package.blood > "$tmp/package.bl
 cp tests/fixture.m "$tmp/"
 cd "$tmp"
 blood build -o ./loop
-test "$(echo 'copy a link' | ./loop --task 1 0 background)" = "observe Share
+test "$(echo 'copy a link' | ./loop --task 1 0 drive)" = "observe Share
 missing
 observe Share
 press Share
@@ -21,6 +21,8 @@ observe Copied"
 test "$(echo 'search' | ./loop --task 1 0 drive)" = "observe Share
 key cmd+f
 observe Search"
-if echo 'search' | ./loop --task 1 0 background >/dev/null; then exit 1; else test "$?" = 2; fi
+for retired in background guide preview; do
+    if echo 'search' | ./loop --task 1 0 "$retired" >/dev/null; then exit 1; else test "$?" = 1; fi
+done
 if echo 'loop' | ./loop --task 1 0 drive >/dev/null; then exit 1; else test "$?" = 22; fi
 echo 'Blood observation, recovery, verification, Drive restrictions and turn budget passed.'
