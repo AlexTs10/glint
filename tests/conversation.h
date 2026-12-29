@@ -10,6 +10,48 @@ static NSData *replyData(NSString *kind, NSString *message, NSArray *steps) {
         options:0 error:nil];
 }
 
+static void testInputRecovery(void) {
+    Glint *bar = [Glint new];
+    bar.worker = [NSTask new]; // Only route synthetic worker events.
+    bar.session = [GlintSession new];
+    GlintSession *session = bar.session;
+    NSData *type = replyData(@"action", @"", @[@{@"action":@"type", @"target":@"https://mail.google.com/"}]);
+    NSData *focus = replyData(@"action", @"", @[@{@"action":@"key", @"target":@"cmd+l"}]);
+    NSData *enter = replyData(@"action", @"", @[@{@"action":@"key", @"target":@"return"}]);
+    NSDictionary *failures = @{@"R9":@"no editable focus", @"R27":@"selection blocked", @"R28":@"field not writable"};
+    for (NSString *event in failures) {
+        [session begin:@"Go to Gmail"];
+        assert([session accept:type] == 1);
+        [bar receiveEvent:event];
+        NSDictionary *ctx = [session context:@{@"focusedInput":@"no editable focus"} pinned:NO];
+        assert([ctx[@"previousActions"][0][@"result"] isEqual:failures[event]]);
+        assert([ctx[@"focusedInput"] isEqual:@"no editable focus"]);
+        assert([session accept:replyData(@"done", @"Opened", @[])] == -9);
+        assert([session accept:type] == -9 && [session accept:enter] == -9);
+        assert([session accept:focus] == 1);
+        [session record:@"sent"];
+        assert([session accept:enter] == -9);
+        assert([session accept:type] == 1);
+        [session record:@"sent"];
+        assert([session accept:type] == -9 && [session accept:enter] == 1);
+    }
+    [session begin:@"Go to Gmail"];
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        assert([session accept:focus] == 1);
+        [session record:@"sent"];
+        assert([session accept:type] == 1);
+        [bar receiveEvent:@"R27"];
+    }
+    assert([session accept:focus] == -9 && [session accept:type] == -9);
+    [session begin:@"Type once"];
+    assert([session accept:type] == 1);
+    [session record:@"sent"];
+    assert([session accept:focus] == 1);
+    [session record:@"sent"];
+    assert([session accept:type] == -9);
+    puts("Input feedback, focus recovery, blocked Return and repeat limits passed.");
+}
+
 static void testConversation(Glint *app) {
     GlintSession *session = [GlintSession new];
     [session begin:@"Share this"];

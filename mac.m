@@ -21,6 +21,7 @@ static NSPoint lastSpot;
 static BOOL matchesWindow(NSArray *, CGRect, pid_t, CGWindowID, BOOL);
 static CGRect boundsOf(id element);
 static NSArray *visibleWindows(void);
+static NSString *focusedInput(void);
 
 uint8_t glint_event(const uint8_t *bytes, size_t count) {
     return glintWrite(STDOUT_FILENO, bytes, count) && glintSend(STDOUT_FILENO, '\n');
@@ -322,6 +323,7 @@ int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t cap
         NSString *app = focusedWindow ? [NSRunningApplication runningApplicationWithProcessIdentifier:owner].localizedName : nil;
         NSArray *names = scan > 0 ? planningLabels(labels) : @[];
         NSMutableDictionary *request = [@{@"request":goal, @"app":app ?: @"Unavailable", @"controls":names} mutableCopy];
+        if (focusedWindow) request[@"focusedInput"] = focusedInput();
         if (scan == -3) request[@"controlsUnavailable"] = @YES;
         NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
         if (focusedWindow && !sameWindow()) return -8;
@@ -520,36 +522,83 @@ static id focusedField(void) {
     return attribute(app, @"AXFocusedUIElement");
 }
 
-static BOOL editable(id field, CFRange *selection) {
-    NSString *role = attribute(field, @"AXRole");
-    if (![role isEqual:@"AXTextField"] && ![role isEqual:@"AXTextArea"]) return NO;
-    NSString *subrole = attribute(field, @"AXSubrole");
-    if ([subrole isEqual:@"AXSecureTextField"] || [attribute(field, @"AXProtectedContent") boolValue]) return NO;
-    Boolean writable = false;
-    return [attribute(field, @"AXFocused") boolValue] &&
-        readAXValue(attribute(field, @"AXSelectedTextRange"), kAXValueCFRangeType, selection) &&
-        selection->length == 0 && selection->location >= 0 &&
-        AXUIElementIsAttributeSettable((__bridge AXUIElementRef)field, kAXSelectedTextAttribute, &writable)
-            == kAXErrorSuccess && writable;
+static BOOL protectedElement(id element) {
+    return element && ([attribute(element, @"AXSubrole") isEqual:@"AXSecureTextField"] ||
+                       [attribute(element, @"AXProtectedContent") boolValue]);
 }
 
-uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *bytes, size_t count) {
+// Browser chrome lives outside the page's AXWebArea. Do not rely on
+// localized field titles, and never trust a toolbar provided by web content.
+static BOOL browserToolbarField(id field) {
+    NSString *bundle = [NSRunningApplication runningApplicationWithProcessIdentifier:owner].bundleIdentifier;
+    if (!bundle || ![@[@"com.google.Chrome", @"com.apple.Safari", @"com.microsoft.edgemac",
+                       @"com.brave.Browser", @"org.mozilla.firefox"] containsObject:bundle] ||
+        ![attribute(field, @"AXRole") isEqual:@"AXTextField"]) return NO;
+    BOOL toolbar = NO;
+    for (int i = 0; i < 16; i++) {
+        field = attribute(field, @"AXParent");
+        if (!field) return NO;
+        if ([field isEqual:focusedWindow]) return toolbar;
+        NSString *role = attribute(field, @"AXRole");
+        if (!role || [role isEqual:@"AXWebArea"]) return NO;
+        if ([role isEqual:@"AXToolbar"]) toolbar = YES;
+    }
+    return NO;
+}
+
+static BOOL fullAddressSelected(NSString *value, CFRange selection) {
+    return [value isKindOfClass:NSString.class] && selection.location == 0 &&
+        selection.length >= 0 && (NSUInteger)selection.length == value.length;
+}
+
+static uint8_t inputStatus(id field, BOOL address, CFRange *selection) {
+    if (IsSecureEventInputEnabled() || protectedElement(field)) return 26;
+    if (!field || ![attribute(field, @"AXFocused") boolValue]) return 9;
+    NSString *role = attribute(field, @"AXRole");
+    if (![role isEqual:@"AXTextField"] && ![role isEqual:@"AXTextArea"]) return 9;
+    if (address && !browserToolbarField(field)) return 9;
+    if (!readAXValue(attribute(field, @"AXSelectedTextRange"), kAXValueCFRangeType, selection) ||
+        selection->location < 0 || selection->length < 0) return 28;
+    if (selection->length && !address) return 27;
+    Boolean writable = false;
+    if (AXUIElementIsAttributeSettable((__bridge AXUIElementRef)field, kAXSelectedTextAttribute, &writable)
+        != kAXErrorSuccess || !writable) return 28;
+    return 0;
+}
+
+static NSString *focusedInput(void) {
+    id field = focusedField();
+    CFRange range;
+    uint8_t status = inputStatus(field, NO, &range);
+    if (status == 26) return @"protected";
+    if (status == 9) return @"no editable focus";
+    if (status == 28) return @"unavailable";
+    if (browserToolbarField(field)) return @"browser toolbar";
+    return status == 27 ? @"selection" : @"caret";
+}
+
+uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, uint8_t address, const uint8_t *bytes, size_t count) {
     @autoreleasepool {
-        if (!driving || !owner || !count || count > 4096) return 9;
+        if (!driving || !owner || !count || count > 4096) return 2;
         NSString *text = [[NSString alloc] initWithBytes:bytes length:count encoding:NSUTF8StringEncoding];
-        if (!text || [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return 9;
+        if (!text || [text rangeOfCharacterFromSet:NSCharacterSet.controlCharacterSet].location != NSNotFound) return 2;
         // Blood keeps the initial task identity. Only a verified open_app
         // can rebind the worker's current owner and focused window.
         if (expectedOwner != initialOwner || selected != watched || !focusedWindow || !sameWindow()) return 4;
         id field = focusedField();
         CFRange caret;
-        if (!field || !editable(field, &caret)) return 9;
+        uint8_t status = inputStatus(field, address, &caret);
+        if (status) return status;
+        // Never append to an existing address or replace a partial selection.
+        NSString *original = address ? attribute(field, @"AXValue") : nil;
+        if (address && !fullAddressSelected(original, caret)) return 27;
         NSRect rect = screenRect(field);
         BOOL (^valid)(void) = ^BOOL{
             CFRange now;
             id current = focusedField();
             return current && CFEqual((__bridge CFTypeRef)field, (__bridge CFTypeRef)current) &&
-                editable(field, &now) && now.location == caret.location &&
+                !inputStatus(field, address, &now) && now.location == caret.location && now.length == caret.length &&
+                (!address || [original isEqual:attribute(field, @"AXValue")]) &&
                 NSEqualRects(rect, screenRect(field)) && belongsToTarget(field);
         };
         if (NSIsEmptyRect(rect)) return 4;
@@ -558,7 +607,16 @@ uint8_t glint_insert(uint32_t expectedOwner, uint32_t selected, const uint8_t *b
         if (!valid()) return 4;
         AXError error = AXUIElementSetAttributeValue((__bridge AXUIElementRef)field,
             kAXSelectedTextAttribute, (__bridge CFStringRef)text);
-        return error == kAXErrorSuccess ? 0 : 11;
+        if (error != kAXErrorSuccess) return 11;
+        if (!address) return 0;
+        // A successful AX call may precede the browser's UI update. Don't
+        // advance to Return until the requested address is visible locally.
+        for (int i = 0; i < 6; ++i) {
+            if (i) displayFor(.03);
+            if (!sameWindow() || ![field isEqual:focusedField()] || protectedElement(field)) return 4;
+            if ([text isEqual:attribute(field, @"AXValue")]) return 0;
+        }
+        return 11; // Delivery is uncertain. Never retype automatically.
     }
 }
 

@@ -31,6 +31,13 @@ static void testControls(void) {
     assert(driveScroll(@"down", &y, &x) && y < 0 && !x);
     assert(driveScroll(@"left", &y, &x) && x > 0 && !y);
     assert(!driveScroll(@"1000", &y, &x));
+    NSString *address = @"https://example.test/";
+    assert(fullAddressSelected(address, CFRangeMake(0, address.length)));
+    assert(fullAddressSelected(@"", CFRangeMake(0, 0)));
+    assert(!fullAddressSelected(nil, CFRangeMake(0, 0)));
+    assert(!fullAddressSelected(address, CFRangeMake(1, address.length-1)));
+    assert(!fullAddressSelected(address, CFRangeMake(0, address.length-1)));
+    assert(!fullAddressSelected(address, CFRangeMake(address.length, 0)));
     assert(appNameAllowed(@"TextEdit"));
     for (NSString *s in @[@"", @".hidden", @"file:///Applications/X.app", @"../X", @"Foo\n", @"example:42"])
         assert(!appNameAllowed(s));

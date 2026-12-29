@@ -74,12 +74,28 @@
     }
     NSDictionary *step = steps.firstObject;
     NSString *verb = step[@"action"];
-    // Don't auto-retry input that may have taken effect, or spin on an
-    // unresolved label. Bounded scrolling is intentionally repeatable.
+    // A blocked write sent no input. Permit one retry after a focus
+    // change, never after a delivered write or an ambiguous delivery.
+    NSDictionary *last = self.results.lastObject;
+    BOOL refocused = [last[@"result"] isEqual:@"sent"] &&
+        ([@[@"click", @"click_at", @"open_app"] containsObject:last[@"action"]] ||
+         ([last[@"action"] isEqual:@"key"] &&
+          [@[@"cmd+l", @"cmd+f", @"tab", @"shift+tab"] containsObject:last[@"target"]]));
+    BOOL blockedWrite = NO;
+    NSUInteger matches = 0;
     for (NSDictionary *previous in self.results) {
-        if ([previous[@"action"] isEqual:verb] && [previous[@"target"] isEqual:step[@"target"]] &&
-            (![previous[@"result"] isEqual:@"sent"] || ![verb isEqual:@"scroll"])) return -9;
+        BOOL sent = [previous[@"result"] isEqual:@"sent"];
+        if ([previous[@"action"] isEqual:@"type"]) blockedWrite = !sent;
+        if (![previous[@"action"] isEqual:verb] || ![previous[@"target"] isEqual:step[@"target"]]) continue;
+        if (sent && [verb isEqual:@"scroll"]) continue;
+        if (++matches > 1) return -9;
+        if (!sent && refocused && [verb isEqual:@"type"]) continue;
+        if ([verb isEqual:@"key"] && [step[@"target"] isEqual:@"cmd+l"] &&
+            [last[@"action"] isEqual:@"type"] && ![last[@"result"] isEqual:@"sent"]) continue;
+        return -9;
     }
+    if (blockedWrite && [verb isEqual:@"type"] && !refocused) return -9;
+    if (blockedWrite && [verb isEqual:@"key"] && [step[@"target"] isEqual:@"return"]) return -9;
     self.awaitingClarification = NO;
     self.pending = step;
     return 1;

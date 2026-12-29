@@ -17,7 +17,11 @@ uint64_t glint_label(uint64_t i, uint8_t *out, size_t capacity) {
     return strlen(label);
 }
 uint8_t glint_event(const uint8_t *event, size_t n) {
-    if (*event == 'R') puts("missing");
+    if (*event == 'R') {
+        if (n == 2 && event[1] == '9') puts("no editable focus");
+        else if (n == 3) printf("blocked %.*s\n", (int)n-1, event+1);
+        else puts("missing");
+    }
     return 1;
 }
 uint8_t glint_press(uint64_t index) {
@@ -33,6 +37,11 @@ uint8_t glint_control(const uint8_t *verb, size_t n, const uint8_t *target, size
         label = "Chrome";
         return 0;
     }
+    if (m == 5 && !memcmp(target,"cmd+l",5)) {
+        puts("key cmd+l");
+        label = "Address bar";
+        return 0;
+    }
     assert(n == 3 && !memcmp(verb,"key",3) && m == 5 && !memcmp(target,"cmd+f",5));
     puts("key cmd+f");
     label = "Search";
@@ -42,7 +51,11 @@ int32_t glint_plan(const uint8_t *goal, size_t n, uint8_t *out, size_t cap) {
     printf("observe %s\n", label);
     ++rounds;
     const char *verb = "click", *target = rounds == 1 ? "Missing" : label;
-    if (*goal == 'C') {
+    if (*goal == 'G') {
+        if (rounds > 3) return -7;
+        verb = rounds == 2 ? "key" : "type";
+        target = rounds == 2 ? "cmd+l" : "https://mail.google.com/";
+    } else if (*goal == 'C') {
         if (rounds > 2) return -7;
         verb = rounds == 1 ? "open_app" : "key";
         target = rounds == 1 ? "Google Chrome" : "cmd+f";
@@ -56,6 +69,15 @@ int32_t glint_plan(const uint8_t *goal, size_t n, uint8_t *out, size_t cap) {
 void glint_bar(void) { __builtin_trap(); }
 void glint_scan(void) { __builtin_trap(); }
 void glint_demo(void) { __builtin_trap(); }
-void glint_insert(void) { __builtin_trap(); }
+uint8_t glint_insert(uint32_t owner, uint32_t window, uint8_t address, const uint8_t *text, size_t count) {
+    if (rounds == 1) {
+        assert(!address);
+        return (uint8_t)owner;
+    }
+    assert(rounds == 3 && address && !strcmp(label, "Address bar"));
+    printf("type %.*s\n", (int)count, text);
+    label = "URL entered";
+    return 0;
+}
 void glint_point(void) { __builtin_trap(); }
 void glint_toggle(void) { __builtin_trap(); }

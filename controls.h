@@ -100,8 +100,6 @@ static NSURL *installedApplication(NSString *name) {
     return found;
 }
 
-static BOOL protectedElement(id element);
-
 static uint8_t openApplication(NSString *name) {
     if (watched) return 2;
     NSURL *url = installedApplication(name);
@@ -145,11 +143,6 @@ static uint8_t openApplication(NSString *name) {
         }
     }
     return 25;
-}
-
-static BOOL protectedElement(id element) {
-    return element && ([attribute(element, @"AXSubrole") isEqual:@"AXSecureTextField"] ||
-                       [attribute(element, @"AXProtectedContent") boolValue]);
 }
 
 // Do not accept a point merely because it lies in the target rectangle.
@@ -261,7 +254,8 @@ static uint8_t sendPair(const GlintShortcut *key, CGPoint start, CGPoint end, in
 
 static uint8_t keyAction(const GlintShortcut *key, CGRect window) {
     id field = focusedField();
-    if (!field || protectedElement(field)) return 9;
+    if (protectedElement(field)) return 26;
+    if (!field) return 9;
     NSRect rect = screenRect(field);
     if (NSIsEmptyRect(rect)) rect = screenRect(focusedWindow);
     BOOL (^valid)(void) = ^BOOL{
@@ -326,7 +320,7 @@ uint8_t glint_control(const uint8_t *verb, size_t len, const uint8_t *target, si
         if ([action isEqual:@"open_app"]) return openApplication(value);
         if (!focusedWindow || !inFront() || !sameWindow() || CGRectIsNull(observedWindow) ||
             !CGRectEqualToRect(observedWindow, boundsOf(focusedWindow))) return 4;
-        if (IsSecureEventInputEnabled() || protectedElement(focusedField())) return 9;
+        if (IsSecureEventInputEnabled() || protectedElement(focusedField())) return 26;
         if ([action isEqual:@"key"]) {
             const GlintShortcut *key = shortcutFor(value);
             return key ? keyAction(key, observedWindow) : 2;

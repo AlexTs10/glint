@@ -594,7 +594,11 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         finish(nil, NO);
         return;
     }
-    [self.decider predict:request completion:finish];
+    // Focus state belongs to the planner. Keep Jev's input identical to
+    // the speculative transcript so its prediction can be reused.
+    NSMutableDictionary *suggestion = request.mutableCopy;
+    [suggestion removeObjectForKey:@"focusedInput"];
+    [self.decider predict:suggestion completion:finish];
     // Never queue an extra slow inference in front of Codex.
     if (!resolved) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250*NSEC_PER_MSEC),
         dispatch_get_main_queue(), ^{ finish(nil, NO); });
@@ -712,9 +716,13 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             self.session.bindingError = 0;
             break;
         case 'X': self.session.bindingError = value.integerValue; break;
-        case 'R':
-            [self.session record:value.intValue == 8 ? @"ambiguous" : @"not found"];
+        case 'R': {
+            NSDictionary *reasons = @{@8:@"ambiguous", @9:@"no editable focus",
+                                      @27:@"selection blocked", @28:@"field not writable"};
+            [self.session record:reasons[@(value.intValue)] ?: @"not found"];
+            NSLog(@"Glint step %ld blocked before input (code %d)", self.currentStep+1, value.intValue);
             break;
+        }
         case 'C': [self planRequest:value]; break;
         case 'L':
             if (!self.steps.count) {
@@ -802,7 +810,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         @6:@"No labelled controls in this window.",
         @7:@"No match. Try a visible button name.",
         @8:@"Several matches. Use the full button name.",
-        @9:@"Place the caret in an editable field with no selection.",
+        @9:@"I couldn’t find an editable field.",
         @10:@"Glint couldn’t prepare the window in time. No input was sent.",
         @11:@"Check the app. It didn’t confirm the action.",
         @12:@"Choose Use Codex in the menu to plan this request.",
@@ -818,7 +826,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         @22:@"Stopped at a repeated step or the action limit. Check progress before continuing.",
         @23:@"The screen changed or no fresh image is available. Try again.",
         @24:@"I couldn’t find a unique app with that name. What’s its full name?",
-        @25:@"The app launched, but I couldn’t verify its window. Bring it to the front."
+        @25:@"The app launched, but I couldn’t verify its window. Bring it to the front.",
+        @26:@"Input stopped because this field is protected.",
+        @27:@"I stopped to avoid replacing selected text.",
+        @28:@"This field doesn’t allow text insertion."
     };
     NSString *note = errors[@(code)] ?: @"Task interrupted. Try again.";
     if (self.currentLabel.length && self.steps.count > 1)

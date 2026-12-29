@@ -9,7 +9,7 @@ priv extern service Desktop {
     fn bar() -> u8 = "glint_bar"
     fn press(index: u64) -> u8 = "glint_press"
     fn control(verb: [u8], target: [u8]) -> u8 = "glint_control"
-    fn insert(owner: u32, window: u32, text: [u8]) -> u8 = "glint_insert"
+    fn insert(owner: u32, window: u32, address: u8, text: [u8]) -> u8 = "glint_insert"
     fn scan(owner: u32, window: u32) -> i32 = "glint_scan"
     fn label(index: u64, mut buf: [u8]) -> u64 = "glint_label"
     fn point(index: u64) -> i32 = "glint_point"
@@ -87,6 +87,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
     let bound = Desktop.begin(owner, window, mode)
     if bound < 0 && Desktop.event("X${snapshot_error(bound)}") == 0 { return 1 }
     let buf = Vec.filled<u8>(16384, 0)
+    let address: u8 = 0
     for turn in 0..9 {
         if Desktop.event("TChecking the request…") == 0 { return 1 }
         let size = Desktop.plan(goal, mut buf.items.slice_mut(0, 16384))
@@ -116,18 +117,20 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         let step = plan.steps[0]
         if Desktop.event("A$turn") == 0 { return 1 }
         let code: u8 = if step.action == "type" {
-            Desktop.insert(owner, window, step.target)
+            Desktop.insert(owner, window, address, step.target)
         } else if drive_action(step.action) {
             Desktop.control(step.action, step.target)
         } else {
             resolve_step(step, turn > 0)
         }
+        // Selection replacement lasts one step and only follows a delivered ⌘L.
+        address = if code == 0 && step.action == "key" && step.target == "cmd+l" { 1 } else { 0 }
         if code == 0 {
             if launch { bound = 1 }
             if Desktop.event("D$turn") == 0 { return 1 }
             if step.action == "find" { return 0 }
-        } else if code == 6 || code == 7 || code == 8 {
-            // No input was sent. Report the failed lookup before replanning.
+        } else if code == 6 || code == 7 || code == 8 || code == 9 || code == 27 || code == 28 {
+            // No input was sent. Report the reason and reobserve before replanning.
             if Desktop.event("R$code") == 0 { return 1 }
         } else {
             return code

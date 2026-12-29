@@ -21,6 +21,23 @@ observe Copied"
 test "$(echo 'search' | ./loop --task 1 0 drive)" = "observe Share
 key cmd+f
 observe Search"
+# Inject each pre-write failure and require a new observation, focus
+# action and exactly one successful replacement. Uncertain delivery,
+# stale targets and protected fields must never reach that retry.
+for code in 9 27 28; do
+    reason="blocked $code"
+    if test "$code" = 9; then reason="no editable focus"; fi
+    test "$(echo 'Go to Gmail' | ./loop --task "$code" 0 drive)" = "observe Share
+$reason
+observe Share
+key cmd+l
+observe Address bar
+type https://mail.google.com/
+observe URL entered"
+done
+for code in 4 11 26; do
+    if echo 'Go to Gmail' | ./loop --task "$code" 0 drive >/dev/null; then exit 1; else test "$?" = "$code"; fi
+done
 # Only an app launch can establish the first window. Pinned requests and
 # missing Accessibility permission cannot take that route.
 test "$(echo 'Chrome' | ./loop --task 0 0 drive)" = "observe Share

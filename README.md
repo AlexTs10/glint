@@ -35,6 +35,7 @@ Glint checks the foreground app at the start of each request unless you have pin
 | --- | --- |
 | Hey there | A conversational reply. No desktop action. |
 | Chrome | Bring Google Chrome to the front if installed. |
+| Go to Gmail | In Chrome, focus the address bar with ⌘L, replace the selected address, verify it, then press Return. |
 | Open TextEdit | Open TextEdit and use its foreground window. |
 | Scroll down | Scroll at the center of the target window. |
 | Where is the Share button? | An animated marker and outline point to the matching control. |
@@ -51,7 +52,7 @@ Apple Speech submits each phrase on a final result or after 700 ms without a tra
 
 **Interrupt.** Edit the current request or start dictating a replacement to cancel the worker. Use the orange Stop button or ⌥ Space to stop the task. Escape dismisses the active bar. Double Escape outside the bar also ends sharing when macOS permits global key monitoring. Already delivered actions cannot be undone by stopping. Use Stop on the preview to end window sharing independently.
 
-**Automatic actions.** Once you submit a request, Glint can open apps, type, click and send shortcuts without asking for confirmation. While listening, it can also act on nearby speech. Press **⌥ Space** to stop. Glint can ask Codex for another approach when a label is missing or ambiguous. A stale target, interrupted input or failed action stops the task.
+**Automatic actions.** Once you submit a request, Glint can open apps, type, click and send shortcuts without asking for confirmation. While listening, it can also act on nearby speech. Press **⌥ Space** to stop. If a label is missing or a field refuses input before anything is written, Glint checks the window again and gives Codex the reason. Protected fields, stale windows and uncertain writes stop the task.
 
 **Minimize.** Click the wing or switch away from the bar. The compact control remains available for the next request. You can drag the bar by its background. If ⌥ Space is taken, Glint tries ⌃⌥ Space. The wing menu lists the registered shortcut and **Quit Glint**.
 
@@ -61,6 +62,8 @@ Glint always uses **Drive**. Clicks, typing and keyboard shortcuts require a ver
 
 Drive supports key presses such as Return, Tab and arrow keys, a limited set of shortcuts such as ⌘F, ⌘S and ⌘Z, and scrolling in four directions. See the [shortcut list](controls.h). With no pinned window, you can ask Glint to open an app even when there is no focused window. Glint accepts an exact, unique name from the standard Applications and Utilities folders or Finder. It opens the app and verifies its foreground window before any further input. If the current window is too complex to scan, Glint can still answer questions and switch apps without control labels. It does not open arbitrary paths or URLs.
 
+After Glint sends ⌘L, the next typing action may replace a fully selected address in a supported browser’s native toolbar. Glint checks focus, selection and the old address locally before writing, then reads back the new address. The planner gets the focus state without the contents of the field. Selected text in forms and documents stays protected.
+
 ### Screen sharing
 
 For a custom canvas, select **Watch Specific Window…** and choose the window with the macOS picker. With Codex enabled, opt into **Share Changed Window Frames with Codex**. The app samples that one window locally at up to 15 FPS. It compares a 96 × 64 color grid between frames. The first planning turn of each request can send a JPEG. Later turns wait up to 320 ms for a changed frame to settle and skip unchanged images. Video and audio are never streamed to Codex. The preview stays local when image sharing is off.
@@ -69,7 +72,7 @@ Coordinate-based moves, clicks, double-clicks and drags require a current shared
 
 ## Conversation and execution
 
-A live turn can answer, ask a clarifying question, propose one action, or report completion. The Blood worker validates actions and resolves each target. After input it reads the new controls and returns the result to Codex. Glint stops after eight action attempts or a repeated non-scroll action. A successful input event alone cannot establish that a task succeeded. For Copy Link, Glint also checks for a clipboard change without reading the contents.
+A live turn can answer, ask a clarifying question, propose one action, or report completion. The Blood worker validates actions and resolves each target. After input it reads the new controls and returns the result to Codex. Glint stops after eight action attempts. It rejects duplicate writes and allows one retry of a blocked write after a focus change. A blocked write also prevents Return until typing succeeds. A successful input event alone cannot establish that a task succeeded. For Copy Link, Glint also checks for a clipboard change without reading the contents.
 
 The Codex conversation stays warm for the same target. After 60 seconds idle the connection expires. Glint keeps up to six recent Codex exchanges in memory for follow-ups. **New Conversation**, closing the panel, or toggling image sharing clears that context. Changing target apps outside a Glint-initiated switch starts a new context on the next request.
 

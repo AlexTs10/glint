@@ -202,6 +202,7 @@ int main(int argc, char **argv) {
         testControls();
         testPerception();
         testPlannerExtra();
+        testInputRecovery();
         testConversation(app);
         testPlanner(app);
         testDecider(app);
