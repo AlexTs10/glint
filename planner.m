@@ -54,6 +54,7 @@ static NSDictionary *threadOptions(void) {
             "cmd+f, cmd+l, cmd+a, cmd+c, cmd+s, cmd+n, cmd+o, cmd+t, cmd+z, cmd+shift+z, cmd+plus, cmd+minus or cmd+0. "
             "scroll targets up, down, left or right. open_app requires pinned=false and an exact application display name. "
             "When controlsUnavailable=true the control scan was incomplete. Do not invent labels. "
+            "Use the current window image to read visible content and verify state even if controls are missing or localized. "
             "Only when pinned=true and THIS turn includes an image may you target visible locations. "
             "move, click_at and double_click use x,y. drag uses x1,y1,x2,y2. "
             "Coordinates are comma-separated integers normalized from 0 to 1000 with origin at the image top left."};
@@ -61,7 +62,7 @@ static NSDictionary *threadOptions(void) {
 
 static NSArray *planInput(NSString *context, NSData *image) {
     NSMutableArray *input = [NSMutableArray arrayWithObject:@{@"type":@"text", @"text":context}];
-    if (image.length && image.length <= 4000000) {
+    if (image.length && image.length <= GlintImageLimit) {
         NSString *url = [@"data:image/jpeg;base64," stringByAppendingString:[image base64EncodedStringWithOptions:0]];
         [input addObject:@{@"type":@"image", @"url":url}];
     }
@@ -194,6 +195,10 @@ static NSURL *codexBinary(void) {
     if (![started[@"turn"] isKindOfClass:NSDictionary.class]) return nil;
     NSString *turn = started[@"turn"][@"id"];
     if (![turn isKindOfClass:NSString.class] || !turn.length) return nil;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.turnStarted && !self.cancelled) self.turnStarted();
+        self.turnStarted = nil;
+    });
     NSData *plan = nil;
     NSDictionary *event;
     while ((event = [self nextEvent])) {
@@ -243,6 +248,7 @@ static NSURL *codexBinary(void) {
 - (void)cancel {
     if (self.cancelled) return;
     self.cancelled = YES;
+    self.turnStarted = nil;
     self.pending = nil;
     if (self.socket) shutdown(self.socket.fileDescriptor, SHUT_RDWR);
     if (self.process.running) [self.process terminate];

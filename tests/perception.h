@@ -80,3 +80,103 @@ static void testPerception(void) {
     assert(calls == 6 && !watch.ready);
     puts("Selective screenshots, visual changes, settling and cancellation passed.");
 }
+
+// No desktop access. Only the image carries the number used in the live test.
+static NSData *sampleWindowJPEG(void) {
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+        pixelsWide:640 pixelsHigh:180 bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO
+        colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+    [NSColor.whiteColor setFill];
+    NSRectFill(NSMakeRect(0,0,640,180));
+    [@"Inbox   3872" drawAtPoint:NSMakePoint(40,50)
+        withAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:64], NSForegroundColorAttributeName:NSColor.blackColor}];
+    [NSGraphicsContext restoreGraphicsState];
+    return [bitmap representationUsingType:NSBitmapImageFileTypeJPEG properties:@{}];
+}
+
+@interface ObservationBar : Glint
+@property BOOL denied, finished;
+@property NSUInteger captures;
+@property(copy) NSData *sampleImage;
+@end
+@implementation ObservationBar
+- (BOOL)isActive { return YES; }
+- (NSRunningApplication *)target { return (id)self; }
+- (BOOL)hasCaptureAccess { return !self.denied; }
+- (void)captureWindow:(CGWindowID)windowID completion:(GlintObservation)completion {
+    assert(windowID == 42);
+    self.captures++;
+    completion(self.sampleImage, 0);
+}
+- (void)sendPlan:(NSData *)plan error:(int32_t)error { self.finished = YES; }
+- (void)message:(NSString *)message settings:(BOOL)settings {}
+@end
+
+static void testWindowRequests(void) {
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@YES}];
+    ObservationBar *app = [ObservationBar new];
+    app.codexItem = [NSMenuItem new];
+    app.codexItem.state = NSControlStateValueOn;
+    app.imageItem = [NSMenuItem new];
+    app.worker = [NSTask new];
+    app.sampleImage = sampleWindowJPEG();
+    [app resetSession];
+    [app.session begin:@"Read the inbox count"];
+    for (NSString *mode in @[@"image", @"disabled", @"protected", @"denied", @"unavailable", @"failed"]) {
+        app.finished = NO;
+        app.denied = [mode isEqual:@"denied"];
+        app.imageItem.state = ![mode isEqual:@"disabled"];
+        ScriptedPlanner *p = scripted(@"chatgpt", YES, @"completed", @"find");
+        app.planner = p;
+        NSMutableDictionary *request = [@{@"request":app.session.goal, @"app":@"Browser",
+            @"controls":@[@"Εισερχόμενα", @"Share", @"Share"], @"_windowID":@42} mutableCopy];
+        if ([mode isEqual:@"protected"]) request[@"focusedInput"] = @"protected";
+        if ([mode isEqual:@"unavailable"]) {
+            request[@"_windowID"] = @0;
+            request[@"controls"] = @[];
+            request[@"controlsUnavailable"] = @YES;
+        }
+        NSDictionary *prior = app.lastRequest;
+        if ([mode isEqual:@"failed"]) p.failure = -3;
+        NSData *json = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
+        [app planRequest:[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding]];
+        for (int i=0; i<100 && !app.finished; i++) pump(.01);
+        assert(app.finished);
+        if (p.failure) { assert(app.lastRequest == prior); continue; }
+        assert([app.lastRequest isEqual:p.submittedContext] && !p.submittedContext[@"_windowID"]);
+        assert([app.lastRequest[@"controls"] isEqual:request[@"controls"]]);
+        assert([mode isEqual:@"image"] ? [app.lastImage isEqual:app.sampleImage] : !app.lastImage);
+        assert(app.captures == 1 && app.imageStatus.length);
+        assert([p.submittedInput isEqual:planInput(p.submittedInput[0][@"text"], app.lastImage)]);
+        app.inspector = [[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,660,600)
+            styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:YES];
+        app.inspector.releasedWhenClosed = NO;
+        [app updateInspector];
+        NSScrollView *scroll = app.inspector.contentView.subviews.lastObject;
+        NSTextView *text = scroll.documentView;
+        assert([text.string containsString:app.imageStatus]);
+        assert([text.string containsString:request[@"controlsUnavailable"] ? @"scan stopped" : @"Εισερχόμενα"]);
+        assert(app.inspector.contentView.subviews.count == (app.lastImage ? 2 : 1));
+    }
+    [app resetSession];
+    assert(!app.lastRequest && !app.lastImage && !app.inspector);
+    puts("Window image routing, privacy fallbacks and exact request inspection passed.");
+}
+
+static void testLiveVision(void) {
+    GlintPlanner *planner = [GlintPlanner new];
+    __block BOOL replied = NO;
+    [planner plan:@"{\"request\":\"What number is shown beside Inbox? Reply with digits only.\",\"app\":\"Sample\",\"controls\":[],\"pinned\":false}"
+        image:sampleWindowJPEG() completion:^(NSData *response, int32_t error) {
+            assert(!error && response.length);
+            NSDictionary *reply = [NSJSONSerialization JSONObjectWithData:response options:0 error:nil];
+            NSLog(@"Synthetic window reading: %@", reply[@"message"]);
+            assert([reply[@"kind"] isEqual:@"answer"] && [reply[@"message"] containsString:@"3872"]);
+            replied = YES;
+        }];
+    for (int i=0; i<600 && !replied; i++) pump(.05);
+    assert(replied);
+    [planner cancel];
+}

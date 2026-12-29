@@ -29,7 +29,7 @@ Type **demo** or choose **Try Share Demo** in the wing menu. The assistant finds
 
 ## Give Glint a task
 
-Glint checks the foreground app at the start of each request unless you have pinned a window. After each action it observes the window again before deciding what to do next. No screen sharing setup is required for ordinary commands. For a first live test, choose a disposable document with visible, labelled controls.
+Glint checks the foreground app at the start of each request unless you have pinned a window. After each action it observes the window again before deciding what to do next. On the first Codex request with a target window, macOS may ask for Screen Recording access. For a first live test, choose a disposable document with visible, labelled controls.
 
 | Request | Expected result |
 | --- | --- |
@@ -66,13 +66,17 @@ Drive supports key presses such as Return, Tab and arrow keys, a limited set of 
 
 For a request with more work on the page, `open_url_continue` verifies the foreground browser window and resumes observation. Pinned windows disallow direct opens. To reuse a particular tab, focus it and say “in this tab” so Luna can use the address bar.
 
-After Glint sends ⌘L, the next typing action may replace a fully selected address in a supported browser’s native toolbar. Glint checks focus, selection and the old address locally before writing, then reads back the new address. The planner gets the focus state without the contents of the field. Selected text in forms and documents stays protected.
+After Glint sends ⌘L, the next typing action may replace a fully selected address in a supported browser’s native toolbar. Glint checks focus, selection and the old address locally before writing, then reads back the new address. The focus metadata omits the field value. Visible text can still appear in a window image. Selected text in forms and documents stays protected.
 
 ### Screen sharing
 
-For a custom canvas, select **Watch Specific Window…** and choose the window with the macOS picker. With Codex enabled, opt into **Share Changed Window Frames with Codex**. The app samples that one window locally at up to 15 FPS. It compares a 96 × 64 color grid between frames. The first planning turn of each request can send a JPEG. Later turns wait up to 320 ms for a changed frame to settle and skip unchanged images. Video and audio are never streamed to Codex. The preview stays local when image sharing is off.
+**Include Window Image with Codex** is on by default. Each ordinary Codex turn attempts to attach one JPEG of the focused target window, up to 1440 pixels on the long edge. Glint skips the image if the window match is ambiguous, focus is protected, capture takes longer than 750 ms or permission is missing. To grant access, enable Glint in **System Settings → Privacy & Security → Screen & System Audio Recording**. Turn off the image option in the Glint menu to keep sending only text and control data. This preference persists across launches.
 
-Coordinate-based moves, clicks, double-clicks and drags require a current shared image. The worker checks the window geometry and hit targets. Glint rejects coordinate actions if the image revision changed before execution. Small changes can escape the sampled grid. Window changes, overlapping apps, secure text fields and custom controls can prevent actions. Use **Stop** on the preview or type `stop` to end sharing and clear image consent.
+Open **… → Last Codex Request…** to see the last turn accepted by the Codex app server. The preview shows the attached JPEG or explains why it was omitted. The selectable JSON shows the exact `controls` list, including duplicate labels. Glint collects buttons, links, checkboxes, radio buttons, pop-ups and menu items. It skips text fields and text areas. If the scan exceeds 1,200 nodes or two seconds, `controlsUnavailable` is true and the list is empty. Glint keeps this view in memory until the next turn replaces it or the conversation resets.
+
+For a custom canvas, select **Watch Specific Window…** and choose the window with the macOS picker. The app samples that one window locally at up to 15 FPS. It compares a 96 × 64 color grid between frames. The first planning turn of each request can send a JPEG. Later turns wait up to 320 ms for a changed frame to settle and skip unchanged images. Video and audio are never streamed to Codex. The preview stays local when image sharing is off.
+
+Coordinate-based moves, clicks, double-clicks and drags require a pinned window and a current shared image. The worker checks the window geometry and hit targets. Glint rejects coordinate actions if the image revision changed before execution. Small changes can escape the sampled grid. Window changes, overlapping apps, secure text fields and custom controls can prevent actions. Use **Stop** on the preview or type `stop` to stop watching that window.
 
 ## Conversation and execution
 
@@ -94,7 +98,7 @@ Install the [Codex CLI](https://developers.openai.com/codex/cli/) and run `codex
 
 Choose **… → Use Codex** or accept the first planning prompt. Your ChatGPT plan limits apply. Glint prepares an isolated GPT-6 Luna thread with low reasoning effort and tools disabled. Preparing the connection does not send the transcript. Only submitted requests start model turns. Local highlights and Glint’s own help, demo, watch and stop commands skip that turn.
 
-Codex can receive the submitted text, recent exchanges, app name, up to 150 accessible control labels, a local target suggestion, results of previous actions and explicitly enabled window images. Every follow-up observation can use another model turn. Labels and images can contain private information. Avoid including secrets. Glint checks that common guidance questions such as “where” and “show me” can only produce a highlight or text. Editing or stopping drops pending actions.
+Codex can receive the submitted text, recent exchanges, app name, up to 150 accessible control labels, a local target suggestion, results of previous actions and target window images by default. Every follow-up observation can use another model turn. Labels and images can contain private information. Avoid including secrets. Glint checks that common guidance questions such as “where” and “show me” can only produce a highlight or text. Editing or stopping drops pending actions.
 
 ## Keep Accessibility access across rebuilds
 
@@ -123,7 +127,7 @@ GLINT_TEST_HEADLESS=1 ./tests/panel.sh
 blood bench --samples 15
 ```
 
-Headless tests use a simulated URL handler. Add `GLINT_TEST_CODEX=1` to the headless command to test live navigation plans without opening a browser. Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, automatic execution and preview behavior without sending requests to a provider. Run `GLINT_TEST_JEV=1 ./tests/panel.sh` after installing the model to test corrected transcripts, prediction reuse and local highlighting with the real MLX helper. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send synthetic greeting, typing, pointing and app-switch requests through your actual Codex session without executing the proposed actions. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
+Headless tests use a simulated URL handler. Add `GLINT_TEST_VISION=1` to send a synthetic inbox image with empty controls to Luna and verify the number it reads. Add `GLINT_TEST_CODEX=1` to the headless command to test live navigation plans without opening a browser. Tests use synthetic frames, model responses and transcripts, plus a native sample document. By default they exercise planning, target checks, interruption, automatic execution and preview behavior offline. Run `GLINT_TEST_JEV=1 ./tests/panel.sh` after installing the model to test corrected transcripts, prediction reuse and local highlighting with the real MLX helper. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send synthetic greeting, typing, pointing and app-switch requests through your actual Codex session without executing the proposed actions. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
 
 ```sh
 ./glint --demo 'click Show notes' 'point to Hide notes' 'click Hide notes'

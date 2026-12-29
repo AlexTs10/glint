@@ -56,6 +56,60 @@ static NSData *watchJPEG(CIContext *context, id pixels) {
     return jpeg;
 }
 
+static SCStreamConfiguration *windowConfiguration(SCContentFilter *filter) {
+    CGSize size = filter.contentRect.size;
+    if (size.width < 1 || size.height < 1) return nil;
+    CGFloat scale = MIN(filter.pointPixelScale, 1440.0 / MAX(size.width, size.height));
+    SCStreamConfiguration *config = [SCStreamConfiguration new];
+    config.width = MAX(2, round(size.width * scale));
+    config.height = MAX(2, round(size.height * scale));
+    config.pixelFormat = kCVPixelFormatType_32BGRA;
+    config.capturesAudio = NO;
+    config.showsCursor = NO;
+    config.ignoreShadowsSingleWindow = YES;
+    // Avoid letterboxing on resize. Normalized coordinates always correspond
+    // to the full window, even if the stream has a different aspect ratio.
+    config.preservesAspectRatio = NO;
+    config.scalesToFit = YES;
+    return config;
+}
+
+void glintCaptureWindow(pid_t pid, CGWindowID windowID, GlintObservation completion) {
+    if (!windowID || pid <= 0 || pid == getpid()) { completion(nil, 0); return; }
+    // A slow capture must never delay a text-only request indefinitely.
+    __block GlintObservation pending = completion;
+    void (^finish)(NSData *) = ^(NSData *jpeg) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!pending) return;
+            GlintObservation callback = pending;
+            pending = nil;
+            callback(jpeg, 0);
+        });
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 750*NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        finish(nil);
+    });
+    [SCShareableContent getShareableContentExcludingDesktopWindows:YES onScreenWindowsOnly:YES
+        completionHandler:^(SCShareableContent *content, NSError *error) {
+        for (SCWindow *window in content.windows) {
+            if (window.windowID != windowID || window.owningApplication.processID != pid || !window.isOnScreen) continue;
+            SCContentFilter *filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:window];
+            SCStreamConfiguration *config = windowConfiguration(filter);
+            if (!config) break;
+            [SCScreenshotManager captureImageWithFilter:filter configuration:config
+                completionHandler:^(CGImageRef image, NSError *failure) {
+                if (!image || failure) { finish(nil); return; }
+                NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithCGImage:image];
+                NSData *jpeg = [bitmap representationUsingType:NSBitmapImageFileTypeJPEG
+                    properties:@{NSImageCompressionFactor:@0.82}];
+                finish(glintCaptureStillValid(pid, windowID) ? jpeg : nil);
+            }];
+            return;
+        }
+        finish(nil);
+    }];
+}
+
 @interface GlintWatch () <SCContentSharingPickerObserver, SCStreamDelegate, SCStreamOutput>
 @property(nonatomic, strong) id pending, latestPixels;
 @property(nonatomic) BOOL scheduled, interrupted;
@@ -197,22 +251,10 @@ static NSData *watchJPEG(CIContext *context, id pixels) {
 }
 
 - (void)start:(SCContentFilter *)filter {
-    CGSize size = filter.contentRect.size;
-    if (size.width < 1 || size.height < 1) { [self end:@"Window is unavailable."]; return; }
-    CGFloat scale = MIN(filter.pointPixelScale, 1440.0 / MAX(size.width, size.height));
-    SCStreamConfiguration *config = [SCStreamConfiguration new];
-    config.width = MAX(2, round(size.width * scale));
-    config.height = MAX(2, round(size.height * scale));
+    SCStreamConfiguration *config = windowConfiguration(filter);
+    if (!config) { [self end:@"Window is unavailable."]; return; }
     config.minimumFrameInterval = CMTimeMake(1, 15);
     config.queueDepth = 3;
-    config.pixelFormat = kCVPixelFormatType_32BGRA;
-    config.capturesAudio = NO;
-    config.showsCursor = NO;
-    config.ignoreShadowsSingleWindow = YES;
-    // Avoid letterboxing on resize. Normalized coordinates always correspond
-    // to the full window, even if the stream has a different aspect ratio.
-    config.preservesAspectRatio = NO;
-    config.scalesToFit = YES;
     self.stream = [[SCStream alloc] initWithFilter:filter configuration:config delegate:self];
     self.context = [CIContext contextWithOptions:@{kCIContextCacheIntermediates:@NO}];
     dispatch_queue_t frames = dispatch_queue_create("dev.glint.frames", DISPATCH_QUEUE_SERIAL);

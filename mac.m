@@ -3,6 +3,7 @@
 #import <Carbon/Carbon.h>
 #import "channel.h"
 #import "decision.h"
+#import "watch.h"
 
 #import "mark.h"
 
@@ -164,9 +165,9 @@ static CGRect boundsOf(id element) {
 
 // Public AX has no reliable CGWindowID attribute. Require a unique geometry
 // match and the frontmost normal window of this PID. Refuse overlapping twins.
-static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID selected, BOOL requireFront) {
-    if (CGRectIsNull(frame) || CGRectIsEmpty(frame) || !selected || pid <= 0) return NO;
-    NSUInteger matches = 0;
+static CGWindowID matchingWindow(NSArray *windows, CGRect frame, pid_t pid, BOOL requireFront) {
+    if (CGRectIsNull(frame) || CGRectIsEmpty(frame) || pid <= 0) return 0;
+    CGWindowID match = 0;
     CGWindowID front = 0;
     for (NSDictionary *info in windows) {
         if ([info[(id)kCGWindowOwnerPID] intValue] != pid ||
@@ -174,18 +175,21 @@ static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID 
             [info[(id)kCGWindowAlpha] doubleValue] <= 0) continue;
         CGWindowID number = [info[(id)kCGWindowNumber] unsignedIntValue];
         if (!front) front = number;
-        if (requireFront && front != selected) return NO;
         CGRect rect;
         if (!info[(id)kCGWindowBounds] || !CGRectMakeWithDictionaryRepresentation(
                 (__bridge CFDictionaryRef)info[(id)kCGWindowBounds], &rect))
-            return NO;
+            return 0;
         if (fabs(rect.origin.x-frame.origin.x) <= 1 && fabs(rect.origin.y-frame.origin.y) <= 1 &&
             fabs(rect.size.width-frame.size.width) <= 1 && fabs(rect.size.height-frame.size.height) <= 1) {
-            if (number != selected) return NO;
-            matches++;
+            if (match || (requireFront && number != front)) return 0;
+            match = number;
         }
     }
-    return matches == 1;
+    return match;
+}
+
+static BOOL matchesWindow(NSArray *windows, CGRect frame, pid_t pid, CGWindowID selected, BOOL requireFront) {
+    return selected && matchingWindow(windows, frame, pid, requireFront) == selected;
 }
 
 static NSArray *visibleWindows(void) {
@@ -324,6 +328,9 @@ int32_t glint_plan(const uint8_t *bytes, size_t length, uint8_t *out, size_t cap
         NSArray *names = scan > 0 ? planningLabels(labels) : @[];
         NSMutableDictionary *request = [@{@"request":goal, @"app":app ?: @"Unavailable", @"controls":names} mutableCopy];
         if (focusedWindow) request[@"focusedInput"] = focusedInput();
+        // Local routing only. Bind a screenshot to the same window as the labels.
+        if (focusedWindow && !watched && ![request[@"focusedInput"] isEqual:@"protected"])
+            request[@"_windowID"] = @(matchingWindow(visibleWindows(), observedWindow, owner, YES));
         if (scan == -3) request[@"controlsUnavailable"] = @YES;
         NSData *data = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
         if (focusedWindow && !sameWindow()) return -8;
@@ -525,6 +532,15 @@ static id focusedField(void) {
 static BOOL protectedElement(id element) {
     return element && ([attribute(element, @"AXSubrole") isEqual:@"AXSecureTextField"] ||
                        [attribute(element, @"AXProtectedContent") boolValue]);
+}
+
+BOOL glintCaptureStillValid(pid_t pid, CGWindowID windowID) {
+    if (pid <= 0 || !windowID || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != pid) return NO;
+    id window = readWindow(pid, 0, NO);
+    if (!window || !matchesWindow(visibleWindows(), boundsOf(window), pid, windowID, YES)) return NO;
+    id app = CFBridgingRelease(AXUIElementCreateApplication(pid));
+    AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app, 0.15);
+    return !IsSecureEventInputEnabled() && !protectedElement(attribute(app, @"AXFocusedUIElement"));
 }
 
 static BOOL knownBrowser(NSString *bundle) {

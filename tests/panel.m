@@ -115,6 +115,9 @@ int main(int argc, char **argv) {
             testControls();
             testInputRecovery();
             testNavigation();
+            testBinding();
+            testWindowRequests();
+            if (getenv("GLINT_TEST_VISION")) testLiveVision();
             if (getenv("GLINT_TEST_CODEX")) testLiveNavigation();
             testPlannerExtra();
             return 0;

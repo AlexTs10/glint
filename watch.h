@@ -2,6 +2,10 @@
 
 typedef void (^GlintObservation)(NSData *jpeg, NSUInteger revision);
 
+BOOL glintCaptureStillValid(pid_t pid, CGWindowID windowID);
+/// Capture one foreground window. Completion runs once on main, with revision zero.
+void glintCaptureWindow(pid_t pid, CGWindowID windowID, GlintObservation completion);
+
 /// One picker and at most one stream. All UI state is confined to the main thread.
 @interface GlintWatch : NSObject
 @property(nonatomic, readonly) pid_t owner;

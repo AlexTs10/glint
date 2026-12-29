@@ -50,6 +50,10 @@
 @property(strong) GlintSession *session;
 @property(strong) NSMenuItem *voiceItem;
 @property BOOL sendingImage;
+@property(strong) NSPanel *inspector;
+@property(copy) NSDictionary *lastRequest;
+@property(copy) NSData *lastImage;
+@property(copy) NSString *imageStatus;
 @property BOOL restoreEditor;
 @property(strong) GlintDecider *decider;
 @property(strong) NSMenuItem *localItem, *accessItem;
@@ -117,9 +121,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [menu addItemWithTitle:@"Try Share Demo" action:@selector(demo) keyEquivalent:@""].target = self;
     self.watchItem = [menu addItemWithTitle:@"Watch Specific Window…" action:@selector(toggleWatch) keyEquivalent:@""];
     self.watchItem.target = self;
-    self.imageItem = [menu addItemWithTitle:@"Share Changed Window Frames with Codex" action:@selector(toggleImage) keyEquivalent:@""];
+    self.imageItem = [menu addItemWithTitle:@"Include Window Image with Codex" action:@selector(toggleImage) keyEquivalent:@""];
     self.imageItem.target = self;
-    self.imageItem.hidden = YES;
+    self.imageItem.state = ![NSUserDefaults.standardUserDefaults boolForKey:@"DisableWindowImages"];
+    [menu addItemWithTitle:@"Last Codex Request…" action:@selector(showLastRequest) keyEquivalent:@""].target = self;
     [menu addItem:NSMenuItem.separatorItem];
     [menu addItemWithTitle:@"New Conversation" action:@selector(newConversation) keyEquivalent:@""].target = self;
     self.localItem = [menu addItemWithTitle:@"Local suggestions" action:@selector(toggleLocal) keyEquivalent:@""];
@@ -143,14 +148,12 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 - (void)setCodexEnabled:(BOOL)enabled {
     [NSUserDefaults.standardUserDefaults setBool:enabled forKey:@"UseCodex"];
     self.codexItem.state = enabled;
-    self.imageItem.hidden = !self.watch || !enabled;
-    if (!enabled) self.imageItem.state = NSControlStateValueOff;
 }
 
 - (BOOL)askCodex {
     NSAlert *alert = [NSAlert new];
     alert.messageText = @"Use your Codex sign-in?";
-    alert.informativeText = @"Codex receives conversation text, app names, control labels and action results. It can check the window again after each action. Each turn uses your ChatGPT allowance. Window images require separate opt-in. Close the bar to clear the conversation.";
+    alert.informativeText = @"Codex receives conversation text, app names, control labels and action results. It can check the window again after each action. Each turn uses your ChatGPT allowance. Target window images are included by default. You can turn them off in the Glint menu. Close the bar to clear the conversation.";
     [alert addButtonWithTitle:@"Use Codex"];
     [alert addButtonWithTitle:@"Keep Local"];
     self.inMenu = YES;
@@ -172,6 +175,11 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 
 - (void)resetSession {
     [self closePlanner];
+    [self.inspector close];
+    self.inspector = nil;
+    self.lastRequest = nil;
+    self.lastImage = nil;
+    self.imageStatus = nil;
     self.session = [GlintSession new];
 }
 
@@ -556,9 +564,60 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     [self cancelWork];
     [self resetSession];
     self.imageItem.state = self.imageItem.state == NSControlStateValueOn ? NSControlStateValueOff : NSControlStateValueOn;
+    [NSUserDefaults.standardUserDefaults setBool:!self.imageItem.state forKey:@"DisableWindowImages"];
     [self show];
-    [self message:self.imageItem.state ? @"Codex gets changed frames during tasks until sharing stops." :
+    [self message:self.imageItem.state ? @"Codex can see the target window during tasks." :
                                        @"Screenshot sharing with Codex is off." settings:NO];
+}
+
+- (void)showLastRequest {
+    if (!self.inspector) {
+        self.inspector = [[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,660,600)
+            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable |
+                NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+        self.inspector.releasedWhenClosed = NO;
+        self.inspector.restorable = NO;
+        self.inspector.hidesOnDeactivate = NO;
+        self.inspector.contentMinSize = NSMakeSize(400, 360);
+        [self.inspector center];
+    }
+    [self updateInspector];
+    [self.inspector orderFrontRegardless];
+}
+
+- (void)updateInspector {
+    NSRect bounds = self.inspector.contentView.bounds;
+    NSView *body = [[NSView alloc] initWithFrame:bounds];
+    self.inspector.contentView = body;
+    NSArray *controls = self.lastRequest[@"controls"];
+    self.inspector.title = self.lastRequest ? [NSString stringWithFormat:@"Last Codex Request · %@ · %lu controls",
+        self.lastRequest[@"app"], (unsigned long)controls.count] : @"Last Codex Request";
+    if (self.lastImage) {
+        CGFloat height = floor(bounds.size.height * .48);
+        bounds.size.height -= height;
+        NSImageView *preview = [[NSImageView alloc] initWithFrame:NSMakeRect(0, NSMaxY(bounds), bounds.size.width, height)];
+        preview.image = [[NSImage alloc] initWithData:self.lastImage];
+        preview.imageScaling = NSImageScaleProportionallyUpOrDown;
+        preview.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin | NSViewHeightSizable;
+        [body addSubview:preview];
+    }
+    NSScrollView *scroll = [NSTextView scrollableTextView];
+    scroll.frame = bounds;
+    scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable | (self.lastImage ? NSViewMaxYMargin : 0);
+    NSTextView *text = scroll.documentView;
+    text.editable = NO;
+    text.selectable = YES;
+    text.textContainerInset = NSMakeSize(12, 12);
+    text.font = [NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular];
+    text.string = @"No Codex request in this conversation yet. Local commands stay on this Mac.";
+    if (self.lastRequest) {
+        NSData *json = [NSJSONSerialization dataWithJSONObject:self.lastRequest
+            options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys | NSJSONWritingWithoutEscapingSlashes error:nil];
+        NSString *bodyText = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+        NSString *scan = [self.lastRequest[@"controlsUnavailable"] boolValue] ? @"\nControl scan stopped at its time or size limit." : @"";
+        text.string = [NSString stringWithFormat:@"%@%@\n\n%@", self.imageStatus, scan, bodyText];
+    }
+    [body addSubview:scroll];
 }
 
 - (void)sendPlan:(NSData *)plan error:(int32_t)error {
@@ -574,7 +633,10 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
 }
 
 - (void)planRequest:(NSString *)context {
-    NSDictionary *request = [NSJSONSerialization JSONObjectWithData:[context dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
+    NSMutableDictionary *request = [NSJSONSerialization JSONObjectWithData:[context dataUsingEncoding:NSUTF8StringEncoding]
+        options:NSJSONReadingMutableContainers error:nil];
+    CGWindowID windowID = [request[@"_windowID"] unsignedIntValue];
+    [request removeObjectForKey:@"_windowID"];
     NSTask *worker = self.worker;
     __block BOOL resolved = NO;
     GlintSuggestion finish = ^(NSString *target, BOOL point) {
@@ -588,7 +650,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         }
         NSMutableDictionary *input = request.mutableCopy;
         if (target.length) input[@"suggestedControl"] = target;
-        [self askPlanner:input];
+        [self askPlanner:input window:windowID];
     };
     if (self.steps.count || self.session.actions.count || self.session.awaitingClarification || !self.decider.ready ||
         !self.localItem.state) {
@@ -605,7 +667,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         dispatch_get_main_queue(), ^{ finish(nil, NO); });
 }
 
-- (void)askPlanner:(NSDictionary *)snapshot {
+- (void)askPlanner:(NSDictionary *)snapshot window:(CGWindowID)windowID {
     NSTask *worker = self.worker;
     if (![NSUserDefaults.standardUserDefaults objectForKey:@"UseCodex"]) {
         [self askCodex];
@@ -620,12 +682,28 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     NSData *encoded = [NSJSONSerialization dataWithJSONObject:input options:0 error:nil];
     NSString *context = [[NSString alloc] initWithData:encoded encoding:NSUTF8StringEncoding];
     __weak Glint *weakSelf = self;
+    __block NSString *reason = @"Window capture unavailable.";
     GlintObservation submit = ^(NSData *image, NSUInteger revision) {
         Glint *app = weakSelf;
         if (!app || app.worker != worker) return;
         app.planningAt = CACurrentMediaTime();
+        if (image.length > GlintImageLimit) {
+            image = nil;
+            revision = 0;
+            reason = @"Window image exceeded 4 MB.";
+        }
         app.session.imageRevision = revision;
-        app.sendingImage = image.length > 0 && image.length <= 4000000;
+        app.sendingImage = image.length > 0;
+        NSString *status = image ? @"Window image included." :
+            (revision ? @"Window unchanged. No new image." : reason);
+        app.planner.turnStarted = ^{
+            Glint *bar = weakSelf;
+            if (!bar || bar.worker != worker) return;
+            bar.lastRequest = input;
+            bar.lastImage = image;
+            bar.imageStatus = status;
+            if (bar.inspector.visible) [bar updateInspector];
+        };
         [app.planner plan:context image:image completion:^(NSData *response, int32_t error) {
             Glint *bar = weakSelf;
             if (!bar || bar.worker != worker) return;
@@ -644,9 +722,33 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
             [bar sendPlan:plan error:0];
         }];
     };
-    if (pinned && self.imageItem.state && !self.session.bindingError)
+    if (!self.imageItem.state) reason = @"Window images turned off.";
+    else if (self.session.bindingError) reason = @"No target window.";
+    else if ([snapshot[@"focusedInput"] isEqual:@"protected"]) reason = @"Image skipped for protected input.";
+    else if (pinned) {
         [self.watch observeAfterRevision:self.session.imageRevision completion:submit];
-    else submit(nil, 0);
+        return;
+    } else if (!windowID || !self.target.active) reason = @"Couldn’t identify a unique active window.";
+    else if (![self hasCaptureAccess]) reason = @"Allow Glint in System Settings → Privacy & Security → Screen & System Audio Recording.";
+    else {
+        [self captureWindow:windowID completion:submit];
+        return;
+    }
+    submit(nil, 0);
+}
+
+- (BOOL)hasCaptureAccess {
+    if (CGPreflightScreenCaptureAccess()) return YES;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    if (![defaults boolForKey:@"RequestedScreenCapture"]) {
+        [defaults setBool:YES forKey:@"RequestedScreenCapture"];
+        return CGRequestScreenCaptureAccess();
+    }
+    return NO;
+}
+
+- (void)captureWindow:(CGWindowID)windowID completion:(GlintObservation)completion {
+    glintCaptureWindow(self.target.processIdentifier, windowID, completion);
 }
 
 - (BOOL)currentImageValid {
@@ -660,15 +762,12 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
     GlintWatch *watch = [GlintWatch new];
     self.watch = watch;
     self.watchItem.title = @"Stop Watching";
-    self.imageItem.hidden = !self.codexItem.state;
     __weak Glint *weakSelf = self;
     watch.ended = ^(NSString *error) {
         Glint *app = weakSelf;
         [app hide];
         app.watch = nil;
         app.watchItem.title = @"Watch Window…";
-        app.imageItem.state = NSControlStateValueOff;
-        app.imageItem.hidden = YES;
         if (error) {
             [app show];
             [app message:error settings:NO];

@@ -41,6 +41,9 @@ static void testBinding(void) {
     assert(matchesWindow(behind, rect, 42, 1, NO));
     NSArray *twins = @[first, windowInfo(3, rect)];
     assert(!matchesWindow(twins, rect, 42, 1, YES));
+    assert(matchingWindow(@[first], rect, 42, YES) == 1);
+    assert(!matchingWindow(behind, rect, 42, YES));
+    assert(!matchingWindow(twins, rect, 42, YES));
 }
 
 static void frame(GlintWatch *watch, int width, SCFrameStatus status) {
@@ -125,6 +128,7 @@ static void testSession(Glint *app) {
 @interface ScriptedPlanner : GlintPlanner
 @property(nonatomic, strong) NSMutableArray *script;
 @property(nonatomic, copy) NSDictionary *submittedContext;
+@property(nonatomic, copy) NSArray *submittedInput;
 @end
 @implementation ScriptedPlanner
 - (void)prepare {}
@@ -135,6 +139,7 @@ static void testSession(Glint *app) {
 }
 - (BOOL)send:(NSDictionary *)message {
     if ([message[@"method"] isEqual:@"turn/start"] && [message[@"params"][@"input"] count]) {
+        self.submittedInput = message[@"params"][@"input"];
         NSString *text = message[@"params"][@"input"][0][@"text"];
         self.submittedContext = [NSJSONSerialization JSONObjectWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
     }
