@@ -5,6 +5,7 @@
 #import "mark.h"
 #import "watch.h"
 #import "channel.h"
+#import "web.h"
 
 @interface GlintPanel : NSPanel
 @end
@@ -694,7 +695,7 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         self.restoreEditor = YES;
         [self.panel resignKeyWindow];
     }
-    BOOL opening = [self.currentLabel hasPrefix:@"open_app "];
+    BOOL opening = [self.currentLabel hasPrefix:@"open_app "] || [self.currentLabel hasPrefix:@"open_url "];
     BOOL unboundLaunch = opening && !self.target && !self.watch;
     if ((!unboundLaunch && self.target.processIdentifier != NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier) ||
         !glintSend(self.channel.fileDescriptor, GlintInputReady)) {
@@ -730,6 +731,12 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
                 NSLog(@"Glint %@ plan ready %.0f ms after submit (Codex wait %.0f ms)",
                     self.planningAt ? @"Codex" : (self.sampleTask ? @"sample" : @"local"), (now-self.submittedAt)*1000,
                     self.planningAt ? (now-self.planningAt)*1000 : 0);
+            }
+            // Keep query strings, paths and fragments out of the status bar.
+            NSRange space = [value rangeOfString:@" "];
+            if (space.location != NSNotFound && glintWebAction([value substringToIndex:space.location])) {
+                NSURL *url = glintWebURL([value substringFromIndex:NSMaxRange(space)]);
+                value = [@"open_url " stringByAppendingString:url.host ?: @"website"];
             }
             [self.steps addObject:value];
             break;
@@ -788,6 +795,8 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         NSString *result;
         if (self.session.reply.length) result = self.session.reply;
         else if (self.sampleTask) result = @"Demo complete. Your clipboard hasn’t changed.";
+        else if ([self.currentLabel hasPrefix:@"open_url "])
+            result = [NSString stringWithFormat:@"Sent %@ to %@.", [self.currentLabel substringFromIndex:@"open_url ".length], self.appName];
         else if ([self.currentLabel hasPrefix:@"find "]) result = @"Highlighted in the target window.";
         else if ([self.currentLabel.lowercaseString isEqual:@"click copy link"]) result = @"Copy Link pressed. Clipboard updated.";
         else result = [NSString stringWithFormat:@"Finished %lu %@ in %@.", (unsigned long)self.steps.count,
@@ -829,7 +838,9 @@ static OSStatus hotkey(EventHandlerCallRef next, EventRef event, void *context) 
         @25:@"The app launched, but I couldn’t verify its window. Bring it to the front.",
         @26:@"Input stopped because this field is protected.",
         @27:@"I stopped to avoid replacing selected text.",
-        @28:@"This field doesn’t allow text insertion."
+        @28:@"This field doesn’t allow text insertion.",
+        @29:@"I need a valid HTTP or HTTPS address without credentials.",
+        @30:@"I couldn’t find a browser for that link."
     };
     NSString *note = errors[@(code)] ?: @"Task interrupted. Try again.";
     if (self.currentLabel.length && self.steps.count > 1)

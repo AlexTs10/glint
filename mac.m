@@ -527,13 +527,16 @@ static BOOL protectedElement(id element) {
                        [attribute(element, @"AXProtectedContent") boolValue]);
 }
 
+static BOOL knownBrowser(NSString *bundle) {
+    return bundle && [@[@"com.google.Chrome", @"com.apple.Safari", @"com.microsoft.edgemac",
+                        @"com.brave.Browser", @"org.mozilla.firefox"] containsObject:bundle];
+}
+
 // Browser chrome lives outside the page's AXWebArea. Do not rely on
 // localized field titles, and never trust a toolbar provided by web content.
 static BOOL browserToolbarField(id field) {
     NSString *bundle = [NSRunningApplication runningApplicationWithProcessIdentifier:owner].bundleIdentifier;
-    if (!bundle || ![@[@"com.google.Chrome", @"com.apple.Safari", @"com.microsoft.edgemac",
-                       @"com.brave.Browser", @"org.mozilla.firefox"] containsObject:bundle] ||
-        ![attribute(field, @"AXRole") isEqual:@"AXTextField"]) return NO;
+    if (!knownBrowser(bundle) || ![attribute(field, @"AXRole") isEqual:@"AXTextField"]) return NO;
     BOOL toolbar = NO;
     for (int i = 0; i < 16; i++) {
         field = attribute(field, @"AXParent");

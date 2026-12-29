@@ -1,4 +1,5 @@
 #import "agent.h"
+#import "web.h"
 
 @interface GlintSession ()
 @property(nonatomic, copy) NSString *goal, *reply;
@@ -74,6 +75,8 @@
     }
     NSDictionary *step = steps.firstObject;
     NSString *verb = step[@"action"];
+    NSURL *destination = glintWebAction(verb) ? glintWebURL(step[@"target"]) : nil;
+    if (glintWebAction(verb) && !destination) return -11;
     // A blocked write sent no input. Permit one retry after a focus
     // change, never after a delivered write or an ambiguous delivery.
     NSDictionary *last = self.results.lastObject;
@@ -85,6 +88,8 @@
     NSUInteger matches = 0;
     for (NSDictionary *previous in self.results) {
         BOOL sent = [previous[@"result"] isEqual:@"sent"];
+        if (destination && glintWebAction(previous[@"action"]) &&
+            [destination isEqual:glintWebURL(previous[@"target"])]) return -9;
         if ([previous[@"action"] isEqual:@"type"]) blockedWrite = !sent;
         if (![previous[@"action"] isEqual:verb] || ![previous[@"target"] isEqual:step[@"target"]]) continue;
         if (sent && [verb isEqual:@"scroll"]) continue;

@@ -35,7 +35,7 @@ Glint checks the foreground app at the start of each request unless you have pin
 | --- | --- |
 | Hey there | A conversational reply. No desktop action. |
 | Chrome | Bring Google Chrome to the front if installed. |
-| Go to Gmail | In Chrome, focus the address bar with ⌘L, replace the selected address, verify it, then press Return. |
+| Go to Gmail | Send https://mail.google.com/ directly to the browser in one action. |
 | Open TextEdit | Open TextEdit and use its foreground window. |
 | Scroll down | Scroll at the center of the target window. |
 | Where is the Share button? | An animated marker and outline point to the matching control. |
@@ -60,7 +60,11 @@ Apple Speech submits each phrase on a final result or after 700 ms without a tra
 
 Glint always uses **Drive**. Clicks, typing and keyboard shortcuts require a verified foreground window. Ask where a control is to get a highlight, or ask Glint to click it directly. No mode selection is needed.
 
-Drive supports key presses such as Return, Tab and arrow keys, a limited set of shortcuts such as ⌘F, ⌘S and ⌘Z, and scrolling in four directions. See the [shortcut list](controls.h). With no pinned window, you can ask Glint to open an app even when there is no focused window. Glint accepts an exact, unique name from the standard Applications and Utilities folders or Finder. It opens the app and verifies its foreground window before any further input. If the current window is too complex to scan, Glint can still answer questions and switch apps without control labels. It does not open arbitrary paths or URLs.
+Drive supports key presses such as Return, Tab and arrow keys, a limited set of shortcuts such as ⌘F, ⌘S and ⌘Z, and scrolling in four directions. See the [shortcut list](controls.h). With no pinned window, you can ask Glint to open an app even when there is no focused window. Glint accepts an exact, unique name from the standard Applications and Utilities folders or Finder. It opens the app and verifies its foreground window before any further input. If the current window is too complex to scan, Glint can still answer questions and switch apps without control labels. App launches cannot specify arbitrary paths.
+
+**Web navigation.** For a simple request like “Go to Gmail”, Luna can choose `open_url`. Glint hands the HTTP or HTTPS address to macOS and finishes without another model turn. This confirms delivery to the browser. The page may still be loading. Glint prefers the foreground Chrome, Safari, Edge, Brave or Firefox. Otherwise it uses the default browser. The browser can open a new tab. Glint rejects URLs with embedded credentials and blocks repeat opens of the same address within a task.
+
+For a request with more work on the page, `open_url_continue` verifies the foreground browser window and resumes observation. Pinned windows disallow direct opens. To reuse a particular tab, focus it and say “in this tab” so Luna can use the address bar.
 
 After Glint sends ⌘L, the next typing action may replace a fully selected address in a supported browser’s native toolbar. Glint checks focus, selection and the old address locally before writing, then reads back the new address. The planner gets the focus state without the contents of the field. Selected text in forms and documents stays protected.
 
@@ -114,11 +118,12 @@ Microphone and speech permissions are requested when you first use dictation.
 ```sh
 ./smoke.sh
 ./tests/loop.sh
+GLINT_TEST_HEADLESS=1 ./tests/panel.sh
 ./tests/panel.sh
 blood bench --samples 15
 ```
 
-Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, automatic execution and preview behavior without sending requests to a provider. Run `GLINT_TEST_JEV=1 ./tests/panel.sh` after installing the model to test corrected transcripts, prediction reuse and local highlighting with the real MLX helper. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send synthetic greeting, typing, pointing and app-switch requests through your actual Codex session without executing the proposed actions. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
+Headless tests use a simulated URL handler. Add `GLINT_TEST_CODEX=1` to the headless command to test live navigation plans without opening a browser. Tests use synthetic frames, model responses and transcripts, plus a native sample document. They exercise planning, target checks, interruption, automatic execution and preview behavior without sending requests to a provider. Run `GLINT_TEST_JEV=1 ./tests/panel.sh` after installing the model to test corrected transcripts, prediction reuse and local highlighting with the real MLX helper. Run `GLINT_TEST_CODEX=1 ./tests/panel.sh` to also send synthetic greeting, typing, pointing and app-switch requests through your actual Codex session without executing the proposed actions. This uses your ChatGPT allowance. Live microphone input and another application's accessibility behavior require separate testing.
 
 ```sh
 ./glint --demo 'click Show notes' 'point to Hide notes' 'click Hide notes'
@@ -132,7 +137,8 @@ Tests use synthetic frames, model responses and transcripts, plus a native sampl
 | [target.blood](target.blood) | Label matching and mode restrictions |
 | [bar.m](bar.m) | Floating assistant, shortcut, progress and cancellation |
 | [agent.m](agent.m) | Conversation context, response validation and attempt history |
-| [controls.h](controls.h) | Drive keyboard, pointer, scroll and app switching |
+| [controls.h](controls.h) | Drive keyboard, pointer, scroll, app switching and URL dispatch |
+| [web.h](web.h) | HTTP and HTTPS parsing and normalization |
 | [mac.m](mac.m) | AppKit sample, accessibility tree, pointer and actions |
 | [decision.m](decision.m) | Local prediction, cancellation and confidence checks |
 | [decision/decide.py](decision/decide.py) | Offline Jev target and intent inference |

@@ -57,6 +57,7 @@ static void waitForWorker(Glint *app) {
 #import "perception.h"
 #import "planner_extra.h"
 #import "conversation.h"
+#import "navigation.h"
 
 static void testVoice(void) {
     GlintVoice *voice = [SimulatedVoice new];
@@ -109,6 +110,15 @@ static void testVoice(void) {
 int main(int argc, char **argv) {
     @autoreleasepool {
         [NSApplication sharedApplication];
+        if (getenv("GLINT_TEST_HEADLESS")) {
+            [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];
+            testControls();
+            testInputRecovery();
+            testNavigation();
+            if (getenv("GLINT_TEST_CODEX")) testLiveNavigation();
+            testPlannerExtra();
+            return 0;
+        }
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         if (argc == 5 && !strcmp(argv[1], "--task")) return driveSample();
         [NSUserDefaults.standardUserDefaults registerDefaults:@{@"UseCodex":@NO, @"DisableLocalSuggestions":@(!getenv("GLINT_TEST_JEV"))}];
@@ -203,6 +213,7 @@ int main(int argc, char **argv) {
         testPerception();
         testPlannerExtra();
         testInputRecovery();
+        testNavigation();
         testConversation(app);
         testPlanner(app);
         testDecider(app);

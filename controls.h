@@ -1,6 +1,7 @@
 // Drive commands share mac.m's worker and its current verified window.
 // New operations are allowlisted here even when the planner supplies valid JSON.
 #import <signal.h>
+#import "web.h"
 
 typedef struct {
     NSString *__unsafe_unretained name;
@@ -100,12 +101,36 @@ static NSURL *installedApplication(NSString *name) {
     return found;
 }
 
-static uint8_t openApplication(NSString *name) {
+// Prefer the active browser. Resolve the default scheme handler without
+// passing the requested path/query to Launch Services during lookup.
+static NSURL *browserApplication(NSWorkspace *workspace, NSURL *url) {
+    NSRunningApplication *front = workspace.frontmostApplication;
+    if (knownBrowser(front.bundleIdentifier)) return front.bundleURL;
+    NSURL *probe = [NSURL URLWithString:[url.scheme stringByAppendingString:@"://example.invalid/"]];
+    return [workspace URLForApplicationToOpenURL:probe];
+}
+
+static void launchDestination(NSWorkspace *workspace, NSURL *application, NSURL *webURL,
+                              void (^completion)(NSRunningApplication *, NSError *)) {
+    NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
+    config.activates = YES;
+    config.createsNewApplicationInstance = NO;
+    config.promptsUserIfNeeded = NO;
+    if (webURL) {
+        [workspace openURLs:@[webURL] withApplicationAtURL:application configuration:config completionHandler:completion];
+    } else {
+        [workspace openApplicationAtURL:application configuration:config completionHandler:completion];
+    }
+}
+
+static uint8_t openDestination(NSString *action, NSString *target) {
     if (watched) return 2;
-    NSURL *url = installedApplication(name);
-    if (!url) return 24;
-    // An app switch targets an exact installed app, independent of the
-    // source window. A desktop with no focused window is a valid starting point.
+    BOOL web = glintWebAction(action);
+    NSURL *url = web ? glintWebURL(target) : nil;
+    if (web && !url) return 29;
+    NSWorkspace *workspace = NSWorkspace.sharedWorkspace;
+    NSURL *application = web ? browserApplication(workspace, url) : installedApplication(target);
+    if (!application) return web ? 30 : 24;
     pid_t source = NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
     BOOL (^valid)(void) = ^BOOL{
         if (IsSecureEventInputEnabled() || (owner && source != owner) ||
@@ -115,23 +140,25 @@ static uint8_t openApplication(NSString *name) {
     };
     uint8_t result = prepareInput(valid);
     if (result) return result;
-    if (![installedApplication(name) isEqual:url] || !valid()) return 4;
-    NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
-    config.activates = YES;
-    config.createsNewApplicationInstance = NO;
-    config.promptsUserIfNeeded = NO;
+    if (!web && ![installedApplication(target) isEqual:application]) return 4;
+    if (!valid()) return 4;
     __block NSRunningApplication *app = nil;
     __block BOOL replied = NO;
-    [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:config
-        completionHandler:^(NSRunningApplication *launched, NSError *error) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                app = error ? nil : launched;
-                replied = YES;
-            });
-        }];
+    launchDestination(workspace, application, url, ^(NSRunningApplication *launched, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            app = error ? nil : launched;
+            replied = YES;
+        });
+    });
     for (int i = 0; i < 120 && !replied; ++i) displayFor(.05);
     if (!app || app.terminated || app.processIdentifier <= 0 ||
-        ![app.bundleURL.URLByResolvingSymlinksInPath.path isEqual:url.path]) return 11;
+        ![app.bundleURL.URLByResolvingSymlinksInPath.path isEqual:application.URLByResolvingSymlinksInPath.path]) return 11;
+    // A standalone open only promises delivery. Further input requires a
+    // fresh, verified foreground window in the destination process.
+    if ([action isEqual:@"open_url"]) {
+        NSString *message = [NSString stringWithFormat:@"B%d", app.processIdentifier];
+        return glint_event((const uint8_t *)message.UTF8String, strlen(message.UTF8String)) ? 0 : 1;
+    }
     for (int i = 0; i < 60; ++i) {
         displayFor(.05);
         if (!app.active) continue;
@@ -317,7 +344,7 @@ uint8_t glint_control(const uint8_t *verb, size_t len, const uint8_t *target, si
         NSString *action = [[NSString alloc] initWithBytes:verb length:len encoding:NSUTF8StringEncoding];
         NSString *value = [[NSString alloc] initWithBytes:target length:count encoding:NSUTF8StringEncoding];
         if (!action || !value) return 2;
-        if ([action isEqual:@"open_app"]) return openApplication(value);
+        if ([action isEqual:@"open_app"] || glintWebAction(action)) return openDestination(action, value);
         if (!focusedWindow || !inFront() || !sameWindow() || CGRectIsNull(observedWindow) ||
             !CGRectEqualToRect(observedWindow, boundsOf(focusedWindow))) return 4;
         if (IsSecureEventInputEnabled() || protectedElement(focusedField())) return 26;

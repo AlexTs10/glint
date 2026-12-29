@@ -31,6 +31,13 @@ uint8_t glint_press(uint64_t index) {
     return 0;
 }
 uint8_t glint_control(const uint8_t *verb, size_t n, const uint8_t *target, size_t m) {
+    if ((n == 8 && !memcmp(verb, "open_url", 8)) ||
+        (n == 17 && !memcmp(verb, "open_url_continue", 17))) {
+        assert(m == strlen("https://mail.google.com/") && !memcmp(target, "https://mail.google.com/", m));
+        puts("open website");
+        label = "Browser";
+        return 0;
+    }
     if (n == 8 && !memcmp(verb, "open_app", 8)) {
         assert(m == 13 && !memcmp(target, "Google Chrome", 13));
         puts("open Google Chrome");
@@ -51,7 +58,11 @@ int32_t glint_plan(const uint8_t *goal, size_t n, uint8_t *out, size_t cap) {
     printf("observe %s\n", label);
     ++rounds;
     const char *verb = "click", *target = rounds == 1 ? "Missing" : label;
-    if (*goal == 'G') {
+    if (*goal == 'U') {
+        if (rounds > 2) return -7;
+        verb = rounds == 1 ? (n == 3 ? "open_url" : "open_url_continue") : "key";
+        target = rounds == 1 ? "https://mail.google.com/" : "cmd+f";
+    } else if (*goal == 'G') {
         if (rounds > 3) return -7;
         verb = rounds == 2 ? "key" : "type";
         target = rounds == 2 ? "cmd+l" : "https://mail.google.com/";

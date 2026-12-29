@@ -60,3 +60,12 @@ test "screen coordinates require a pinned window and app changes require an unpi
     assert check_turn(launch, "open notes", 83) == 2
     assert check_turn(launch, "open notes", 0) == 0
 }
+
+test "direct navigation stays outside pinned windows and guidance" {
+    for verb in ["open_url", "open_url_continue"] {
+        let link = Plan {steps:[Step {action:verb.clone(),target:"https://mail.google.com/"}]}
+        assert check_turn(link, "go to Gmail", 0) == 0
+        assert check_turn(link, "go to Gmail", 123) == 2
+        assert check_turn(link, "how do I get to Gmail?", 0) == 21
+    }
+}

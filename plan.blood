@@ -11,8 +11,12 @@ pub struct Plan {
     steps: Vec<Step>
 }
 
+pub fn opens_target(verb: str) -> bool {
+    verb == "open_app" || verb == "open_url" || verb == "open_url_continue"
+}
+
 pub fn drive_action(verb: str) -> bool {
-    verb == "key" || verb == "scroll" || verb == "open_app" || verb == "move" ||
+    verb == "key" || verb == "scroll" || opens_target(verb) || verb == "move" ||
         verb == "click_at" || verb == "double_click" || verb == "drag"
 }
 
@@ -72,8 +76,8 @@ pub fn check_turn(plan: Plan, goal: str, window: u32) -> u8 {
     if plan.steps.len() != 1 { return 15 }
     let verb = plan.steps[0].action
     if drive_action(verb) {
-        if verb == "open_app" && window != 0 { return 2 }
-        if verb != "open_app" && verb != "scroll" && verb != "key" && window == 0 { return 2 }
+        if opens_target(verb) && window != 0 { return 2 }
+        if !opens_target(verb) && verb != "scroll" && verb != "key" && window == 0 { return 2 }
     }
     0
 }

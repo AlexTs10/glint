@@ -101,6 +101,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         if size == -8 { return 4 }
         if size == -9 { return 22 }
         if size == -10 { return 23 }
+        if size == -11 { return 29 }
         if size <= 0 || size > 16384 { return 15 }
         let json = std.bytes.to_str(buf.view_of()[0..size.to_u64()]) ?? ""
         let plan = std.json.decode<Plan>(json) ?? Plan { steps: [] }
@@ -109,7 +110,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         if turn == 8 { return 22 }
         // An app launch can establish the first window. No other
         // action may run until the worker has verified its destination.
-        let launch = plan.steps[0].action == "open_app"
+        let launch = opens_target(plan.steps[0].action)
         if bound < 0 && !(bound == -2 && launch && window == 0) { return snapshot_error(bound) }
         for step in plan.steps {
             if Desktop.event("L${step.action} ${step.target}") == 0 { return 1 }
@@ -128,7 +129,7 @@ priv fn task(owner: u32, window: u32, mode: str, goal: str) -> u8 needs { Deskto
         if code == 0 {
             if launch { bound = 1 }
             if Desktop.event("D$turn") == 0 { return 1 }
-            if step.action == "find" { return 0 }
+            if step.action == "find" || step.action == "open_url" { return 0 }
         } else if code == 6 || code == 7 || code == 8 || code == 9 || code == 27 || code == 28 {
             // No input was sent. Report the reason and reobserve before replanning.
             if Desktop.event("R$code") == 0 { return 1 }

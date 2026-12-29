@@ -38,7 +38,17 @@ done
 for code in 4 11 26; do
     if echo 'Go to Gmail' | ./loop --task "$code" 0 drive >/dev/null; then exit 1; else test "$?" = "$code"; fi
 done
-# Only an app launch can establish the first window. Pinned requests and
+# A standalone link completes in one decision. Only a compound request
+# should observe the browser and ask for another action.
+test "$(printf URL | ./loop --task 0 0 drive)" = "observe Share
+open website"
+test "$(echo 'URL and search' | ./loop --task 0 0 drive)" = "observe Share
+open website
+observe Browser
+key cmd+f
+observe Search"
+if printf URL | ./loop --task 1 101 drive >/dev/null; then exit 1; else test "$?" = 2; fi
+# A launch can establish the first window. Pinned requests and
 # missing Accessibility permission cannot take that route.
 test "$(echo 'Chrome' | ./loop --task 0 0 drive)" = "observe Share
 open Google Chrome
