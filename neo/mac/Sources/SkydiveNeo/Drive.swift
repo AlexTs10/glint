@@ -1,0 +1,177 @@
+import AppKit
+import AVFoundation
+import DriveCore
+
+@MainActor
+final class Drive {
+    private let credentials = Credentials()
+    private let mic = Microphone()
+    private let executor = Executor()
+    private var wire = Wire()
+    private var transport: Transport?
+    private var display: Display?
+    private var session: Task<Void, Never>?
+    private var action: Task<Void, Never>?
+    private var screen: Task<Void, Never>?
+    private var watchdog: Task<Void, Never>?
+    private var lastSignal = ContinuousClock.now
+    private var audioChanged: NSObjectProtocol?
+    private var stopped = false
+    private var working = false
+
+    private let update: (String, String) -> Void
+    private let finish: (String) -> Void
+
+    init(update: @escaping (String, String) -> Void, finish: @escaping (String) -> Void) {
+        self.update = update
+        self.finish = finish
+    }
+
+    func start() {
+        session = Task { [weak self] in
+            guard let self else { return }
+            do {
+                update("Checking permissions", "")
+                try await Access.check()
+                try Task.checkCancellation()
+                update("Starting Neo", "Warming up the private GPU server")
+                let request = try await credentials.request()
+                try Task.checkCancellation()
+                let connection = Transport(request: request)
+                transport = connection
+                connection.open()
+                while !stopped {
+                    let data = try await connection.receive()
+                    try Task.checkCancellation()
+                    let event = try wire.receive(data)
+                    try await handle(event)
+                }
+            } catch { fail(error) }
+        }
+    }
+
+    func stop(_ message: String = "") {
+        guard !stopped else { return }
+        stopped = true
+        session?.cancel()
+        screen?.cancel()
+        watchdog?.cancel()
+        if let audioChanged { NotificationCenter.default.removeObserver(audioChanged) }
+        cancelAction()
+        mic.stop()
+        transport?.close()
+        credentials.close()
+        finish(message)
+    }
+
+    private func fail(_ error: Error) {
+        guard !stopped else { return }
+        let fallback = wire.ready ? DriveError.disconnected : .offline
+        stop((error as? DriveError ?? fallback).rawValue)
+    }
+
+    private func cancelAction() {
+        action?.cancel()
+        action = nil
+        executor.releaseAll()
+        working = false
+    }
+
+    private func capture() async throws {
+        let source = try await Display()
+        try Task.checkCancellation()
+        display = source
+        let image = try await source.capture()
+        try Task.checkCancellation()
+        try transport?.send(.data(wire.screen(image)))
+        try mic.start(send: { [weak self] packet in
+            Task { @MainActor in
+                guard let self, !self.stopped else { return }
+                do { try self.transport?.send(.data(self.wire.audio(packet))) }
+                catch { self.fail(error) }
+            }
+        }, failed: { [weak self] in
+            Task { @MainActor in self?.stop(DriveError.audio.rawValue) }
+        })
+        audioChanged = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                                              object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.stop(DriveError.audio.rawValue) }
+        }
+        lastSignal = .now
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                if lastSignal.duration(to: .now) > .seconds(8) {
+                    stop(DriveError.disconnected.rawValue)
+                }
+            }
+        }
+        refreshScreen()
+        update("Listening", "Main display · Esc twice to stop")
+    }
+
+    private func refreshScreen() {
+        screen?.cancel()
+        guard let display else { return }
+        screen = Task { [weak self] in
+            do {
+                while !Task.isCancelled {
+                    let jpeg = try await display.capture()
+                    try Task.checkCancellation()
+                    guard let self, !stopped else { return }
+                    try transport?.send(.data(wire.screen(jpeg)))
+                    try await Task.sleep(for: .milliseconds(250))
+                }
+            } catch {
+                if !Task.isCancelled { self?.fail(error) }
+            }
+        }
+    }
+
+    private func handle(_ event: Event) async throws {
+        switch event.type {
+        case "ready":
+            try await capture()
+        case "signal":
+            lastSignal = .now
+            if !working && (event.label == "hold" || event.label == "interrupt") {
+                update("Listening", "Main display · Esc twice to stop")
+            }
+        case "cancel":
+            cancelAction()
+            update("Interrupted", "Listening for your next instruction")
+        case "working":
+            working = true
+            update("Working", "Esc twice to stop")
+        case "action":
+            guard let input = event.action, let display else { throw DriveError.protocolError }
+            try display.check()
+            update("Driving", input.action.replacingOccurrences(of: "_", with: " ").capitalized)
+            action = Task { [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                do {
+                    let status: String
+                    do {
+                        status = try await executor.execute(input, in: display.bounds)
+                    } catch DriveError.invalidAction {
+                        executor.releaseAll()
+                        status = "failed"
+                    }
+                    try Task.checkCancellation()
+                    guard !stopped, event.epoch == wire.epoch else { return }
+                    try transport?.send(.string(wire.acknowledge(event, status: status)))
+                    // Discard any capture already in progress. The next one must start after posting.
+                    refreshScreen()
+                } catch {
+                    if !Task.isCancelled { fail(error) }
+                }
+            }
+        case "reply", "done", "rejected":
+            working = event.resume ?? false
+            if !working { executor.releaseAll() }
+            update(event.type == "rejected" ? "Action skipped" : "Listening", event.text ?? "")
+        default: throw DriveError.protocolError
+        }
+    }
+}

@@ -4,6 +4,8 @@ A native macOS computer-use agent that answers questions, asks for clarification
 
 Apple Speech transcribes on the Mac. [Jev-Style 0.8B](https://huggingface.co/chaoliangUNSW/Jev-Style-0.8B-Decision-v3-MLX) can suggest a control while you speak and handle simple pointing requests locally. Codex handles conversation and chooses the next action through your ChatGPT sign-in. [Blood](https://github.com/anomalyco/blood) checks each plan and resolves targets against the current window. AppKit displays the bar, highlights and progress.
 
+For continuous audio, screen input and model-directed desktop control, see [Neo Drive](neo/README.md). It uses a separate Mac app and a private Modal deployment.
+
 ## Try it
 
 Use an Apple Silicon Mac with macOS 15.2 or newer, the Xcode command line tools, and [Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23). The package pins the compiler version. For local suggestions, install [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.

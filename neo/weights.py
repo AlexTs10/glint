@@ -35,12 +35,32 @@ def download(entry):
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
-    subprocess.run([
-        "curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
-        "--connect-timeout", "30", "--speed-time", "90", "--speed-limit", "1024",
-        "--retry", "5", "--retry-all-errors", "--continue-at", "-", "--output", str(part),
-        f"https://huggingface.co/{REPO}/resolve/{REV}/{name}",
-    ], check=True)
+    subprocess.run(
+        [
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--proto",
+            "=https",
+            "--connect-timeout",
+            "30",
+            "--speed-time",
+            "90",
+            "--speed-limit",
+            "1024",
+            "--retry",
+            "5",
+            "--retry-all-errors",
+            "--continue-at",
+            "-",
+            "--output",
+            str(part),
+            f"https://huggingface.co/{REPO}/resolve/{REV}/{name}",
+        ],
+        check=True,
+    )
     size = part.stat().st_size
     with part.open("rb") as stream:
         if "lfs" in entry:
@@ -58,7 +78,11 @@ def download(entry):
 
 @app.function(
     image=modal.Image.from_registry("python:3.12-bookworm"),
-    volumes={ROOT: volume}, cpu=4, memory=8192, timeout=7200, max_containers=1,
+    volumes={ROOT: volume},
+    cpu=4,
+    memory=8192,
+    timeout=7200,
+    max_containers=1,
 )
 def cache():
     with concurrent.futures.ThreadPoolExecutor(8) as pool:

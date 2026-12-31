@@ -1,0 +1,200 @@
+"""Drive v1. The wire carries samples, frames, and explicit native model outputs only."""
+
+import json
+import math
+import re
+import struct
+from dataclasses import dataclass
+from io import BytesIO
+
+from PIL import Image
+
+VERSION = "neo-drive/1"
+LIMIT = 2 * 1024**2 - 1
+RATE = 16_000
+STRIDE = 3_840  # 240 ms
+LOOKAHEAD = 1_440  # 90 ms
+HEADER = struct.Struct("!cQ")
+LABELS = ("hold", "end", "background", "interrupt")
+POINTER = {
+    "left_click",
+    "right_click",
+    "double_click",
+    "triple_click",
+    "middle_click",
+    "mouse_move",
+    "left_click_drag",
+    "left_mouse_down",
+    "left_mouse_up",
+}
+MODIFIERS = {"cmd", "command", "ctrl", "control", "option", "alt", "shift", "fn", "meta", "super"}
+
+
+class Invalid(ValueError):
+    """Invalid or ambiguous message. Never try to repair an action."""
+
+
+@dataclass(frozen=True)
+class Frame:
+    number: int
+    jpeg: bytes
+
+    def image(self):
+        with Image.open(BytesIO(self.jpeg), formats=["JPEG"]) as image:
+            if min(image.size) < 32 or max(image.size) > 2048:
+                raise Invalid("Unsupported frame size")
+            return image.convert("RGB")
+
+
+@dataclass(frozen=True)
+class Signal:
+    probabilities: tuple[float, ...]
+    end_probability: float
+    speaker_probability: float
+    features: object
+
+    @property
+    def label(self):
+        p = self.probabilities
+        values = (*p, self.end_probability, self.speaker_probability)
+        if len(p) != 4 or any(not 0 <= x <= 1 for x in values) or abs(sum(p) - 1) > 0.01:
+            raise Invalid("Bad duplex probabilities")
+        return LABELS[max(range(4), key=p.__getitem__)]
+
+
+@dataclass(frozen=True)
+class Decision:
+    kind: str
+    text: str = ""
+    action: dict | None = None
+    resume: bool = False
+
+
+def unpack(data, counters):
+    if not HEADER.size < len(data) <= LIMIT:
+        raise Invalid("Invalid packet size")
+    kind, seq = HEADER.unpack_from(data)
+    if kind not in (b"A", b"F") or seq != counters.get(kind, 0) + 1:
+        raise Invalid("Media sequence gap")
+    payload = data[HEADER.size :]
+    if kind == b"A" and (len(payload) % 2 or len(payload) > STRIDE * 2):
+        raise Invalid("Expected 16 kHz PCM16")
+    if kind == b"F" and not payload[8:].startswith(b"\xff\xd8"):
+        raise Invalid("Expected JPEG")
+    counters[kind] = seq
+    return kind, seq, payload
+
+
+def validate_action(args, size):
+    """Validate the native tool schema before crossing the network."""
+    args = dict(args)
+    action = args.get("action")
+    if not isinstance(action, str):
+        raise Invalid("Missing action")
+    fields = {"action"}
+    if action in POINTER or action in ("scroll", "hscroll"):
+        if "coordinate" in args or action in POINTER - {"left_mouse_down", "left_mouse_up"}:
+            fields.add("coordinate")
+            xy = args.get("coordinate")
+            if (
+                not isinstance(xy, list)
+                or len(xy) != 2
+                or not all(type(v) is int and 0 <= v <= 1000 for v in xy)
+            ):
+                raise Invalid("Expected two integer coordinates in 0..1000")
+            w, h = size
+            # The pinned vision encoder adds black bars on ultrawide displays.
+            if w > 1.85 * h:
+                canvas = round(w * 9 / 16)
+                y = (xy[1] * canvas - ((canvas - h) // 2) * 1000) / h
+                if not 0 <= y <= 1000:
+                    raise Invalid("Coordinate in letterbox")
+                args["coordinate"] = [xy[0], round(y)]
+        if action in ("scroll", "hscroll"):
+            fields.add("pixels")
+            if type(args.get("pixels")) is not int or not 1 <= abs(args["pixels"]) <= 4096:
+                raise Invalid("Invalid scroll distance")
+    elif action in ("key", "hold_key", "key_down", "key_up"):
+        fields.add("keys")
+        keys = args.get("keys")
+        if (
+            not isinstance(keys, list)
+            or not 1 <= len(keys) <= 6
+            or not all(isinstance(k, str) and 1 <= len(k) <= 24 for k in keys)
+        ):
+            raise Invalid("Expected an array of keys")
+        if action in ("key_down", "key_up") and len(keys) != 1:
+            raise Invalid("Expected one key")
+        if action == "key" and all(k.lower() in MODIFIERS for k in keys):
+            raise Invalid("Missing non-modifier key in shortcut")
+    elif action == "type":
+        fields.add("text")
+        if not isinstance(args.get("text"), str) or not 1 <= len(args["text"]) <= 4096:
+            raise Invalid("Invalid text")
+    elif action not in ("wait", "screenshot"):
+        raise Invalid("Unsupported action")
+    if action in ("hold_key", "wait"):
+        fields.add("time")
+        t = args.get("time")
+        if type(t) not in (int, float) or not 0 < t <= 10 or not math.isfinite(t):
+            raise Invalid("Invalid duration")
+    if set(args) != fields:
+        raise Invalid("Unexpected parameters")
+    return args
+
+
+def parse_output(output, size):
+    """Parse exactly one public Qwen call. Never interpret hidden thoughts or generated code."""
+    text = output.strip()
+    if not text or "<think>" in text or "</think>" in text:
+        raise Invalid("No public output")
+    if "<tool_call>" not in text:
+        if any(tag in text for tag in ("<function", "<parameter", "</tool_call>")):
+            raise Invalid("Incomplete tool call")
+        return Decision("reply", text)
+    if text.count("<tool_call>") != 1 or text.count("</tool_call>") != 1:
+        raise Invalid("Expected a single complete tool call")
+    prose, body = text.split("<tool_call>")
+    match = re.fullmatch(
+        r"\s*<function=(computer_use|reply)>(.*?)</function>\s*</tool_call>", body, re.DOTALL
+    )
+    if not match:
+        raise Invalid("Invalid tool envelope")
+    tool, rest = match.groups()
+    args = {}
+    while rest.strip():
+        param = re.match(r"\s*<parameter=(\w+)>(.*?)</parameter>", rest, re.DOTALL)
+        if not param or param[1] in args or "<parameter=" in param[2]:
+            raise Invalid("Invalid tool parameters")
+        name, raw = param.groups()
+        raw = raw.removeprefix("\n").removesuffix("\n")
+        if name == "text":
+            args[name] = raw
+        elif name in ("action", "status"):
+            args[name] = raw.strip()
+        else:
+            try:
+                args[name] = json.loads(raw)
+            except ValueError:
+                raise Invalid("Invalid parameter JSON") from None
+        rest = rest[param.end() :]
+    if tool == "reply":
+        resume = args.get("continue_previous_task", False)
+        if (
+            type(resume) is not bool
+            or not args.get("text")
+            or set(args) - {"text", "continue_previous_task"}
+        ):
+            raise Invalid("Invalid reply")
+        return Decision("reply", args["text"], resume=resume)
+    if args.get("action") == "terminate":
+        if args.get("status") not in ("success", "failure"):
+            raise Invalid("Missing completion status")
+        return Decision(
+            "done", args.get("text") or prose.strip().removeprefix("Action: ") or args["status"]
+        )
+    if args.get("action") == "call_user":
+        if not args.get("text"):
+            raise Invalid("Missing question")
+        return Decision("reply", args["text"])
+    return Decision("action", action=validate_action(args, size))

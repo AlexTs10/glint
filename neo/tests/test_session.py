@@ -1,0 +1,184 @@
+import asyncio
+import threading
+from contextlib import asynccontextmanager
+
+import pytest
+from aiohttp import ClientSession, WSServerHandshakeError, web
+
+from neo_drive.protocol import HEADER, LABELS, LOOKAHEAD, STRIDE, Decision, Signal
+from neo_drive.session import AFTER
+from neo_drive.web import application
+
+
+class Fake:
+    def __init__(self, labels, *, block=False):
+        self.labels = iter(labels)
+        self.calls = []
+        self.prepared = []
+        self.blocks = []
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.closed = False
+        if not block:
+            self.release.set()
+
+    def hear(self, block, busy):
+        label = next(self.labels)
+        self.blocks.append((block, busy))
+        probs = tuple(float(x == label) for x in LABELS)
+        return Signal(probs, probs[1], 0.9, len(self.blocks))
+
+    def prepare(self, frame):
+        self.prepared.append(frame.number)
+
+    def decode(self, frame, job, rollback):
+        self.calls.append((frame.number, job, rollback))
+        self.entered.set()
+        if not self.release.wait(timeout=5):
+            raise TimeoutError("decode test")
+        if len(self.calls) == 1:
+            return Decision("action", action={"action": "screenshot"})
+        return Decision("done", "Complete")
+
+    def close(self):
+        self.closed = True
+
+
+@asynccontextmanager
+async def server(engine):
+    runner = web.AppRunner(application(lambda: engine, {}))
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    try:
+        async with ClientSession() as client:
+            yield client, f"http://127.0.0.1:{runner.addresses[0][1]}/v1/drive"
+    finally:
+        await runner.cleanup()
+
+
+async def until(ws, kind):
+    async with asyncio.timeout(4):
+        while True:
+            msg = await ws.receive_json()
+            if msg["type"] == kind:
+                return msg
+
+
+async def frame(ws, seq=1, after=0):
+    await ws.send_bytes(HEADER.pack(b"F", seq) + AFTER.pack(after) + b"\xff\xd8frame")
+
+
+async def samples(ws, number, first=1):
+    for seq in range(first, first + number):
+        await ws.send_bytes(HEADER.pack(b"A", seq) + bytes([seq]) * (STRIDE * 2))
+
+
+@pytest.mark.asyncio
+async def test_one_session_and_fresh_observations():
+    engine = Fake(["background", "hold", "background", "end", "background"])
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await until(ws, "ready")
+        with pytest.raises(WSServerHandshakeError) as err:
+            await client.ws_connect(url)
+        assert err.value.status == 409
+        await frame(ws)
+        await samples(ws, 5)
+        msg = await until(ws, "action")
+        assert msg["frame"] == 1
+        assert engine.calls[0][1].voice == (1, 2, 3, 4)
+        assert engine.blocks[0][0] == bytes([1]) * (2 * STRIDE) + bytes([2]) * (2 * LOOKAHEAD)
+        await frame(ws, 2)
+        await ws.send_json({"type": "result", "id": 1, "epoch": 0, "frame": 1, "status": "posted"})
+        await samples(ws, 1, 6)
+        await until(ws, "signal")
+        assert len(engine.calls) == 1
+        await frame(ws, 3, 1)
+        assert (await until(ws, "done"))["text"] == "Complete"
+        assert engine.calls[1][0] == 3 and engine.calls[1][1].outcome == "posted"
+    assert engine.closed
+
+
+@pytest.mark.asyncio
+async def test_interruption_during_decode():
+    engine = Fake(["hold", "end", "interrupt", "hold", "end"], block=True)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await samples(ws, 3)
+        await until(ws, "working")
+        assert await asyncio.to_thread(engine.entered.wait, 1)
+        await samples(ws, 3, 4)
+        cancel = await until(ws, "cancel")
+        assert cancel["epoch"] == 1
+        assert engine.blocks[2][1]
+        engine.release.set()
+        seen = []
+        while "done" not in seen:
+            seen.append((await ws.receive_json(timeout=3))["type"])
+        assert "action" not in seen
+        assert engine.calls[-1][2]
+        assert engine.calls[-1][1].voice == (3, 4, 5)
+
+
+@pytest.mark.asyncio
+async def test_interrupt_in_flight_action_and_late_ack():
+    engine = Fake(["hold", "end", "interrupt", "end"])
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await samples(ws, 3)
+        await until(ws, "action")
+        await samples(ws, 1, 4)
+        await until(ws, "cancel")
+        await ws.send_json({"type": "result", "id": 1, "epoch": 0, "frame": 1, "status": "posted"})
+        await frame(ws, 2, 1)
+        await samples(ws, 1, 5)
+        await until(ws, "done")
+        assert engine.calls[-1][0] == 2
+
+
+@pytest.mark.asyncio
+async def test_silence_and_bad_packets():
+    engine = Fake(["background", "end", "end", "background"])
+    async with server(engine) as (client, url):
+        with pytest.raises(WSServerHandshakeError):
+            await client.ws_connect(url, origin="https://invalid.test")
+        async with client.ws_connect(url) as ws:
+            await frame(ws)
+            await samples(ws, 5)
+            for _ in range(4):
+                await until(ws, "signal")
+            assert not engine.calls
+            await samples(ws, 1, 9)
+            await ws.receive(timeout=2)
+            assert ws.closed
+
+
+@pytest.mark.asyncio
+async def test_swift_wire():
+    import os
+    import sys
+
+    if sys.platform != "darwin":
+        pytest.skip("Swift client needs macOS")
+    engine = Fake(["hold", "end"])
+    async with server(engine) as (_, url):
+        env = dict(os.environ, NEO_TEST_URL=url.replace("http://", "ws://"))
+        task = await asyncio.create_subprocess_exec(
+            "swift",
+            "test",
+            "--package-path",
+            "mac",
+            "--filter",
+            "testLoopback",
+            env=env,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        try:
+            stdout, _ = await asyncio.wait_for(task.communicate(), 120)
+            assert task.returncode == 0, stdout.decode()[-1500:]
+            assert len(engine.calls) == 2, stdout.decode()[-1000:]
+        finally:
+            if task.returncode is None:
+                task.kill()
+                await task.wait()

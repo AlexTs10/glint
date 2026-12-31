@@ -1,81 +1,70 @@
-# Try Skydive-Neo on a Mac
+# Neo Drive for macOS
 
-This experiment runs [Neo OSS](https://github.com/Skywalker-yqz/Skydive-Neo/tree/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a) on a private Modal Server. It uses the upstream Swift client with an English interface and leaves Glint's runtime unchanged. Skydive-Neo is an independent open-source project. OpenAI's Skydive app inside ChatGPT is separate and isn't required.
+This is Glint’s model-driven desktop experiment. The [pinned Skydive-Neo OSS model](https://github.com/Skywalker-yqz/Skydive-Neo/tree/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a) runs on two H100s. One signed menu-bar app streams microphone audio and the main display to a private WebSocket. The same model decides when you’re speaking, when to interrupt, what to say and which Mac input to request. Replies appear as text. There is no voice synthesis or local speech recognizer in this client.
 
-## Run a session
+## Use it
 
-On the first launch, open **SkydiveNeo.app** by itself to set up permissions without reserving GPUs. The command bar will say **Server offline** until the launcher starts. Click **Allow Screen** and enable **SkydiveNeo** in System Settings → Privacy & Security → Screen & System Audio Recording. Choose **Quit & Reopen** if prompted. Click **Allow Accessibility** for desktop control and shortcuts. The mic button requests microphone access separately.
+Open **SkydiveNeo.app**. Press **⌥ Space** or choose **Start Drive**. Use **Check Permissions…** in the menu for missing macOS grants. The microphone, screen and Accessibility permissions are required. Quit any other app that owns the shortcut. A session starts only after a manual start and a successful server handshake.
 
-To run the model, double-click **Start Neo.command**. It starts the private bridge and opens Neo. Quit any other app holding Option-Space.
+**Live Drive posts real input to the main display.** Start on a test desktop. While active, every microphone sample, including quiet periods, and main-display screenshots leave the Mac for the selected Modal workspace. System audio is excluded. The app does not ask before each input. A model-generated action can be wrong. Press **Esc twice**, press **⌥ Space** again, use **Stop**, or quit the app. A stop releases held keys and mouse buttons, closes the connection and revokes its temporary grant. It cannot undo inputs already posted.
 
-From the Glint checkout, you can also run either command with the same Modal profile and environment you used for deployment.
+The helper uses the selected Modal profile to mint a temporary proxy credential and passes it through a private pipe. The Swift app connects directly to Modal. No local port, foreground Terminal process, transcript, keyword router, fake user turns or action scripts are required. A startup health check can retry while the model warms up. A live session never reconnects or replays automatically. Sessions end after 30 minutes at the latest. An abrupt kill of the credential helper can leave a proxy credential that needs removal in Modal.
+
+## Install
+
+Use macOS 14 or newer, Swift 6, uv and a stable Apple Development signing identity. From the Glint checkout, choose your existing Modal workspace and set a local signing identity once.
 
 ```sh
 cd neo
-uv run --python 3.12 connect.py --check
-uv run --python 3.12 connect.py
-```
-
-The check uses the native client with generated screen images and synthesized speech. The second command opens the menu-bar app after the server warms up. **The app can send your screen at connection time, including in Dry-Run.** Switch to a test desktop first. Allow Screen Recording and Microphone when prompted. Accessibility is needed for driving the Mac and global shortcuts.
-
-- Start in **Dry-Run** to inspect actions. Select **Drive** for real input.
-- Hold **⌥ Space** to speak or turn on the microphone for continuous listening. **⌥ ⌘ K** opens the command panel. Press **Esc twice** to stop a task.
-- Right-click the menu-bar icon and choose **Quit SkydiveNeo** to quit. Control-C in Terminal disconnects the bridge and leaves the app open. The launcher keeps the GPUs warm for up to 30 minutes once connected. The server scales to zero after roughly two minutes without traffic. Cold starts, idle time and warmup are billable.
-
-The microphone starts muted on every launch. The launcher waits three seconds on quit to reconnect if macOS reopens the app after a permission change. If the relaunch takes longer, reopen **Start Neo.command**.
-
-The local bridge listens on 127.0.0.1:18710. It accepts the native client's binary screen, audio and action requests, uses a pool of HTTPS connections, and deletes its temporary Modal proxy token on exit. If forcibly killed, check Modal's proxy token list for a leftover token. The model weights and compiled extension persist in separate Volumes.
-
-## What differs from upstream
-
-The [Mac patch](macos-en.patch) translates the command bar, settings, menus, history and status messages. New profiles default to English speech. Existing profiles keep their saved language. Neo checks Screen Recording access silently and only asks for it on a click. When a screen image is unavailable, Neo skips the action instead of sending a blank frame. The checkpoint and Neo protocol are unchanged.
-
-During the image build, the server replaces one slow Qwen4 vision operation in the pinned Transformers package. Each input patch has exactly the dimensions of one convolution kernel. A linear projection using the same flattened weights and bias computes the same dot products, with small differences in BF16 rounding. The build fails if it cannot identify that projection.
-
-The first launch runs Neo's package, GPU and checkpoint checks and compiles CUDA kernels. A successful warmup saves the Triton and CUDA compiler caches for later launches. Cold starts still load the model and capture CUDA graphs. Use a new kernel Volume when changing the toolchain.
-
-## Deploy once
-
-Install the Modal CLI (tested with 1.5.1) and sign in to a workspace that can run two H100s. Run from this directory.
-
-```sh
-export MODAL_ENVIRONMENT=main
+export MODAL_PROFILE=YOUR_PROFILE MODAL_ENVIRONMENT=main
 export MODAL_IMAGE_BUILDER_VERSION=2025.06
-modal run weights.py::cache
-modal deploy server.py::app
-```
-
-The first command downloads and verifies only the pinned [OSS files](https://huggingface.co/Skywalker0410/Skydive-Neo/tree/0e0263f01c6c7659a3cb57891f8c138224345acc/oss) on CPU. The second builds the CUDA environment, with one on-demand TP2 container in Europe. Keep the endpoint authenticated. Use `modal app logs glint-neo` for startup diagnostics and `modal app stop glint-neo` to remove the deployment. Stopping the app keeps its Volumes.
-
-## Install the Mac app once
-
-Use Swift 6, Python 3.12, uv and the [upstream client build instructions](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/docs/DESKTOP.md) to prepare the native libraries and the `desktop/` assets from the pinned model revision above. The Hugging Face snapshot omits the optional offline manifest. Verify the download with the HF CLI.
-
-Use an Apple Development identity to keep [the app's signing requirement](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements) stable across builds. The [build script](build-mac.sh) uses Glint's local `glint.signingIdentity` setting and checks that the installed app and its replacement match. A previous ad hoc build needs a one-time migration. If macOS still shows access for the old copy, remove only the old SkydiveNeo entry from the affected privacy pane and add the signed copy in `~/Applications/Skydive Neo/`.
-
-Quit Neo and run the following from the Glint checkout. Use a clean Skydive-Neo checkout at `aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a`. The script applies the patch, runs the native tests, builds, signs and installs the app and CLI. The example assumes the source directories and the downloaded `Model/desktop/` assets share a parent folder.
-
-```sh
-# Skip the first two commands if Glint already has a signing identity.
+uv sync --frozen
 security find-identity -v -p codesigning
 git config --local glint.signingIdentity YOUR_CERTIFICATE_HASH
-neo/build-mac.sh ../skydive-neo-upstream ../Model
+./build-mac.sh --install "$MODAL_PROFILE"
 ```
 
-For a double-click launcher, run the following from Glint's `neo/` folder with the deployment's profile selected. This saves the profile name locally. The launcher uses the `main` environment.
+Running `./build-mac.sh` alone only stages and verifies `dist/SkydiveNeo.app`. Installation keeps the existing bundle ID and checks the previous signing requirement. It moves the previous app and launcher into a dated backup under `~/Applications/Skydive Neo/backups/`. The profile name stays outside git. The English client is self-contained apart from uv and the Modal account. The old patched client remains in git history at `6b93ff1`.
+
+## Deploy the private server
 
 ```sh
-dest="$HOME/Applications/Skydive Neo"
-cp connect.py "Start Neo.command" "$dest/"
-modal profile current > "$dest/modal-profile"
+# Only needed once per workspace. Downloads 146.7 GB of verified weights on CPU.
+uv run modal run weights.py::cache
+uv run modal deploy server.py::app
+# Optional paid health and socket check. Does not read the microphone or screen.
+uv run connect.py --check
 ```
 
-Check **Settings → Voice → Speech language** for **English (en)**. This controls speech independently of the English interface. The CLI benchmark uses its own built-in Mandarin sample. For the low-latency English test, we used non-thinking mode, a 1280-pixel long edge and the same audio sizes as Neo's CLI benchmark. The following optional first-run profile only applies if no settings exist yet. Run it before opening the app.
+The service is `glint-neo-drive` in the selected workspace. It scales to zero, accepts one active conversation and uses an authenticated web server. Startup, active time and the idle window are billable. A session can take minutes to start from cold. `uv run modal app stop glint-neo-drive` removes the deployment and keeps the model and compiler volumes.
+
+The build checks both the [source archive](https://github.com/Skywalker-yqz/Skydive-Neo/tree/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a) and the [weight revision](https://huggingface.co/Skywalker0410/Skydive-Neo/tree/0e0263f01c6c7659a3cb57891f8c138224345acc/oss). The server replaces a slow one-patch convolution with the equivalent flattened linear projection. The pinned integration in [install.py](neo_drive/install.py) exposes the native duplex outputs, substitutes the Drive harness, and starts the WebSocket server after the original TP warmup. The Mac icon comes from the same upstream revision. See [upstream attribution](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/LICENSES.md).
+
+## How the stream works
+
+1. The Mac converts every microphone buffer to 16 kHz mono PCM16 and sends 40 ms packets. ScreenCaptureKit captures the main display at up to 1280 pixels on the long edge roughly four times per second. It excludes Neo. Input and screen capture stay independent.
+2. The hearing worker advances the native Qwen3-Omni and CAM++ path every 240 ms, with 90 ms of lookahead. It publishes the four-way probabilities, end probability and target-speaker probability while the decoder is running. It rebases bounded acoustic caches with overlap to avoid keeping every sample forever.
+3. The four-way head selects hold, end, background or interrupt. An end following speech submits the accumulated encoded features. Repeated isolated ends submit nothing. A model interrupt invalidates pending work immediately. The decoder drains an in-flight computation and discards its result. Rollback uses Neo’s saved state when available. An interrupted first step can require a clean model context.
+4. During speech the server can pre-encode the screen. It reuses that work only for identical JPEG bytes in the same context. The Qwen4 decoder receives the audio features and latest image. A single validated public tool call can request mouse, keyboard, text, wait or observation. A final reply or completion ends the action loop. Only the model’s explicit continuation flag resumes a task after a reply.
+5. The client acknowledges a posted input, observation or failure. It captures a new frame **after** the acknowledgement before the next step. A posted event only proves delivery to the OS. The model inspects the image to decide what happened.
+
+The versioned [protocol](neo_drive/protocol.py) uses a WebSocket at `/v1/drive`. A binary audio message contains `A`, a big-endian UInt64 sequence and little-endian PCM. A frame contains `F`, its own UInt64 sequence, the UInt64 ID of the last acknowledged action, and a JPEG. Sequences start at one. Results include the action ID, frame ID, epoch and status. Cancellation advances the epoch. Invalid sequences, excessive backlog, failed capture, expired sessions and lost connections stop the stream.
+
+## Reproduce the checks and training
 
 ```sh
-domain=ai.skydiveneo.desktop
-if ! defaults read "$domain" "$domain.profile" >/dev/null 2>&1; then
-    settings='{"language":"en","executionMode":"Dry-Run","thinkingMode":"non-thinking","thinkingBudget":0,"enableReplyTool":true,"resolutionMode":"1280","preStreamFirstBytes":16000,"preStreamStepBytes":23040}'
-    defaults write "$domain" "$domain.profile" -data "$(printf %s "$settings" | xxd -p | tr -d '\n')"
-fi
+uv run python -m pytest -q
+swift test --package-path mac
+uv run python -m neo_drive.fixtures artifacts/synthetic
+uv run python study.py --workspace "$MODAL_PROFILE"
+# Explicitly reserves two H100s for one isolated sandbox, capped at 19 minutes.
+uv run python study.py --workspace "$MODAL_PROFILE" --gpu
 ```
+
+The local tests use a simulated model and intercept CGEvents before posting. The Swift loopback test runs through pytest on macOS. Fixtures use macOS `say` and `afconvert` to generate English speech and Pillow to draw screens. Generated audio, checkpoints, diagnostic logs, signing material and billing profiles stay outside git.
+
+The CPU preflight checks all media and passes the shortcut episodes through upstream’s training input validator. The GPU study reads the existing checkpoint and kernel volumes read-only and binds only loopback inside a network-isolated sandbox. It compares mixed INT4/INT8 experts with all-INT4 experts if the first run leaves enough time. The measurement of decoder quality uses known speech boundaries. The separate real-time replay uses the model’s own boundaries and a simulated action recipient.
+
+The [training code](neo_drive/training.py) updates the native four-way readout on frozen 512-dimensional hearing features. One learned bias vector gives it the session’s busy state. A second experiment teacher-forces correct key arrays and fits sparse changes to the corresponding existing Qwen output rows. No secondary runtime classifier or per-command substitutions are added. Training and evaluation speakers are disjoint. The data are synthetic, so a good outcome here does not establish reliability on real microphones, accents or overlapping voices.
+
+The default deployment loads the original model unless a validated checkpoint is explicitly selected. To include a candidate use `NEO_DUPLEX_HEAD=artifacts/results/duplex.npz uv run modal deploy server.py::app`. The joint candidate also changes shortcut output rows. Review the separate reports and the regression cases before using it. Redeploy without the variable to restore base weights.

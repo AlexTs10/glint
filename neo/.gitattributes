@@ -1,2 +1,0 @@
-# A context line in a patch starts with a space, even before a plist tab.
-*.patch whitespace=-space-before-tab

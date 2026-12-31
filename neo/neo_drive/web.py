@@ -1,0 +1,73 @@
+"""Single-tenant websocket service. No desktop history, audio or pixels in logs."""
+
+import asyncio
+import logging
+import os
+import threading
+from pathlib import Path
+
+from aiohttp import web
+
+from .native import Engine
+from .protocol import LIMIT, VERSION, Invalid
+from .session import Session
+
+logger = logging.getLogger(__name__)
+
+
+def application(engine_factory, metadata):
+    app = web.Application(client_max_size=LIMIT)
+    exclusive = asyncio.Lock()
+
+    async def health(request):
+        return web.json_response({**metadata, "protocol": VERSION, "busy": exclusive.locked()})
+
+    async def drive(request):
+        if request.headers.get("Origin") is not None:
+            raise web.HTTPForbidden()
+        if exclusive.locked():
+            raise web.HTTPConflict(text="Already in use")
+        async with exclusive:
+            ws = web.WebSocketResponse(heartbeat=15, max_msg_size=LIMIT, compress=False)
+            await ws.prepare(request)
+            try:
+                async with asyncio.timeout(1800):
+                    await Session(ws, engine_factory()).run()
+            except (Invalid, ValueError, asyncio.QueueFull, TimeoutError, ConnectionError) as exc:
+                logger.warning("Drive ended (%s)", type(exc).__name__)
+                await ws.close(code=1008, message=b"Stream ended or invalid media")
+            except Exception:
+                logger.exception("Drive worker failed")
+                await ws.close(code=1011, message=b"Model worker failed")
+            finally:
+                await ws.close()
+            return ws
+
+    app.router.add_get("/health", health)
+    app.router.add_get("/v1/drive", drive)
+    return app
+
+
+def serve(harness, gpu, info, host, port):
+    # This branch exists only in the isolated benchmark container. No training routes.
+    study = os.getenv("NEO_STUDY_DIR")
+    if study:
+        if host != "127.0.0.1":
+            raise ValueError("Isolated training requires loopback")
+        from .study import prepare
+
+        prepare(harness, Path(study))
+    elif os.getenv("NEO_DUPLEX_HEAD"):
+        from .training import install
+
+        install(harness, Path(os.environ["NEO_DUPLEX_HEAD"]))
+
+    metadata = {k: info[k] for k in ("ready", "gpu_name", "architecture", "tp_size")}
+    app = application(lambda: Engine(harness, gpu), metadata)
+    threading.Thread(
+        target=web.run_app,
+        args=(app,),
+        name="drive-socket",
+        daemon=True,
+        kwargs={"host": host, "port": port, "handle_signals": False, "access_log": None},
+    ).start()
