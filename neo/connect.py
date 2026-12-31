@@ -2,11 +2,12 @@
 # requires-python = ">=3.12"
 # dependencies = ["modal==1.5.1", "aiohttp>=3.12,<4"]
 # ///
-"""Bridge the original Skydive-Neo macOS app to one private Modal Server."""
+"""Bridge the native Skydive-Neo macOS app to one private Modal Server."""
 
 import argparse
 import asyncio
 import os
+import re
 import signal
 import time
 from contextlib import asynccontextmanager
@@ -24,7 +25,7 @@ POSTS = ("reset", "config", "hot_reload", "pre_encode_screen", "pre_encode_scree
 
 def bridge(client, remote, auth):
     async def forward(req):
-        # The unmodified native client only speaks HTTP on loopback.
+        # The native client only speaks HTTP on loopback.
         if req.host != LOCAL.split("//")[1] or "Origin" in req.headers or "Sec-Fetch-Site" in req.headers:
             raise web.HTTPForbidden()
         headers = {k: v for k, v in req.headers.items()
@@ -88,10 +89,44 @@ async def run(*cmd):
         raise RuntimeError(f"{Path(cmd[0]).name} failed")
 
 
+async def neo_running():
+    executable = HOME / "SkydiveNeo.app/Contents/MacOS/SkydiveNeo"
+    check = await asyncio.create_subprocess_exec(
+        "/usr/bin/pgrep", "-u", str(os.getuid()), "-f", "^" + re.escape(str(executable)) + "( |$)",
+        stdout=asyncio.subprocess.DEVNULL)
+    return await check.wait() == 0
+
+
+async def serve_desktop(client):
+    while True:
+        app = await asyncio.create_subprocess_exec(
+            "open", "-W", "--env", f"SKYDIVE_SERVER_URL={LOCAL}", HOME / "SkydiveNeo.app")
+        try:
+            while app.returncode is None:
+                try:
+                    await asyncio.wait_for(app.wait(), 45)
+                except TimeoutError:
+                    async with client.get(LOCAL + "/health") as response:
+                        response.raise_for_status()
+            if app.returncode:
+                raise RuntimeError("Could not open SkydiveNeo")
+        finally:
+            # Only stop the open -W helper, leaving the user's menu-bar app alone.
+            if app.returncode is None:
+                app.terminate()
+                await app.wait()
+
+        # macOS can quit and reopen Neo after a permission change. Attach to the
+        # replacement only if it exists. An ordinary quit still ends the session.
+        await asyncio.sleep(3)
+        if not await neo_running():
+            return
+
+
 async def connect(check):
     cli = HOME / "skydiveneo-cli"
     if not cli.is_file() or not (HOME / "SkydiveNeo.app").is_dir():
-        raise FileNotFoundError(f"Install the original Neo app and CLI in {HOME}")
+        raise FileNotFoundError(f"Install the Neo app and CLI in {HOME}")
     workspace = modal.Workspace.from_context()
     await workspace.hydrate.aio()
     print(f"Starting Neo in {workspace.name}/{ENVIRONMENT}. Two H100s are billed while running.",
@@ -120,24 +155,8 @@ async def connect(check):
             print("Neo will share the screen with your private Modal server.\n"
                   "Quit the app or press Control-C here to disconnect. This session lasts up to 30 minutes.",
                   flush=True)
-            app = await asyncio.create_subprocess_exec(
-                "open", "-W", "--env", f"SKYDIVE_SERVER_URL={LOCAL}", HOME / "SkydiveNeo.app")
-            try:
-                async with asyncio.timeout(1800):
-                    # Keep the remote session in memory between commands.
-                    while app.returncode is None:
-                        try:
-                            await asyncio.wait_for(app.wait(), 45)
-                        except TimeoutError:
-                            async with client.get(LOCAL + "/health") as response:
-                                response.raise_for_status()
-                    if app.returncode:
-                        raise RuntimeError("Could not open SkydiveNeo")
-            finally:
-                # Only stop the open -W helper, leaving the user's menu-bar app alone.
-                if app.returncode is None:
-                    app.terminate()
-                    await app.wait()
+            async with asyncio.timeout(1800):
+                await serve_desktop(client)
         finally:
             await runner.cleanup()
 
