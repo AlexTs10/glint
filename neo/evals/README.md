@@ -36,9 +36,12 @@ Choose a workspace that already has the [verified weights](../README.md#deploy-t
 ```sh
 export MODAL_IMAGE_BUILDER_VERSION=2025.06
 python -m evals.cloud --workspace "$WORKSPACE" --seconds 300 preflight
+python -m evals.cloud --workspace "$WORKSPACE" --seconds 14500 --max-compute-usd 1.16 idle
 ```
 
-The preflight is CPU only. It tests a real Chromium lobby, loads synthetic voice fixtures and captures both Office applications. A GPU run needs two H100s. Select suites and set a per-invocation compute budget, for example with the following commands. Each command is billed separately. Check the [current price](https://modal.com/pricing) before running.
+Both commands above use CPU only. Preflight tests a real Chromium lobby, loads synthetic voice fixtures and captures both Office applications. The idle control starts every full Arena ladder and sends no player input. Some environments award passive points.
+
+A GPU run requests two H100s. [Modal may allocate H200s at the same price](https://modal.com/docs/guide/gpu#automatic-upgrades-to-h200s). Inspect `worker.json` before comparing timings. Pass `--exact-h100` to decline the upgrade. Select suites and set a per-invocation compute budget, for example with the following commands. Each command is billed separately. Check the [current price](https://modal.com/pricing) before running.
 
 ```sh
 python -m evals.cloud --workspace "$WORKSPACE" --gpu --seconds 12900 \

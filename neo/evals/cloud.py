@@ -17,10 +17,22 @@ from .images import PYTHON, cpu_image, files, suites, verify_workspace
 
 RESULTS = "glint-neo-eval-results"
 HERE = Path("artifacts/evaluation")
-SUITES = ("preflight", "duplex", "safety", "arena", "office", "operator", "text", "voice", "endpoints")
+SUITES = (
+    "preflight",
+    "idle",
+    "duplex",
+    "safety",
+    "arena",
+    "office",
+    "operator",
+    "text",
+    "voice",
+    "endpoints",
+)
 OFFLINE = {"text", "voice", "endpoints"}
 # Fixed limits for wall time. One call, no pool of idle warm containers.
 GPU_HOURLY = (2 * 0.001192 + 8 * 0.0000131 + 128 * 0.00000222) * 3600
+CPU_HOURLY = (4 * 0.0000131 + 12 * 0.00000222) * 3600
 
 
 def worker(folder, seconds, names, quant):
@@ -81,7 +93,7 @@ def collect(folder, reports):
 
 def image_for(names):
     image = server.service_image
-    if set(names) & {"preflight", "duplex", "safety", "arena", "office", "operator"}:
+    if set(names) & {"preflight", "idle", "duplex", "safety", "arena", "office", "operator"}:
         image = cpu_image()
     if "safety" in names or "endpoints" in names:
         image = files(
@@ -116,17 +128,18 @@ def run(args):
     names, seconds = args.suites, args.seconds
     if len(set(names)) != len(names) or not names or not set(names) <= set(SUITES):
         raise ValueError(f"Choose one or more distinct suites from {SUITES}")
-    gpu = "preflight" not in names
+    gpu = not set(names) & {"idle", "preflight"}
     if not gpu and len(names) != 1:
-        raise ValueError("CPU preflight runs independently")
-    if not 120 <= seconds <= (18000 if gpu else 600):
+        raise ValueError("Each CPU suite runs independently")
+    if not 120 <= seconds <= (600 if names == ["preflight"] else 18000):
         raise ValueError("Invalid wall-clock budget")
     if gpu and not args.gpu:
         raise ValueError("This run bills two H100s. Use --gpu and set --seconds explicitly")
-    if args.gpu and not gpu:
-        raise ValueError("CPU preflight never requires --gpu")
-    if gpu and (
-        not math.isfinite(args.max_compute_usd) or args.max_compute_usd < GPU_HOURLY * seconds / 3600
+    if (args.gpu or args.exact_h100) and not gpu:
+        raise ValueError("CPU tests never require GPU flags")
+    hourly = GPU_HOURLY if gpu else CPU_HOURLY
+    if names != ["preflight"] and (
+        not math.isfinite(args.max_compute_usd) or args.max_compute_usd < hourly * seconds / 3600
     ):
         raise ValueError("The chosen runtime exceeds --max-compute-usd")
     folder = uuid.uuid4().hex
@@ -141,7 +154,8 @@ def run(args):
         "neo_code": server.CODE,
         "weights": REV,
         "gpu_count": 2 if gpu else 0,
-        "rate_usd_hour": round(GPU_HOURLY, 5) if gpu else None,
+        "rate_usd_hour": round(hourly, 5),
+        "exact_h100": args.exact_h100,
     }
     meta = out / "run.json"
     meta.write_text(json.dumps(run_info, indent=2))
@@ -169,7 +183,7 @@ def run(args):
         block_network=True,
         restrict_modal_access=True,
         volumes=mounts,
-        gpu="H100:2" if gpu else None,
+        gpu=("H100!:2" if args.exact_h100 else "H100:2") if gpu else None,
     )(worker)
     with modal.enable_output(), app.run(detach=True) as deployed:
         run_info["app_id"] = deployed.app_id
@@ -191,6 +205,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=300)
     parser.add_argument("--max-compute-usd", type=float, default=0)
     parser.add_argument("--gpu", action="store_true")
+    parser.add_argument("--exact-h100", action="store_true", help="Decline automatic H200 upgrades")
     parser.add_argument("--quant", choices=["hybrid", "int4"], default="hybrid")
     parser.add_argument("suites", nargs="*")
     run(parser.parse_args())

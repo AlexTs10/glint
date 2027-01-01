@@ -225,7 +225,8 @@ def arena(data):
             }
         )
     return {
-        "source": "Skydive-Arena, English prompts synthesized, operator fallback enabled",
+        "source": "Skydive-Arena",
+        "mode": data["settings"]["mode"],
         "summary": data["summary"],
         "rows": attempts,
     }
@@ -238,7 +239,7 @@ def main():
     parser.add_argument("--suites", nargs="+", default=["duplex", "safety", "operator", "office"])
     parser.add_argument("--first-attempt", type=Path)
     args = parser.parse_args()
-    modes = {"duplex": duplex, "safety": safety, "operator": arena, "office": office}
+    modes = {"duplex": duplex, "safety": safety, "operator": arena, "idle": arena, "office": office}
     for name in args.suites:
         data = json.loads((args.run / (name + ".json")).read_bytes())
         result = modes[name](data)

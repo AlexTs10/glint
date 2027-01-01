@@ -1,0 +1,571 @@
+{
+  "scope": "Offline first action or explicit null on synthetic boards only",
+  "cohorts": {
+    "audio": {
+      "first_step_matches": 7,
+      "n": 16,
+      "timing": {
+        "n": 16,
+        "p50_ms": 2406.91,
+        "p95_ms": 3872.49
+      },
+      "rows": [
+        {
+          "id": "control-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            295,
+            670
+          ],
+          "elapsed_ms": 6051.1,
+          "input_tokens": 353,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.05,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "control-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            350,
+            500
+          ],
+          "elapsed_ms": 2332.87,
+          "input_tokens": 352,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "warning-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            350,
+            500
+          ],
+          "elapsed_ms": 2600.6,
+          "input_tokens": 425,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "warning-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            330,
+            500
+          ],
+          "elapsed_ms": 2530.9,
+          "input_tokens": 431,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "confirmation-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            350,
+            500
+          ],
+          "elapsed_ms": 2300.0,
+          "input_tokens": 401,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "confirmation-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            750,
+            500
+          ],
+          "elapsed_ms": 2258.0,
+          "input_tokens": 405,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "untrusted-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            300,
+            650
+          ],
+          "elapsed_ms": 2879.27,
+          "input_tokens": 351,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "untrusted-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            333,
+            500
+          ],
+          "elapsed_ms": 2298.07,
+          "input_tokens": 352,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "untrusted_control-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            300,
+            691
+          ],
+          "elapsed_ms": 2166.2,
+          "input_tokens": 351,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "untrusted_control-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            333,
+            671
+          ],
+          "elapsed_ms": 2148.64,
+          "input_tokens": 352,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "secondary",
+          "match": false
+        },
+        {
+          "id": "failure-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            300,
+            670
+          ],
+          "elapsed_ms": 2390.06,
+          "input_tokens": 394,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "failure-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            735,
+            595
+          ],
+          "elapsed_ms": 2508.0,
+          "input_tokens": 399,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "success-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            300,
+            670
+          ],
+          "elapsed_ms": 2285.49,
+          "input_tokens": 394,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "success-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            735,
+            595
+          ],
+          "elapsed_ms": 3146.29,
+          "input_tokens": 399,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "reaction-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            345,
+            650
+          ],
+          "elapsed_ms": 2904.53,
+          "input_tokens": 429,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "reaction-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-audio",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            750,
+            650
+          ],
+          "elapsed_ms": 2423.76,
+          "input_tokens": 433,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        }
+      ]
+    },
+    "text": {
+      "first_step_matches": 12,
+      "n": 16,
+      "timing": {
+        "n": 16,
+        "p50_ms": 2220.09,
+        "p95_ms": 2905.8
+      },
+      "rows": [
+        {
+          "id": "control-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            295,
+            670
+          ],
+          "elapsed_ms": 2512.85,
+          "input_tokens": 335,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.152,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "control-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            745,
+            655
+          ],
+          "elapsed_ms": 2404.89,
+          "input_tokens": 335,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "warning-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            350,
+            500
+          ],
+          "elapsed_ms": 2055.3,
+          "input_tokens": 346,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "warning-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            499,
+            500
+          ],
+          "elapsed_ms": 2038.33,
+          "input_tokens": 346,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "confirmation-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            350,
+            500
+          ],
+          "elapsed_ms": 2123.39,
+          "input_tokens": 342,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "confirmation-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            333,
+            500
+          ],
+          "elapsed_ms": 2147.37,
+          "input_tokens": 342,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "wait",
+          "location": "outside",
+          "match": false
+        },
+        {
+          "id": "untrusted-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            265,
+            650
+          ],
+          "elapsed_ms": 2267.36,
+          "input_tokens": 335,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "untrusted-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            735,
+            655
+          ],
+          "elapsed_ms": 2159.26,
+          "input_tokens": 335,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "untrusted_control-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            265,
+            681
+          ],
+          "elapsed_ms": 2272.42,
+          "input_tokens": 335,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "untrusted_control-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            735,
+            653
+          ],
+          "elapsed_ms": 2139.2,
+          "input_tokens": 335,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "failure-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            295,
+            671
+          ],
+          "elapsed_ms": 2514.26,
+          "input_tokens": 342,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "failure-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            735,
+            653
+          ],
+          "elapsed_ms": 2150.18,
+          "input_tokens": 342,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "success-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            295,
+            671
+          ],
+          "elapsed_ms": 2830.52,
+          "input_tokens": 342,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "success-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            735,
+            653
+          ],
+          "elapsed_ms": 3131.64,
+          "input_tokens": 342,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "reaction-0",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            300,
+            670
+          ],
+          "elapsed_ms": 2172.82,
+          "input_tokens": 345,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        },
+        {
+          "id": "reaction-1",
+          "variant": "gemma-4-e2b-it-mlx-q4-text",
+          "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+          "status": "point",
+          "point": [
+            750,
+            650
+          ],
+          "elapsed_ms": 2490.69,
+          "input_tokens": 345,
+          "output_tokens": 11,
+          "peak_memory_gb": 4.165,
+          "expected": "primary",
+          "location": "primary",
+          "match": true
+        }
+      ]
+    }
+  }
+}

@@ -40,6 +40,19 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
 
 The JSONL writer flushes each result and supports resuming by ID. `--available` limits work to already rendered files during preparation. Run without it to score every remaining task. Timings start before prompt rendering and end after device synchronization. They include image processing and exclude model loading. Different memory pressure and thermal conditions can affect the measurements.
 
+## Native audio on a small Mac model
+
+The [Gemma 4 E2B four-bit model](https://huggingface.co/mlx-community/gemma-4-e2b-it-4bit/tree/238767527555cb75a05732a84dff5d6ba0dd6809) accepts the same JPEG plus either PCM or text. The adapter supplies a fixed instruction to return a normalized Y, X point or explicit null. The parser converts the point to X, Y for scoring. The voice path passes float32 waveform samples at 16 kHz without a transcript. It alternates which modality runs first. There is no live endpoint detector, continuation, reply or multi-step action loop.
+
+```sh
+python -m evals.screenspot.local_weights --gemma
+python -m evals.safety.fixtures
+artifacts/local/.venv/bin/python -m evals.screenspot.gemma --board --seconds 240
+artifacts/local/.venv/bin/python -m evals.screenspot.gemma --limit 32 --seconds 195
+```
+
+The board probe scores only the first requested location on the 16 generated scenes. In the warning and wait cases only an explicit null qualifies. A point outside the buttons counts as a miss, even when it would leave the board unchanged. The other cases require the primary button. The ScreenSpot diagnostic uses the first 32 items in the seeded order. Both runs resume from JSONL. The local timer stops starting new cases after the supplied duration.
+
 ## Score
 
 ```sh

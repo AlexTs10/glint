@@ -87,6 +87,10 @@ def main():
         preflight()
         (OUT / "preflight.json").write_text(json.dumps({"ok": True, "seconds": time.monotonic() - start}))
         return 0
+    if args.suites == ["idle"]:
+        # A full passive score for every ladder, with no inference or desktop connection.
+        cmd = [PYTHON, "-u", "-m", "evals.arena.run", "--idle", "--out", str(OUT / "idle.json")]
+        return subprocess.run(cmd, check=False, timeout=max(1, left())).returncode
     info = {
         "suites": args.suites,
         "status": {},
