@@ -60,6 +60,7 @@ def command(name, games=()):
     key, extra = {
         "office": ("osworld", ["--isolated", "--steps", "100", "--seconds", "95"]),
         "extra": ("osworld", ["--isolated", "--extra", "--steps", "100", "--seconds", "95"]),
+        "apps": ("osworld", ["--isolated", "--apps", "--steps", "100", "--seconds", "95"]),
         "arena": ("arena.run", []),
         "operator": ("arena.run", ["--operator-start"]),
         "sound": ("arena.sound_study", []),
@@ -90,7 +91,15 @@ def main():
     parser.add_argument("suites", nargs="+")
     args = parser.parse_args()
     start = time.monotonic()
-    if args.suites in (["office-controls"], ["extra-controls"]):
+    if args.suites == ["apps-smoke"]:
+        code = (
+            "import json;from evals.osworld.app_desktop import smoke;"
+            "print(json.dumps(smoke(), allow_nan=False))"
+        )
+        data = subprocess.check_output([PYTHON, "-c", code], timeout=max(1, left()))
+        (OUT / "apps-smoke.json").write_text(json.dumps(json.loads(data), indent=2) + "\n")
+        return 0
+    if args.suites in (["office-controls"], ["extra-controls"], ["apps-controls"]):
         name = args.suites[0]
         cmd = [
             PYTHON,
@@ -104,6 +113,8 @@ def main():
         ]
         if name == "extra-controls":
             cmd.append("--extra")
+        if name == "apps-controls":
+            cmd.append("--apps")
         return subprocess.run(cmd, check=False, timeout=max(1, left())).returncode
     if args.suites == ["preflight"]:
         preflight()

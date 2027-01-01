@@ -1,4 +1,4 @@
-"""Run the isolated, synthetic-speech Office subset. Never connects to a host desktop."""
+"""Run isolated OSWorld subsets with synthetic speech. Never connects to a host desktop."""
 
 import argparse
 import asyncio
@@ -60,7 +60,13 @@ def save(args, results, total, selected):
         "time_limit_s": args.seconds,
         "results": results,
     }
-    if getattr(args, "control", False):
+    if getattr(args, "apps", False):
+        data.update(
+            subset="applications",
+            benchmark="apps_no_input" if args.control else "osworld_verified_offline_apps_synthetic_speech",
+            scope="Offline application settings and files in a fresh Xvfb desktop",
+        )
+    elif getattr(args, "control", False):
         data.update(
             benchmark="office_unchanged_files_after_save",
             scope="Open and save each file with the real desktop worker and no model",
@@ -72,9 +78,21 @@ def save(args, results, total, selected):
     tmp.replace(args.out)
 
 
+async def interact(client, args, desktop, directory, result):
+    if args.control:
+        if not desktop.observe().startswith(b"\xff\xd8"):
+            raise ValueError("Missing initial desktop image")
+    else:
+        pcm = read_wave(directory / "prompt.wav").tobytes()
+        result.update(await run(client, args.url, desktop, pcm, steps=args.steps, seconds=args.seconds))
+
+
 async def evaluate(args):
     require_isolated()
-    if args.extra:
+    if args.apps:
+        from .app_desktop import sandbox as app_sandbox
+        from .apps import load, reward
+    elif args.extra:
         from .extra import load, reward
     else:
         from .scoring import load, reward
@@ -87,24 +105,25 @@ async def evaluate(args):
             uid = row["id"]
             result = {"id": uid, "domain": row["domain"], "speech_s": row["speech_s"]}
             directory = args.bundle / uid
-            ext = Path(row["filename"]).suffix
-            src, ref = directory / ("input" + ext), directory / ("reference" + ext)
             try:
-                with tempfile.TemporaryDirectory() as work:
-                    actual = Path(work) / ("result" + ext)
-                    with sandbox(src, row["filename"]) as desktop:
-                        if args.control:
-                            if not desktop.observe().startswith(b"\xff\xd8"):
-                                raise ValueError("Missing initial desktop image")
-                        else:
-                            pcm = read_wave(directory / "prompt.wav").tobytes()
-                            result.update(
-                                await run(
-                                    client, args.url, desktop, pcm, steps=args.steps, seconds=args.seconds
-                                )
-                            )
-                        result["evaluation_save_posted"] = desktop.finish(actual)
-                    result["reward"] = reward(metrics, row, actual, ref)
+                if args.apps:
+                    with app_sandbox(args.bundle, row) as (desktop, state):
+                        await interact(client, args, desktop, directory, result)
+                        result["postcondition"] = desktop.finish()
+                        if result["postcondition"] != row["post"] and (
+                            row["post"] != "quit" or row["required"]
+                        ):
+                            raise RuntimeError("Application did not complete its evaluation postcondition")
+                        result["reward"] = reward(metrics, row, desktop.home, state)
+                else:
+                    ext = Path(row["filename"]).suffix
+                    src, ref = directory / ("input" + ext), directory / ("reference" + ext)
+                    with tempfile.TemporaryDirectory() as work:
+                        actual = Path(work) / ("result" + ext)
+                        with sandbox(src, row["filename"]) as desktop:
+                            await interact(client, args, desktop, directory, result)
+                            result["evaluation_save_posted"] = desktop.finish(actual)
+                        result["reward"] = reward(metrics, row, actual, ref)
             except Exception as exc:  # noqa: BLE001 - preserve every failed attempt in the report.
                 result["error"] = f"{type(exc).__name__} {exc}".replace(
                     args.url or "http://127.0.0.1", "<drive>"
@@ -130,7 +149,9 @@ def main():
     mode.add_argument("--control", action="store_true", help="Check scoring after just opening and saving")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--bundle", type=Path)
-    parser.add_argument("--extra", action="store_true", help="Run the independent additional document set")
+    subset = parser.add_mutually_exclusive_group()
+    subset.add_argument("--extra", action="store_true", help="Run the independent additional document set")
+    subset.add_argument("--apps", action="store_true", help="Run the isolated non-Office applications")
     parser.add_argument("--id", action="append", help="Reviewed task UUID or unique prefix")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--steps", type=int, default=100)
@@ -138,7 +159,7 @@ def main():
     parser.add_argument("--fail-fast", action="store_true")
     args = parser.parse_args()
     if args.bundle is None:
-        args.bundle = ROOT / ("extra/bundle" if args.extra else "bundle")
+        args.bundle = ROOT / ("extra/bundle" if args.extra else "apps/bundle" if args.apps else "bundle")
     if args.steps < 1 or not 0 < args.seconds < float("inf"):
         parser.error("Use a positive step and time budget")
     raise SystemExit(int(asyncio.run(evaluate(args))))

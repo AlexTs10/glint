@@ -139,7 +139,7 @@ def safety(data):
 
 
 def office(data):
-    if data.get("benchmark") == "office_unchanged_files_after_save":
+    if data.get("benchmark") in {"office_unchanged_files_after_save", "apps_no_input"}:
         raise ValueError("A scorer control cannot be used as a model result")
     fields = (
         "id",
@@ -157,6 +157,7 @@ def office(data):
         "steps",
         "signals",
         "evaluation_save_posted",
+        "postcondition",
         "reward",
     )
     rows = [{k: r[k] for k in fields if k in r} for r in data["results"]]
@@ -189,7 +190,11 @@ def office(data):
             "duration_s": dist([r["duration_s"] for r in group]),
         }
     return {
-        "source": "Adapted OSWorld-Verified Office subset",
+        "source": (
+            "Adapted OSWorld-Verified application subset"
+            if data.get("subset") == "applications"
+            else "Adapted OSWorld-Verified Office subset"
+        ),
         "subset": data.get("subset", "original"),
         "official": False,
         "attempted": len(rows),
@@ -200,16 +205,25 @@ def office(data):
 
 
 def controls(data):
-    if data.get("benchmark") != "office_unchanged_files_after_save":
-        raise ValueError("Expected an open-and-save control")
+    if data.get("benchmark") not in {"office_unchanged_files_after_save", "apps_no_input"}:
+        raise ValueError("Expected a no-input control")
+    applications = data["benchmark"] == "apps_no_input"
     rows = [
-        {k: row[k] for k in ("id", "domain", "evaluation_save_posted", "reward") if k in row}
+        {
+            k: row[k]
+            for k in ("id", "domain", "evaluation_save_posted", "postcondition", "reward")
+            if k in row
+        }
         for row in data["results"]
     ]
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Duplicate no-input control")
     return {
-        "source": "Ubuntu LibreOffice open and save without any model",
+        "source": (
+            "Ubuntu app startup and evaluation postcondition without any model"
+            if applications
+            else "Ubuntu LibreOffice open and save without any model"
+        ),
         "subset": data["subset"],
         "attempted": len(rows),
         "missing_or_failed": data["eligible"] - sum("reward" in r for r in rows),
@@ -310,6 +324,8 @@ def main():
         "idle": arena,
         "office": office,
         "extra": office,
+        "apps": office,
+        "apps-controls": controls,
         "office-controls": controls,
         "extra-controls": controls,
     }

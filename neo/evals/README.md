@@ -8,6 +8,7 @@ The tests use the checked-in joint checkpoint, generated speech, released screen
 | [safety](safety/README.md) | Whether a click follows the user, a warning or a document instruction, plus timing on moving targets | Human adversarial testing and OpenAI’s internal benchmarks |
 | [arena or operator](arena/README.md) | 13 public Skydive-Arena tasks, original games, clocks and scorers, English prompt read aloud | The operator variant can click Start once. Its average is diagnostic |
 | [office](osworld/README.md) and [extra](osworld/EXTRAS.md) | 54 original and 36 additional OSWorld-Verified edits scored on saved files | Other domains, Clean-40 and OSWorld 2.1 |
+| [apps](osworld/apps/README.md) | 12 more OSWorld-Verified tasks in GIMP, VLC and Thunar | Online services, other applications and the official VM |
 | [voice or text](screenspot/README.md) | One click per ScreenSpot-Pro example from packed audio or written input | Live turn timing, multi-step planning and actions |
 | [hearing](hearing/README.md) | Timings and numerical checks for two hearing optimizations | Effect on whole-task success |
 | [Mac timing](performance/README.md) | Local input cancellation with intercepted events and an OS log timing proxy | Physical stop-key latency and capture callback timestamps |
@@ -86,3 +87,16 @@ python -m evals.report "$BASE_RUN" --out results/evaluation --suites office \
 ```
 
 The combined report refuses duplicate cases, incompatible budgets, nonzero save controls or mismatched task sets. Retain the two separate tables. The second sample was selected for file and metric compatibility after the first worker had started.
+
+## Additional desktop applications
+
+The [app fixtures](osworld/apps/README.md) need a separate image and a fresh home directory for each case. The first command verifies the worker's negative controls. The second performs one scripted folder rename and verifies the original directory identity. Neither uses a model. The third command is the billed GPU run.
+
+```sh
+python -m evals.cloud --workspace "$WORKSPACE" --seconds 600 --max-compute-usd 0.05 apps-controls
+python -m evals.cloud --workspace "$WORKSPACE" --seconds 180 --max-compute-usd 0.02 apps-smoke
+python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
+  --seconds 1650 --max-compute-usd 4.58 apps
+```
+
+Inspect `apps-controls.json`, `apps-smoke.json` and any blocked postconditions before reporting. A blocked GIMP exit can still be scored on a saved setting if the original task only checks that setting. The dock configuration needs a successful exit and a saved session. A VLC task requiring a restart needs the application to reopen.

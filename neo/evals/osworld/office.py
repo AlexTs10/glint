@@ -105,12 +105,11 @@ def require_isolated():
             raise RuntimeError(f"Missing sandbox dependency {tool}")
 
 
-class Office:
+class Desktop:
     size = SIZE
 
-    def __init__(self, src, filename, home):
+    def __init__(self, home, *, user="nobody"):
         self.home = home
-        self.document = home / filename
         self.children = []
         self.held = set()
         self.env = {
@@ -124,18 +123,11 @@ class Office:
         if os.getuid() == 0:
             import pwd
 
-            account = pwd.getpwnam("nobody")
+            account = pwd.getpwnam(user)
             self.options = {"user": account.pw_uid, "group": account.pw_gid, "extra_groups": []}
-        config = home / "profile/user"
-        config.mkdir(parents=True)
-        (config / "registrymodifications.xcu").write_text(SETTINGS)
         (home / "wm.xml").write_text(
             '<openbox_config xmlns="http://openbox.org/3.4/rc"><keyboard/><mouse/></openbox_config>'
         )
-        shutil.copyfile(src, self.document)
-        if self.options:
-            for path in [*home.rglob("*"), home]:
-                os.chown(path, self.options["user"], self.options["group"])
 
     def spawn(self, *args, pass_fds=()):
         p = subprocess.Popen(
@@ -153,6 +145,11 @@ class Office:
         return p
 
     def start(self):
+        home = self.home
+        if self.options:
+            for path in [*home.rglob("*"), home]:
+                os.chown(path, self.options["user"], self.options["group"])
+
         # The X server chooses a new display. Never accept an externally supplied display number.
         read, write = os.pipe()
         try:
@@ -176,22 +173,6 @@ class Office:
             os.close(write)
             os.close(read)
         self.spawn("openbox", "--sm-disable", "--config-file", str(self.home / "wm.xml"))
-        self.spawn(
-            "soffice",
-            "--norestore",
-            "--nologo",
-            "--nofirststartwizard",
-            "-env:UserInstallation=" + (self.home / "profile").as_uri(),
-            str(self.document),
-        )
-        deadline = time.monotonic() + 40
-        while time.monotonic() < deadline:
-            if self.document.name in self.focused():
-                self.window = int(self.xdo("getactivewindow"))
-                time.sleep(0.7)
-                return
-            time.sleep(0.2)
-        raise RuntimeError("Office file did not become the active window")
 
     def live(self):
         if self.server.poll() is not None:
@@ -287,12 +268,55 @@ class Office:
         time.sleep(0.035)
         return "posted"
 
-    def finish(self, result):
-        # The reviewed task configurations save the document before reading the result.
-        # Do not execute arbitrary setup or postconfig code downloaded from a benchmark.
+    def release_keys(self):
         for key in self.held:
             self.xdo("keyup", key)
         self.held.clear()
+
+    def close(self):
+        for p in reversed(self.children):
+            try:
+                os.killpg(p.pid, signal.SIGTERM)
+                p.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                os.killpg(p.pid, signal.SIGKILL)
+                p.wait()
+            except ProcessLookupError:
+                p.wait()
+
+
+class Office(Desktop):
+    def __init__(self, src, filename, home):
+        super().__init__(home)
+        self.document = home / filename
+        config = home / "profile/user"
+        config.mkdir(parents=True)
+        (config / "registrymodifications.xcu").write_text(SETTINGS)
+        shutil.copyfile(src, self.document)
+
+    def start(self):
+        super().start()
+        self.spawn(
+            "soffice",
+            "--norestore",
+            "--nologo",
+            "--nofirststartwizard",
+            "-env:UserInstallation=" + (self.home / "profile").as_uri(),
+            str(self.document),
+        )
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline:
+            if self.document.name in self.focused():
+                self.window = int(self.xdo("getactivewindow"))
+                time.sleep(0.7)
+                return
+            time.sleep(0.2)
+        raise RuntimeError("Office file did not become the active window")
+
+    def finish(self, result):
+        # The reviewed task configurations save the document before reading the result.
+        # Do not execute arbitrary setup or postconfig code downloaded from a benchmark.
+        self.release_keys()
         with suppress(subprocess.CalledProcessError):
             if self.document.name in self.xdo("getwindowname", self.window):
                 self.xdo("windowactivate", self.window)
@@ -305,17 +329,6 @@ class Office:
             raise ValueError("Missing or invalid result document")
         shutil.copyfile(self.document, result)
         return posted
-
-    def close(self):
-        for p in reversed(self.children):
-            try:
-                os.killpg(p.pid, signal.SIGTERM)
-                p.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
-                p.wait()
-            except ProcessLookupError:
-                p.wait()
 
 
 @contextmanager

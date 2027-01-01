@@ -14,7 +14,7 @@ import server
 from weights import REV, ROOT, volume
 
 from .arena import TASKS as GAMES
-from .images import PYTHON, cpu_image, extra_image, files, suites, verify_workspace
+from .images import PYTHON, apps_image, cpu_image, extra_image, files, suites, verify_workspace
 
 RESULTS = "glint-neo-eval-results"
 HERE = Path("artifacts/evaluation")
@@ -22,12 +22,15 @@ SUITES = (
     "preflight",
     "office-controls",
     "extra-controls",
+    "apps-controls",
+    "apps-smoke",
     "idle",
     "duplex",
     "safety",
     "arena",
     "office",
     "extra",
+    "apps",
     "operator",
     "sound",
     "text",
@@ -36,7 +39,7 @@ SUITES = (
     "paired",
 )
 OFFLINE = {"text", "voice", "endpoints", "paired"}
-CPU_ONLY = {"preflight", "idle", "office-controls", "extra-controls"}
+CPU_ONLY = {"preflight", "idle", "office-controls", "extra-controls", "apps-controls", "apps-smoke"}
 # Fixed limits for wall time. One call, no pool of idle warm containers.
 GPU_HOURLY = (2 * 0.001192 + 8 * 0.0000131 + 128 * 0.00000222) * 3600
 CPU_HOURLY = (4 * 0.0000131 + 12 * 0.00000222) * 3600
@@ -102,10 +105,10 @@ def collect(folder, reports):
 
 def image_for(names, hearing="stock"):
     image = server.service_image
-    if set(names) & {"extra", "extra-controls"}:
+    if set(names) & {"extra", "extra-controls", "apps", "apps-controls", "apps-smoke"}:
         if len(names) != 1:
-            raise ValueError("The additional document worker requires a separate invocation")
-        image = extra_image()
+            raise ValueError("Additional app and document workers need separate invocations")
+        image = apps_image() if names[0].startswith("apps") else extra_image()
     if set(names) & {
         "preflight",
         "idle",

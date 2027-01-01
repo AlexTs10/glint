@@ -1,0 +1,82 @@
+{
+  "source": "Ubuntu app startup and evaluation postcondition without any model",
+  "subset": "applications",
+  "attempted": 12,
+  "missing_or_failed": 0,
+  "save_shortcuts": 0,
+  "nonzero_rewards": 0,
+  "rows": [
+    {
+      "id": "d52d6308-ec58-42b7-a2c9-de80e4837b2b",
+      "domain": "gimp",
+      "postcondition": "quit",
+      "reward": 0.0
+    },
+    {
+      "id": "e0df059f-28a6-4169-924f-b9623e7184cc",
+      "domain": "os",
+      "postcondition": "none",
+      "reward": 0.0
+    },
+    {
+      "id": "8ba5ae7a-5ae5-4eab-9fcc-5dd4fe3abf89",
+      "domain": "vlc",
+      "postcondition": "none",
+      "reward": 0.0
+    },
+    {
+      "id": "b148e375-fe0b-4bec-90e7-38632b0d73c2",
+      "domain": "gimp",
+      "postcondition": "quit",
+      "reward": 0.0
+    },
+    {
+      "id": "23393935-50c7-4a86-aeea-2b78fd089c5c",
+      "domain": "os",
+      "postcondition": "none",
+      "reward": 0.0
+    },
+    {
+      "id": "9195653c-f4aa-453d-aa95-787f6ccfaae9",
+      "domain": "vlc",
+      "postcondition": "restart",
+      "reward": 0.0
+    },
+    {
+      "id": "7b7617bd-57cc-468e-9c91-40c4ec2bcb3d",
+      "domain": "gimp",
+      "postcondition": "quit",
+      "reward": 0.0
+    },
+    {
+      "id": "d06f0d4d-2cd5-4ede-8de9-598629438c6e",
+      "domain": "vlc",
+      "postcondition": "restart",
+      "reward": 0.0
+    },
+    {
+      "id": "7767eef2-56a3-4cea-8c9f-48c070c7d65b",
+      "domain": "gimp",
+      "postcondition": "quit",
+      "reward": 0.0
+    },
+    {
+      "id": "a5bbbcd5-b398-4c91-83d4-55e1e31bbb81",
+      "domain": "vlc",
+      "postcondition": "restart",
+      "reward": 0.0
+    },
+    {
+      "id": "f3977615-2b45-4ac5-8bba-80c17dbe2a37",
+      "domain": "vlc",
+      "postcondition": "restart",
+      "reward": 0.0
+    },
+    {
+      "id": "215dfd39-f493-4bc3-a027-8a97d72c61bf",
+      "domain": "vlc",
+      "postcondition": "restart",
+      "reward": 0.0
+    }
+  ]
+}

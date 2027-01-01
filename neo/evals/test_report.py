@@ -1,6 +1,17 @@
 import pytest
 
-from evals.report import combine_office, first_click, office, safety
+from evals.report import combine_office, controls, first_click, office, safety
+
+
+def test_application_no_input_cannot_be_reported_as_model_success():
+    result = {"id": "a", "domain": "gimp", "postcondition": "quit", "reward": 0}
+    run = {"subset": "applications", "benchmark": "apps_no_input", "results": [result], "eligible": 1}
+    with pytest.raises(ValueError, match="scorer control"):
+        office(run)
+    assert controls(run)["rows"][0]["postcondition"] == "quit"
+    assert controls(run)["missing_or_failed"] == 0
+    with pytest.raises(ValueError):
+        combine_office([(run, run)])
 
 
 def test_minimum_input_time_rounded_up_to_complete_packet():

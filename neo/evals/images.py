@@ -85,6 +85,27 @@ def extra_image():
     )
 
 
+def desktop_image():
+    return (
+        base()
+        .apt_install("gimp", "vlc", "vlc-plugin-qt", "thunar")
+        .run_commands(
+            "useradd --no-create-home --home-dir /home/user --shell /bin/bash user",
+            "test ! -e /home/user && command -v thunar && gimp --version && dpkg-query -W vlc",
+        )
+    )
+
+
+def apps_image():
+    source = "artifacts/osworld/apps/bundle"
+    return files(
+        desktop_image(),
+        source,
+        "/opt/neo/" + source,
+        lambda p: "__pycache__" not in p.parts and p.name != ".DS_Store",
+    )
+
+
 def suites(image):
     # Modal reads files lazily. Snapshot the runner so a long build cannot mix revisions.
     snapshot = Path(tempfile.mkdtemp(prefix="runner-", dir=ROOT / "artifacts/evaluation"))
