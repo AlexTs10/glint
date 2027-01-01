@@ -1,7 +1,7 @@
 import pytest
 
 from . import TASKS
-from .activity import activity, bounds, diagnostic, fill_unscored
+from .activity import activity, bounds, diagnostic, fill_unscored, interrupted
 from .sound_study import ORDER, summary
 
 
@@ -77,3 +77,14 @@ def test_zero_is_a_score_and_only_unscored_replays_can_fill_gaps():
         fill_unscored(origin, dict(later, tasks={**later["tasks"], "cups": row}))
     with pytest.raises(ValueError, match="prompt"):
         fill_unscored(origin, dict(later, tasks={"courier": dict(row, prompt={"pcm_sha256": "changed"})}))
+
+
+def test_stopped_export_keeps_rounds_out_of_ladder_score():
+    row = {"score": None, "started_ms": 1000, "game_s": 24}
+    one = {"level": 1, "mode": "ladder", "seed": "live-01", "voided": False, "score": 733}
+    detail = {"complete": False, "id": "courier", "rounds": [one]}
+    trace = [{"status": "posted", "action": "left_click", "ack_ms": 24600}]
+    r = interrupted("courier", row, detail, trace)
+    assert r == {"rounds_only": [733], "last_input": "left_click", "ms_before_stop": 400}
+    with pytest.raises(ValueError):
+        interrupted("courier", dict(row, score=733), detail, trace)

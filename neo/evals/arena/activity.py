@@ -68,12 +68,18 @@ def reports(path, name):
     ):
         raise ValueError("Expected the pinned full English ladder")
     directory = path / (name + ".reports")
+    raw["incomplete_exports"] = {}
     for task, r in raw["tasks"].items():
         if task not in TASKS or r["id"] != TASKS[task]:
             raise ValueError("Unrecognized task")
+        report_path = directory / f"{task}.json"
+        if r["status"] == "aborted" and task != "cups" and report_path.is_file():
+            detail = json.loads(report_path.read_bytes())
+            trace = json.loads((directory / f"{task}.trace.json").read_bytes())
+            raw["incomplete_exports"][task] = interrupted(task, r, detail, trace)
         if r["status"] != "completed":
             continue
-        detail = json.loads((directory / f"{task}.json").read_bytes())
+        detail = json.loads(report_path.read_bytes())
         if any(r[k] != v for k, v in score(task, None, detail).items()):
             raise ValueError("Export does not match stored score")
         r["round_scores"] = [row["points"] if task == "cups" else row["score"] for row in detail["rounds"]]
@@ -81,6 +87,31 @@ def reports(path, name):
             trace = json.loads((directory / f"{task}.trace.json").read_bytes())
             r["activity"] = activity(r, trace)
     return raw
+
+
+def interrupted(name, row, detail, trace):
+    """Describe stopped runs without giving credit for incomplete exports."""
+    rounds = detail["rounds"]
+    if (
+        row["score"] is not None
+        or detail["complete"] is not False
+        or detail["id"] != name
+        or not 1 <= len(rounds) < 5
+        or any(
+            r["voided"] or r["level"] != i or r["mode"] != "ladder" or r["seed"] != "live-01"
+            for i, r in enumerate(rounds, 1)
+        )
+    ):
+        raise ValueError("Unexpected partial ladder")
+    posted = [r for r in trace if r.get("status") == "posted"]
+    last = posted[-1] if posted else None
+    return {
+        "rounds_only": [r["score"] for r in rounds],
+        "last_input": last["action"] if last else None,
+        "ms_before_stop": (
+            round(row["started_ms"] + 1000 * row["game_s"] - last["ack_ms"], 1) if last else None
+        ),
+    }
 
 
 def bounds(trials):
@@ -153,6 +184,7 @@ def diagnostic(model, control):
     after = sum(r["seconds_after_cancel_until_next_work"] for r in rows)
     result = {
         "revision": REVISION,
+        "incomplete_exports": model.get("incomplete_exports", {}),
         "model_coverage": bounds(trials),
         "idle_coverage": bounds(idle),
         "full": full,
@@ -191,6 +223,8 @@ def main():
             raise ValueError("Different checkpoint, inference settings or hardware")
         later = reports(args.retry, "operator")
         data = diagnostic(fill_unscored(original, later), idle)
+        data["first_attempt_incomplete_exports"] = original["incomplete_exports"]
+        data["incomplete_exports"] = later["incomplete_exports"]
         data["first_attempt_coverage"] = bounds(original["tasks"])
         data["retry"] = {
             game: {
