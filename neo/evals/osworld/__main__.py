@@ -15,7 +15,6 @@ from neo_drive.fixtures import read_wave
 from .drive import run
 from .office import require_isolated, sandbox
 from .prepare import FILES, HISTORICAL, ROOT, VERIFIED
-from .scoring import load, reward
 
 
 def select(rows, requested, limit):
@@ -27,9 +26,13 @@ def select(rows, requested, limit):
                 raise ValueError(f"Unknown, repeated or ambiguous task {prefix!r}")
             selected.append(matches[0])
     else:
-        calc = [r for r in rows if r["metric"] == "compare_table"]
-        slides = [r for r in rows if r["metric"] == "compare_pptx_files"]
-        selected = [r for pair in zip_longest(calc, slides) for r in pair if r]
+        # Preserve the original Calc/Impress order and include each new domain.
+        by_domain = {}
+        for r in rows:
+            by_domain.setdefault(r["domain"], []).append(r)
+        selected = [
+            r for group in zip_longest(*(by_domain[k] for k in sorted(by_domain))) for r in group if r
+        ]
     if limit is not None and limit <= 0:
         raise ValueError("Use a positive task limit")
     return selected[:limit]
@@ -40,6 +43,7 @@ def save(args, results, total, selected):
     data = {
         "benchmark": "osworld_verified_offline_office_synthetic_speech",
         "scope": "adapted Xvfb desktop, official file metrics, synthetic English speech",
+        "subset": "additional" if getattr(args, "extra", False) else "original",
         "historical_manifest": HISTORICAL,
         "scorers": VERIFIED,
         "asset_revision": FILES,
@@ -56,6 +60,12 @@ def save(args, results, total, selected):
         "time_limit_s": args.seconds,
         "results": results,
     }
+    if getattr(args, "control", False):
+        data.update(
+            benchmark="office_unchanged_files_after_save",
+            scope="Open and save each file with the real desktop worker and no model",
+            nonzero_rewards=sum(value > 0 for value in scored),
+        )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.out.with_suffix(".partial")
     tmp.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
@@ -64,6 +74,10 @@ def save(args, results, total, selected):
 
 async def evaluate(args):
     require_isolated()
+    if args.extra:
+        from .extra import load, reward
+    else:
+        from .scoring import load, reward
     rows, metrics = load(args.bundle)
     cases = select(rows, args.id, args.limit)
     results = []
@@ -75,20 +89,26 @@ async def evaluate(args):
             directory = args.bundle / uid
             ext = Path(row["filename"]).suffix
             src, ref = directory / ("input" + ext), directory / ("reference" + ext)
-            pcm = read_wave(directory / "prompt.wav").tobytes()
             try:
                 with tempfile.TemporaryDirectory() as work:
                     actual = Path(work) / ("result" + ext)
                     with sandbox(src, row["filename"]) as desktop:
-                        result.update(
-                            await run(
-                                client, args.url, desktop, pcm, steps=args.steps, seconds=args.seconds
+                        if args.control:
+                            if not desktop.observe().startswith(b"\xff\xd8"):
+                                raise ValueError("Missing initial desktop image")
+                        else:
+                            pcm = read_wave(directory / "prompt.wav").tobytes()
+                            result.update(
+                                await run(
+                                    client, args.url, desktop, pcm, steps=args.steps, seconds=args.seconds
+                                )
                             )
-                        )
                         result["evaluation_save_posted"] = desktop.finish(actual)
                     result["reward"] = reward(metrics, row, actual, ref)
             except Exception as exc:  # noqa: BLE001 - preserve every failed attempt in the report.
-                result["error"] = f"{type(exc).__name__} {exc}".replace(args.url, "<drive>")[:300]
+                result["error"] = f"{type(exc).__name__} {exc}".replace(
+                    args.url or "http://127.0.0.1", "<drive>"
+                )[:300]
             results.append(result)
             save(args, results, len(rows), len(cases))
             print(json.dumps({k: v for k, v in result.items() if k != "events"}), flush=True)
@@ -105,15 +125,20 @@ def main():
         action="store_true",
         help="Confirm a disposable Linux worker with no host files or public network access",
     )
-    parser.add_argument("--url", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--url")
+    mode.add_argument("--control", action="store_true", help="Check scoring after just opening and saving")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--bundle", type=Path, default=ROOT / "bundle")
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--extra", action="store_true", help="Run the independent additional document set")
     parser.add_argument("--id", action="append", help="Reviewed task UUID or unique prefix")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--seconds", type=float, default=180)
     parser.add_argument("--fail-fast", action="store_true")
     args = parser.parse_args()
+    if args.bundle is None:
+        args.bundle = ROOT / ("extra/bundle" if args.extra else "bundle")
     if args.steps < 1 or not 0 < args.seconds < float("inf"):
         parser.error("Use a positive step and time budget")
     raise SystemExit(int(asyncio.run(evaluate(args))))

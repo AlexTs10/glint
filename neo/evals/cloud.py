@@ -13,17 +13,21 @@ import modal
 import server
 from weights import REV, ROOT, volume
 
-from .images import PYTHON, cpu_image, files, suites, verify_workspace
+from .arena import TASKS as GAMES
+from .images import PYTHON, cpu_image, extra_image, files, suites, verify_workspace
 
 RESULTS = "glint-neo-eval-results"
 HERE = Path("artifacts/evaluation")
 SUITES = (
     "preflight",
+    "office-controls",
+    "extra-controls",
     "idle",
     "duplex",
     "safety",
     "arena",
     "office",
+    "extra",
     "operator",
     "sound",
     "text",
@@ -32,12 +36,13 @@ SUITES = (
     "paired",
 )
 OFFLINE = {"text", "voice", "endpoints", "paired"}
+CPU_ONLY = {"preflight", "idle", "office-controls", "extra-controls"}
 # Fixed limits for wall time. One call, no pool of idle warm containers.
 GPU_HOURLY = (2 * 0.001192 + 8 * 0.0000131 + 128 * 0.00000222) * 3600
 CPU_HOURLY = (4 * 0.0000131 + 12 * 0.00000222) * 3600
 
 
-def worker(folder, seconds, names, quant):
+def worker(folder, seconds, names, quant, games):
     # Serialized by value. No host files, profile or access token in this function.
     import os
     import subprocess
@@ -59,6 +64,8 @@ def worker(folder, seconds, names, quant):
         "EVAL_OUT": str(root),
     }
     cmd = ["/opt/venv/bin/python", "-u", "-m", "evals.worker", "--quant", quant, *names]
+    for game in games:
+        cmd.extend(["--game", game])
     return subprocess.run(cmd, env=env, cwd="/opt/neo", timeout=seconds - 10, check=False).returncode
 
 
@@ -95,7 +102,21 @@ def collect(folder, reports):
 
 def image_for(names):
     image = server.service_image
-    if set(names) & {"preflight", "idle", "duplex", "safety", "arena", "office", "operator", "sound"}:
+    if set(names) & {"extra", "extra-controls"}:
+        if len(names) != 1:
+            raise ValueError("The additional document worker requires a separate invocation")
+        image = extra_image()
+    if set(names) & {
+        "preflight",
+        "idle",
+        "duplex",
+        "safety",
+        "arena",
+        "office",
+        "office-controls",
+        "operator",
+        "sound",
+    }:
         image = cpu_image()
     if "safety" in names or "endpoints" in names:
         image = files(
@@ -135,7 +156,9 @@ def run(args):
     names, seconds = args.suites, args.seconds
     if len(set(names)) != len(names) or not names or not set(names) <= set(SUITES):
         raise ValueError(f"Choose one or more distinct suites from {SUITES}")
-    gpu = not set(names) & {"idle", "preflight"}
+    if args.game and (names not in (["arena"], ["operator"]) or len(set(args.game)) != len(args.game)):
+        raise ValueError("Select distinct games on a dedicated Arena worker")
+    gpu = not set(names) & CPU_ONLY
     if not gpu and len(names) != 1:
         raise ValueError("Each CPU suite runs independently")
     if not 120 <= seconds <= (600 if names == ["preflight"] else 18000):
@@ -165,6 +188,7 @@ def run(args):
         "gpu_count": 2 if gpu else 0,
         "rate_usd_hour": round(hourly, 5),
         "exact_h100": args.exact_h100,
+        "games": args.game,
     }
     meta = out / "run.json"
     meta.write_text(json.dumps(run_info, indent=2))
@@ -199,7 +223,7 @@ def run(args):
         run_info["prepare_s"] = round(time.time() - started, 1)
         meta.write_text(json.dumps(run_info, indent=2))
         t = time.monotonic()
-        subprocess_status = fn.remote(folder, seconds, names, args.quant)
+        subprocess_status = fn.remote(folder, seconds, names, args.quant, args.game)
         run_info.update(call_s=round(time.monotonic() - t, 1), returncode=subprocess_status)
         meta.write_text(json.dumps(run_info, indent=2))
     collect(folder, reports)
@@ -211,6 +235,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--collect")
+    parser.add_argument("--game", action="append", choices=tuple(GAMES), default=[])
     parser.add_argument("--seconds", type=int, default=300)
     parser.add_argument("--max-compute-usd", type=float, default=0)
     parser.add_argument("--gpu", action="store_true")

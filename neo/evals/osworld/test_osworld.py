@@ -117,9 +117,11 @@ def test_key_routing_and_coordinates(monkeypatch):
 
 
 def test_skip_denominators_and_task_selection(tmp_path):
-    a = {"id": "aa", "metric": "compare_table"}
-    b = {"id": "bb", "metric": "compare_table"}
-    c = {"id": "cc", "metric": "compare_pptx_files"}
+    a = {"id": "aa", "metric": "compare_table", "domain": "libreoffice_calc"}
+    b = {"id": "bb", "metric": "compare_table", "domain": "libreoffice_calc"}
+    c = {"id": "cc", "metric": "compare_pptx_files", "domain": "libreoffice_impress"}
+    d = {"id": "dd", "metric": "compare_document", "domain": "libreoffice_writer"}
+    assert select([d, a, b, c], [], None) == [a, c, d, b]
     assert select([a, b, c], [], 2) == [a, c]
     assert select([a, b, c], ["bb"], None) == [b]
     with pytest.raises(ValueError):

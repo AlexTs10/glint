@@ -1,6 +1,6 @@
 import pytest
 
-from evals.report import first_click, office, safety
+from evals.report import combine_office, first_click, office, safety
 
 
 def test_minimum_input_time_rounded_up_to_complete_packet():
@@ -30,6 +30,37 @@ def test_minimum_input_time_rounded_up_to_complete_packet():
 def test_incomplete_behavior_cannot_be_a_measured_score():
     with pytest.raises(ValueError):
         safety({"rows": []})
+
+
+def test_office_pooling_requires_independent_matching_clean_controls():
+    def pair(uid, subset):
+        trial = {
+            "subset": subset,
+            "eligible": 1,
+            "asset_revision": "a",
+            "historical_manifest": "b",
+            "scorers": "c",
+            "time_limit_s": 95,
+            "step_limit": 100,
+        }
+        row = {"id": uid, "domain": "writer", "reward": 1, "duration_s": 1.0, "posted": 1}
+        test = dict(trial, results=[row])
+        control = dict(
+            trial,
+            benchmark="office_unchanged_files_after_save",
+            results=[dict(row, reward=0, evaluation_save_posted=True)],
+        )
+        return test, control
+
+    a, b = pair("aa", "original"), pair("bb", "additional")
+    assert combine_office([a, b])["summary"]["all"]["scored"] == 2
+    with pytest.raises(ValueError):
+        combine_office([a, a])
+    with pytest.raises(ValueError):
+        office(a[1])
+    a[1]["results"][0]["reward"] = 0.1
+    with pytest.raises(ValueError):
+        combine_office([a, b])
 
 
 def test_office_reports_failures_separately_and_keeps_fractional_reward():

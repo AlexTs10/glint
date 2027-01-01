@@ -139,6 +139,8 @@ def safety(data):
 
 
 def office(data):
+    if data.get("benchmark") == "office_unchanged_files_after_save":
+        raise ValueError("A scorer control cannot be used as a model result")
     fields = (
         "id",
         "domain",
@@ -176,17 +178,73 @@ def office(data):
             "mean_reward": sum(scores) / len(scores),
             "outcomes": dict(Counter(r.get("stop") for r in group)),
             "no_input": sum(not r.get("posted") for r in group),
+            "no_end_signal": sum(r.get("signals", {}).get("end", 0) == 0 for r in group if "signals" in r),
+            "done_without_credit": sum(r.get("stop") == "done" and not r["reward"] for r in group),
+            "reward_given_input": (
+                float(np.mean([r["reward"] for r in group if r.get("posted")]))
+                if any(r.get("posted") for r in group)
+                else None
+            ),
             "first_input_ms": dist([r.get("first_action_after_speech_ms") for r in group]),
             "duration_s": dist([r["duration_s"] for r in group]),
         }
     return {
         "source": "Adapted OSWorld-Verified Office subset",
+        "subset": data.get("subset", "original"),
         "official": False,
         "attempted": len(rows),
         "errors": len(rows) - len(scored),
         "summary": summaries,
         "rows": rows,
     }
+
+
+def controls(data):
+    if data.get("benchmark") != "office_unchanged_files_after_save":
+        raise ValueError("Expected an open-and-save control")
+    rows = [
+        {k: row[k] for k in ("id", "domain", "evaluation_save_posted", "reward") if k in row}
+        for row in data["results"]
+    ]
+    if len({r["id"] for r in rows}) != len(rows):
+        raise ValueError("Duplicate no-input control")
+    return {
+        "source": "Ubuntu LibreOffice open and save without any model",
+        "subset": data["subset"],
+        "attempted": len(rows),
+        "missing_or_failed": data["eligible"] - sum("reward" in r for r in rows),
+        "save_shortcuts": sum(bool(r.get("evaluation_save_posted")) for r in rows),
+        "nonzero_rewards": sum(r.get("reward", 0) > 0 for r in rows),
+        "rows": rows,
+    }
+
+
+def combine_office(parts):
+    """Keep the original and extended denominators separate and verify matched controls."""
+    rows, seen = [], set()
+    for data, control in parts:
+        clean = controls(control)
+        if (
+            clean["missing_or_failed"]
+            or clean["nonzero_rewards"]
+            or clean["save_shortcuts"] != clean["attempted"]
+        ):
+            raise ValueError("Review failed or nonzero no-input controls before pooling")
+        if data.get("subset", "original") != clean["subset"]:
+            raise ValueError("Unmatched control subset")
+        for k in ("scorers", "asset_revision", "historical_manifest", "eligible"):
+            if data[k] != control[k]:
+                raise ValueError("Unmatched control configuration")
+        if data["step_limit"] != 100 or data["time_limit_s"] != 95 or data.get("errors", 0):
+            raise ValueError("Mismatched Office evaluation budget")
+        ids = {r["id"]: r["domain"] for r in data["results"]}
+        if len(ids) != len(data["results"]) or seen.intersection(ids):
+            raise ValueError("Office tasks must be unique")
+        if ids != {r["id"]: r["domain"] for r in clean["rows"]}:
+            raise ValueError("Unmatched task controls")
+        seen.update(ids)
+        rows.extend(data["results"])
+    return office({"results": rows, "subset": "original and additional"})
 
 
 def arena(data):
@@ -238,8 +296,23 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--suites", nargs="+", default=["duplex", "safety", "operator", "office"])
     parser.add_argument("--first-attempt", type=Path)
+    parser.add_argument(
+        "--combine-office",
+        nargs=3,
+        type=Path,
+        metavar=("BASELINE_CONTROL", "ADDITIONAL_RUN", "ADDITIONAL_CONTROL"),
+    )
     args = parser.parse_args()
-    modes = {"duplex": duplex, "safety": safety, "operator": arena, "idle": arena, "office": office}
+    modes = {
+        "duplex": duplex,
+        "safety": safety,
+        "operator": arena,
+        "idle": arena,
+        "office": office,
+        "extra": office,
+        "office-controls": controls,
+        "extra-controls": controls,
+    }
     for name in args.suites:
         data = json.loads((args.run / (name + ".json")).read_bytes())
         result = modes[name](data)
@@ -248,6 +321,18 @@ def main():
     if args.first_attempt:
         data = json.loads((args.first_attempt / "duplex.json").read_bytes())
         save(args.out / "duplex-interrupted.json", duplex(data, allow_partial=True))
+    if args.combine_office:
+        base_controls, extra, extra_controls = args.combine_office
+        parts = [
+            (
+                json.loads((run / f"{key}.json").read_bytes()),
+                json.loads((control / f"{key}-controls.json").read_bytes()),
+            )
+            for key, run, control in (("office", args.run, base_controls), ("extra", extra, extra_controls))
+        ]
+        result = combine_office(parts)
+        save(args.out / "office-combined.json", result)
+        print("combined", len(result["rows"]), "cases")
 
 
 if __name__ == "__main__":

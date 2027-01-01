@@ -70,6 +70,21 @@ def cpu_image():
     return image
 
 
+def extra_image():
+    source = "artifacts/osworld/extra/bundle"
+    image = (
+        base()
+        .apt_install("libreoffice-writer")
+        .run_commands(f"{RUNNER} -m pip install --no-cache-dir python-docx==1.2.0 odfpy==1.4.1")
+    )
+    return files(
+        image,
+        source,
+        "/opt/neo/" + source,
+        lambda p: "__pycache__" not in p.parts and p.name != ".DS_Store",
+    )
+
+
 def suites(image):
     # Modal reads files lazily. Snapshot the runner so a long build cannot mix revisions.
     snapshot = Path(tempfile.mkdtemp(prefix="runner-", dir=ROOT / "artifacts/evaluation"))

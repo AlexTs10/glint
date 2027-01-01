@@ -56,15 +56,20 @@ def left():
     return float(os.environ["EVAL_CUTOFF"]) - time.monotonic()
 
 
-def command(name):
+def command(name, games=()):
     key, extra = {
         "office": ("osworld", ["--isolated", "--steps", "100", "--seconds", "95"]),
+        "extra": ("osworld", ["--isolated", "--extra", "--steps", "100", "--seconds", "95"]),
         "arena": ("arena.run", []),
         "operator": ("arena.run", ["--operator-start"]),
         "sound": ("arena.sound_study", []),
         "safety": ("safety", []),
         "duplex": ("duplex", []),
     }[name]
+    if games:
+        if name not in ("operator", "arena"):
+            raise ValueError("Game filter requires an Arena run")
+        extra.extend(["--tasks", *games])
     return [
         PYTHON,
         "-u",
@@ -81,9 +86,25 @@ def command(name):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--quant", required=True)
+    parser.add_argument("--game", action="append", default=[])
     parser.add_argument("suites", nargs="+")
     args = parser.parse_args()
     start = time.monotonic()
+    if args.suites in (["office-controls"], ["extra-controls"]):
+        name = args.suites[0]
+        cmd = [
+            PYTHON,
+            "-u",
+            "-m",
+            "evals.osworld",
+            "--control",
+            "--isolated",
+            "--out",
+            str(OUT / (name + ".json")),
+        ]
+        if name == "extra-controls":
+            cmd.append("--extra")
+        return subprocess.run(cmd, check=False, timeout=max(1, left())).returncode
     if args.suites == ["preflight"]:
         preflight()
         (OUT / "preflight.json").write_text(json.dumps({"ok": True, "seconds": time.monotonic() - start}))
@@ -163,7 +184,9 @@ def main():
             print("Starting", name, "with", int(left()), "seconds left", flush=True)
             t = time.monotonic()
             try:
-                code = subprocess.run(command(name), timeout=max(1, left() - 3), check=False).returncode
+                code = subprocess.run(
+                    command(name, args.game), timeout=max(1, left() - 3), check=False
+                ).returncode
             except subprocess.TimeoutExpired:
                 code = 124
             used = subprocess.check_output(

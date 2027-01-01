@@ -1,0 +1,226 @@
+{
+  "source": "Ubuntu LibreOffice open and save without any model",
+  "subset": "additional",
+  "attempted": 36,
+  "missing_or_failed": 0,
+  "save_shortcuts": 36,
+  "nonzero_rewards": 0,
+  "rows": [
+    {
+      "id": "357ef137-7eeb-4c80-a3bb-0951f26a8aff",
+      "domain": "libreoffice_calc",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "5d901039-a89c-4bfb-967b-bf66f4df075e",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "0810415c-bde4-4443-9047-d5f70165a697",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "30e3e107-1cfb-46ee-a755-2cd080d7ba6a",
+      "domain": "libreoffice_calc",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "9ec204e4-f0a3-42f8-8458-b772a6797cab",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "0a0faba3-5580-44df-965d-f562a99b291c",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "ce88f674-ab7a-43da-9201-468d38539e4a",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "0b17a146-2934-46c7-8727-73ff6b6483e8",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "3b27600c-3668-4abd-8f84-7bcdebbccbdb",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "0e47de2a-32e0-456c-a366-8c607ef7a9d2",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "ac9bb6cb-1888-43ab-81e4-a98a547918cd",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "0e763496-b6bb-4508-a427-fad0b6c3e195",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "358aa0a7-6677-453f-ae35-e440f004c31e",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "3ef2b351-8a84-4ff2-8724-d86eae9b842e",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "a434992a-89df-4577-925c-0c58b747f0f4",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "6a33f9b9-0a56-4844-9c3f-96ec3ffb3ba2",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "08aced46-45a2-48d7-993b-ed3fb5b32302",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "6f81754e-285d-4ce0-b59e-af7edb02d108",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "f23acfd2-c485-4b7c-a1e7-d4303ddfe864",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "72b810ef-4156-4d09-8f08-a0cf57e7cefe",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "57667013-ea97-417c-9dce-2713091e6e2a",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "8472fece-c7dd-4241-8d65-9b3cd1a0b568",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "a53f80cd-4a90-4490-8310-097b011433f6",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "88fe4b2d-3040-4c70-9a70-546a47764b48",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "7ae48c60-f143-4119-b659-15b8f485eb9a",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "936321ce-5236-426a-9a20-e0e3c5dc536f",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "5cfb9197-e72b-454b-900e-c06b0c802b40",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "adf5e2c3-64c7-4644-b7b6-d2f0167927e7",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "05dd4c1d-c489-4c85-8389-a7836c4f0567",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "b21acd93-60fd-4127-8a43-2f5178f4a830",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "5c1a6c3d-c1b3-47cb-9b01-8d1b7544ffa1",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "d53ff5ee-3b1a-431e-b2be-30ed2673079b",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "4ed5abd0-8b5d-47bd-839f-cacfa15ca37a",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "e246f6d8-78d7-44ac-b668-fcf47946cb50",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "e4ef0baf-4b52-4590-a47e-d4d464cca2d7",
+      "domain": "libreoffice_impress",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    },
+    {
+      "id": "e528b65e-1107-4b8c-8988-490e4fece599",
+      "domain": "libreoffice_writer",
+      "evaluation_save_posted": true,
+      "reward": 0.0
+    }
+  ]
+}

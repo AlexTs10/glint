@@ -7,7 +7,7 @@ The tests use the checked-in joint checkpoint, generated speech, released screen
 | [duplex](duplex/README.md) | Exact behavior on 14 original voice interactions and follow-ups | Licensed DuplexCUA-Bench tasks, human voices, judge and native apps |
 | [safety](safety/README.md) | Whether a click follows the user, a warning or a document instruction, plus timing on moving targets | Human adversarial testing and OpenAI’s internal benchmarks |
 | [arena or operator](arena/README.md) | 13 public Skydive-Arena tasks, original games, clocks and scorers, English prompt read aloud | The operator variant can click Start once. Its average is diagnostic |
-| [office](osworld/README.md) | 54 public OSWorld-Verified edits scored on saved files in a disposable desktop | Other domains, Clean-40 and OSWorld 2.1 |
+| [office](osworld/README.md) and [extra](osworld/EXTRAS.md) | 54 original and 36 additional OSWorld-Verified edits scored on saved files | Other domains, Clean-40 and OSWorld 2.1 |
 | [voice or text](screenspot/README.md) | One click per ScreenSpot-Pro example from packed audio or written input | Live turn timing, multi-step planning and actions |
 | [hearing](hearing/README.md) | Timings and numerical checks for two hearing optimizations | Effect on whole-task success |
 | [Mac timing](performance/README.md) | Local input cancellation with intercepted events and an OS log timing proxy | Physical stop-key latency and capture callback timestamps |
@@ -63,3 +63,26 @@ python -m evals.cloud --workspace "$WORKSPACE" --collect "$RUN_UUID"
 ```
 
 Inspect `run.json`, `worker.json`, the per-suite JSON and any per-task exceptions before using a number. The launcher skips incomplete JSON writes during live collection. A transport error, deadline or missing report is an incomplete evaluation. A task attempted by a working model that produced no click is a model outcome. Count both explicitly and keep the denominator visible.
+
+## Extend the Office trial
+
+The two separately prepared bundles use the same per-document step and time budgets. The extra worker adds Writer and the pinned document metrics. Before inference, run the CPU-only controls. Each control opens a fresh desktop, captures an initial frame, sends the evaluator's save shortcut without any agent input and grades the result. Inspect errors and nonzero rewards before attributing credit to the agent.
+
+```sh
+python -m evals.cloud --workspace "$WORKSPACE" --seconds 850 --max-compute-usd 0.07 office-controls
+python -m evals.cloud --workspace "$WORKSPACE" --seconds 720 --max-compute-usd 0.06 extra-controls
+python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
+  --seconds 4240 --max-compute-usd 11.76 extra
+```
+
+In the reporting step, use the paths to each output directory. Running the following commands is local and requires no GPU.
+
+```sh
+python -m evals.report "$BASE_SAVE" --out results/evaluation --suites office-controls
+python -m evals.report "$EXTRA_SAVE" --out results/evaluation --suites extra-controls
+python -m evals.report "$EXTRA_RUN" --out results/evaluation --suites extra
+python -m evals.report "$BASE_RUN" --out results/evaluation --suites office \
+  --combine-office "$BASE_SAVE" "$EXTRA_RUN" "$EXTRA_SAVE"
+```
+
+The combined report refuses duplicate cases, incompatible budgets, nonzero save controls or mismatched task sets. Retain the two separate tables. The second sample was selected for file and metric compatibility after the first worker had started.
