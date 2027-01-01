@@ -82,6 +82,15 @@ def test_pairs_by_id_and_leaving_out_one_application():
     assert s["outcomes"] == {"both": 1, "first_only": 1, "second_only": 2, "neither": 0}
     assert s["difference_pp"] == 25
     assert s["omit_one_application_pp_range"] == [-50, 100]
+    assert s["application_resampling"] == {
+        "applications": 2,
+        "positive": 1,
+        "negative": 1,
+        "unchanged": 0,
+        "draws": 10000,
+        "percentile95_pp": [-50, 100],
+    }
+    assert pair(tasks[::-1], v, k[::-1])["application_resampling"] == s["application_resampling"]
     assert s["median_time_change_pct"] == -20 and s["faster_cases"] == 4
     assert pair(tasks, v, k[2:][::-1])["difference_pp"] == -50
     with pytest.raises(ValueError):

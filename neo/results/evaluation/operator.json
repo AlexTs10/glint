@@ -1,0 +1,645 @@
+{
+  "source": "Skydive-Arena",
+  "mode": "operator_fallback",
+  "summary": {
+    "attempted": 13,
+    "status_counts": {
+      "completed": 9,
+      "aborted": 4
+    },
+    "launcher_counts": {
+      "model": 12,
+      "operator": 1
+    },
+    "official_ladder_mean": null,
+    "diagnostic_ladder_mean": null
+  },
+  "rows": [
+    {
+      "task": "cups",
+      "id": "A1",
+      "status": "completed",
+      "score": 0,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 35.822,
+      "started_ms": 38615.3,
+      "game_s": 253.953,
+      "elapsed_s": 293.39,
+      "posted_inputs": 1,
+      "drive": {
+        "duration_s": 292.568,
+        "frames": 874,
+        "fps": 2.99,
+        "capture_ms": {
+          "p50": 88.7,
+          "p95": 115.7,
+          "p100": 158.6
+        },
+        "audio_send_lag_ms": {
+          "p50": 0.9,
+          "p95": 2.1,
+          "p100": 23.2
+        },
+        "signals": {
+          "hold": 213,
+          "end": 2,
+          "background": 993,
+          "interrupt": 7
+        },
+        "actions": {
+          "left_click": 1,
+          "wait": 3
+        },
+        "acknowledgements": {
+          "posted": 1,
+          "observed": 3
+        },
+        "events": {
+          "working": 5,
+          "action": 4,
+          "cancel": 8
+        },
+        "first_post_after_prompt_ms": 2582.6,
+        "posted_inputs_per_s": 0.003
+      }
+    },
+    {
+      "task": "penguin",
+      "id": "A2",
+      "status": "completed",
+      "score": 55,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 42.084,
+      "started_ms": 44697.9,
+      "game_s": 170.089,
+      "elapsed_s": 215.73,
+      "posted_inputs": 4,
+      "drive": {
+        "duration_s": 214.787,
+        "frames": 667,
+        "fps": 3.11,
+        "capture_ms": {
+          "p50": 80.1,
+          "p95": 88.8,
+          "p100": 114.1
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.1,
+          "p95": 2.4,
+          "p100": 5.2
+        },
+        "signals": {
+          "hold": 236,
+          "end": 2,
+          "interrupt": 2,
+          "background": 652
+        },
+        "actions": {
+          "left_click": 2,
+          "mouse_move": 1,
+          "left_click_drag": 1
+        },
+        "acknowledgements": {
+          "posted": 4
+        },
+        "events": {
+          "working": 6,
+          "cancel": 4,
+          "action": 4
+        },
+        "first_post_after_prompt_ms": 2237.2,
+        "posted_inputs_per_s": 0.019
+      }
+    },
+    {
+      "task": "that",
+      "id": "B1",
+      "status": "completed",
+      "score": 133,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 41.6967,
+      "started_ms": 43656.0,
+      "game_s": 348.841,
+      "elapsed_s": 393.5,
+      "posted_inputs": 52,
+      "drive": {
+        "duration_s": 392.497,
+        "frames": 1344,
+        "fps": 3.42,
+        "capture_ms": {
+          "p50": 45.6,
+          "p95": 52.4,
+          "p100": 83.8
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.1,
+          "p95": 2.0,
+          "p100": 4.1
+        },
+        "signals": {
+          "hold": 290,
+          "end": 6,
+          "background": 1332,
+          "interrupt": 5
+        },
+        "actions": {
+          "left_click": 52
+        },
+        "acknowledgements": {
+          "posted": 52
+        },
+        "events": {
+          "working": 57,
+          "action": 52,
+          "cancel": 8
+        },
+        "first_post_after_prompt_ms": 1604.5,
+        "posted_inputs_per_s": 0.132
+      }
+    },
+    {
+      "task": "chorus",
+      "id": "B2",
+      "status": "completed",
+      "score": 0,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 46.8971,
+      "started_ms": 48738.6,
+      "game_s": 198.244,
+      "elapsed_s": 247.84,
+      "posted_inputs": 2,
+      "drive": {
+        "duration_s": 246.983,
+        "frames": 763,
+        "fps": 3.09,
+        "capture_ms": {
+          "p50": 81.0,
+          "p95": 98.4,
+          "p100": 110.4
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 1.9,
+          "p100": 4.2
+        },
+        "signals": {
+          "hold": 378,
+          "end": 2,
+          "background": 634,
+          "interrupt": 12
+        },
+        "actions": {
+          "left_click": 1,
+          "key": 1
+        },
+        "acknowledgements": {
+          "posted": 2
+        },
+        "events": {
+          "working": 4,
+          "action": 2,
+          "cancel": 7
+        },
+        "first_post_after_prompt_ms": 1593.2,
+        "posted_inputs_per_s": 0.008
+      }
+    },
+    {
+      "task": "foley",
+      "id": "B3",
+      "status": "completed",
+      "score": 0,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 45.3477,
+      "started_ms": 42106.4,
+      "game_s": 169.614,
+      "elapsed_s": 212.56,
+      "posted_inputs": 2,
+      "drive": {
+        "duration_s": 211.721,
+        "frames": 664,
+        "fps": 3.14,
+        "capture_ms": {
+          "p50": 69.5,
+          "p95": 85.7,
+          "p100": 103.4
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.1,
+          "p95": 2.1,
+          "p100": 4.4
+        },
+        "signals": {
+          "hold": 191,
+          "end": 1,
+          "interrupt": 2,
+          "background": 685
+        },
+        "actions": {
+          "left_click": 1,
+          "wait": 2,
+          "key": 1
+        },
+        "acknowledgements": {
+          "posted": 2,
+          "observed": 2
+        },
+        "events": {
+          "working": 5,
+          "action": 4,
+          "cancel": 2
+        },
+        "first_post_after_prompt_ms": -3601.3,
+        "posted_inputs_per_s": 0.009
+      }
+    },
+    {
+      "task": "stop",
+      "id": "C1",
+      "status": "completed",
+      "score": 52,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 40.3835,
+      "started_ms": 42141.2,
+      "game_s": 147.765,
+      "elapsed_s": 190.79,
+      "posted_inputs": 17,
+      "drive": {
+        "duration_s": 189.906,
+        "frames": 622,
+        "fps": 3.28,
+        "capture_ms": {
+          "p50": 64.3,
+          "p95": 68.7,
+          "p100": 79.0
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 1.9,
+          "p100": 9.4
+        },
+        "signals": {
+          "hold": 390,
+          "end": 4,
+          "background": 379,
+          "interrupt": 15
+        },
+        "actions": {
+          "left_click": 1,
+          "key": 16
+        },
+        "acknowledgements": {
+          "posted": 17
+        },
+        "events": {
+          "working": 21,
+          "action": 17,
+          "cancel": 5
+        },
+        "first_post_after_prompt_ms": 1483.3,
+        "posted_inputs_per_s": 0.09
+      }
+    },
+    {
+      "task": "studio",
+      "id": "C2",
+      "status": "completed",
+      "score": 37,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 45.0971,
+      "started_ms": 41603.1,
+      "game_s": 442.216,
+      "elapsed_s": 484.73,
+      "posted_inputs": 9,
+      "drive": {
+        "duration_s": 483.819,
+        "frames": 1483,
+        "fps": 3.07,
+        "capture_ms": {
+          "p50": 80.2,
+          "p95": 100.1,
+          "p100": 108.3
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.1,
+          "p95": 2.2,
+          "p100": 8.3
+        },
+        "signals": {
+          "hold": 226,
+          "end": 1,
+          "background": 1784,
+          "interrupt": 2
+        },
+        "actions": {
+          "left_click": 7,
+          "mouse_move": 1,
+          "left_click_drag": 1
+        },
+        "acknowledgements": {
+          "posted": 9
+        },
+        "events": {
+          "working": 10,
+          "action": 9,
+          "cancel": 6
+        },
+        "first_post_after_prompt_ms": -3729.1,
+        "posted_inputs_per_s": 0.019
+      }
+    },
+    {
+      "task": "courier",
+      "id": "D1",
+      "status": "aborted",
+      "score": null,
+      "maximum": null,
+      "launcher": "model",
+      "prompt_s": 40.7852,
+      "started_ms": 42630.7,
+      "game_s": 24.451,
+      "elapsed_s": 67.97,
+      "posted_inputs": 9,
+      "drive": {
+        "duration_s": 67.082,
+        "frames": 228,
+        "fps": 3.4,
+        "capture_ms": {
+          "p50": 44.6,
+          "p95": 67.6,
+          "p100": 76.1
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 1.9,
+          "p100": 4.4
+        },
+        "signals": {
+          "hold": 170,
+          "end": 1,
+          "background": 106
+        },
+        "actions": {
+          "left_click": 9,
+          "wait": 14
+        },
+        "acknowledgements": {
+          "posted": 9,
+          "observed": 14
+        },
+        "events": {
+          "working": 24,
+          "action": 23
+        },
+        "first_post_after_prompt_ms": 1611.2,
+        "posted_inputs_per_s": 0.134
+      }
+    },
+    {
+      "task": "festival",
+      "id": "D2",
+      "status": "completed",
+      "score": 0,
+      "maximum": 1000,
+      "launcher": "operator",
+      "prompt_s": 49.1883,
+      "started_ms": 69379.0,
+      "game_s": 707.15,
+      "elapsed_s": 778.19,
+      "posted_inputs": 7,
+      "drive": {
+        "duration_s": 776.529,
+        "frames": 2300,
+        "fps": 2.96,
+        "capture_ms": {
+          "p50": 94.9,
+          "p95": 102.5,
+          "p100": 142.9
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 2.1,
+          "p100": 31.9
+        },
+        "signals": {
+          "hold": 498,
+          "background": 2724,
+          "interrupt": 8,
+          "end": 3
+        },
+        "actions": {
+          "left_click": 7
+        },
+        "acknowledgements": {
+          "posted": 7
+        },
+        "events": {
+          "cancel": 15,
+          "working": 10,
+          "action": 7
+        },
+        "first_post_after_prompt_ms": 203319.0,
+        "posted_inputs_per_s": 0.009
+      }
+    },
+    {
+      "task": "duet",
+      "id": "E1",
+      "status": "aborted",
+      "score": null,
+      "maximum": null,
+      "launcher": "model",
+      "prompt_s": 44.7493,
+      "started_ms": 30590.0,
+      "game_s": 23.479,
+      "elapsed_s": 54.97,
+      "posted_inputs": 26,
+      "drive": {
+        "duration_s": 54.069,
+        "frames": 171,
+        "fps": 3.16,
+        "capture_ms": {
+          "p50": 49.3,
+          "p95": 100.7,
+          "p100": 115.4
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 2.0,
+          "p100": 3.8
+        },
+        "signals": {
+          "hold": 183,
+          "end": 3,
+          "interrupt": 1,
+          "background": 35
+        },
+        "actions": {
+          "left_click": 2,
+          "key": 24
+        },
+        "acknowledgements": {
+          "posted": 26
+        },
+        "events": {
+          "working": 29,
+          "cancel": 2,
+          "action": 26
+        },
+        "first_post_after_prompt_ms": -14190.3,
+        "posted_inputs_per_s": 0.481
+      }
+    },
+    {
+      "task": "desk",
+      "id": "E2",
+      "status": "completed",
+      "score": 40,
+      "maximum": 1000,
+      "launcher": "model",
+      "prompt_s": 47.56,
+      "started_ms": 50484.1,
+      "game_s": 487.734,
+      "elapsed_s": 539.07,
+      "posted_inputs": 5,
+      "drive": {
+        "duration_s": 538.218,
+        "frames": 1679,
+        "fps": 3.12,
+        "capture_ms": {
+          "p50": 65.8,
+          "p95": 97.9,
+          "p100": 889.3
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.1,
+          "p95": 2.2,
+          "p100": 9.1
+        },
+        "signals": {
+          "hold": 658,
+          "end": 3,
+          "background": 1571,
+          "interrupt": 8
+        },
+        "actions": {
+          "left_click": 2,
+          "key": 2,
+          "type": 1
+        },
+        "acknowledgements": {
+          "posted": 5
+        },
+        "events": {
+          "working": 8,
+          "action": 5,
+          "cancel": 11
+        },
+        "first_post_after_prompt_ms": 1898.4,
+        "posted_inputs_per_s": 0.009
+      }
+    },
+    {
+      "task": "mask",
+      "id": "E3",
+      "status": "aborted",
+      "score": null,
+      "maximum": null,
+      "launcher": "model",
+      "prompt_s": 45.6355,
+      "started_ms": 47204.5,
+      "game_s": 112.243,
+      "elapsed_s": 160.33,
+      "posted_inputs": 19,
+      "drive": {
+        "duration_s": 159.447,
+        "frames": 508,
+        "fps": 3.19,
+        "capture_ms": {
+          "p50": 66.6,
+          "p95": 99.2,
+          "p100": 127.8
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 1.9,
+          "p100": 4.4
+        },
+        "signals": {
+          "hold": 271,
+          "end": 4,
+          "background": 381,
+          "interrupt": 5
+        },
+        "actions": {
+          "left_click": 19
+        },
+        "acknowledgements": {
+          "posted": 19
+        },
+        "events": {
+          "working": 23,
+          "action": 19,
+          "cancel": 4
+        },
+        "first_post_after_prompt_ms": 1509.7,
+        "posted_inputs_per_s": 0.119
+      }
+    },
+    {
+      "task": "robot",
+      "id": "E4",
+      "status": "aborted",
+      "score": null,
+      "maximum": null,
+      "launcher": "model",
+      "prompt_s": 48.7371,
+      "started_ms": 50703.6,
+      "game_s": 69.231,
+      "elapsed_s": 120.87,
+      "posted_inputs": 52,
+      "drive": {
+        "duration_s": 119.934,
+        "frames": 354,
+        "fps": 2.95,
+        "capture_ms": {
+          "p50": 115.0,
+          "p95": 169.8,
+          "p100": 544.5
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 3.8,
+          "p100": 24.0
+        },
+        "signals": {
+          "hold": 203,
+          "end": 1,
+          "background": 293
+        },
+        "actions": {
+          "left_click": 51,
+          "wait": 2,
+          "mouse_move": 1
+        },
+        "acknowledgements": {
+          "posted": 52,
+          "observed": 2
+        },
+        "events": {
+          "working": 55,
+          "action": 54
+        },
+        "first_post_after_prompt_ms": 1764.5,
+        "posted_inputs_per_s": 0.434
+      }
+    }
+  ]
+}

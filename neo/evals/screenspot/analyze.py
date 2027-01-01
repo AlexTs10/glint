@@ -45,7 +45,7 @@ def miss_category(task, point):
 
 
 def pair(tasks, baseline, candidate):
-    """Report exact paired outcomes and sensitivity to leaving out a single app."""
+    """Report exact paired outcomes and sensitivity to changing the mix of apps."""
     result = compare(tasks, (baseline, candidate))
     both = result["paired"]
     if not both:
@@ -67,6 +67,20 @@ def pair(tasks, baseline, candidate):
     if len(counts) > 1:
         rates = [100 * (delta - changes[k]) / (both - v) for k, v in counts.items()]
         result["omit_one_application_pp_range"] = [round(x, 2) for x in (min(rates), max(rates))]
+        # A screen can have several targets. Keep each application's screens and
+        # both predictions for every target together in this exploratory check.
+        apps = sorted(counts)
+        ix = np.random.default_rng(794).integers(len(apps), size=(10000, len(apps)))
+        n = np.asarray([counts[k] for k in apps])[ix].sum(axis=1)
+        change = np.asarray([changes[k] for k in apps])[ix].sum(axis=1)
+        result["application_resampling"] = {
+            "applications": len(apps),
+            "positive": sum(v > 0 for v in changes.values()),
+            "negative": sum(v < 0 for v in changes.values()),
+            "unchanged": sum(v == 0 for v in changes.values()),
+            "draws": len(ix),
+            "percentile95_pp": np.percentile(100 * change / n, [2.5, 97.5]).round(2).tolist(),
+        }
     return result
 
 
@@ -244,6 +258,10 @@ def quant_run(folders, tasks, out):
                 stats = detail(tasks, rows)
                 del stats["application"], stats["group"]
                 stats["mean_bytes"] = round(sum(r["bytes"] for r in rows) / len(rows))
+                credited = stats["accuracy_on_attempted"]["correct"]
+                total_ms = sum(r["elapsed_ms"] for r in rows)
+                stats["total_decode_s"] = round(total_ms / 1000, 3)
+                stats["decode_ms_per_hit"] = round(total_ms / credited, 2) if credited else None
                 stats["order_timing"] = [
                     timing([r["elapsed_ms"] for r in rows if r["second"] == pos]) for pos in (False, True)
                 ]
@@ -255,6 +273,12 @@ def quant_run(folders, tasks, out):
             if any(a["bytes"] != b["bytes"] for a, b in zip(*groups, strict=True)):
                 raise ValueError("Mismatched JPEG sizes")
             report["precision"].append(contrast(tasks, *groups))
+    # This cross-comparison was added after the 256 known-span calls were available.
+    # It must stay separate from the preregistered one-factor comparisons.
+    report["exploratory_combined"] = [
+        contrast(tasks, cohorts["hybrid", mode, EDGES[0]], cohorts["int4", mode, EDGES[1]])
+        for mode in ("fixed", "text")
+    ]
     if detectors:
         out.mkdir(parents=True, exist_ok=True)
         if len(detectors) == 2:

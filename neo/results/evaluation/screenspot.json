@@ -1306,7 +1306,18 @@
       "omit_one_application_pp_range": [
         11.42,
         13.32
-      ]
+      ],
+      "application_resampling": {
+        "applications": 26,
+        "positive": 24,
+        "negative": 0,
+        "unchanged": 2,
+        "draws": 10000,
+        "percentile95_pp": [
+          9.02,
+          16.52
+        ]
+      }
     },
     {
       "variants": [
@@ -1324,7 +1335,18 @@
       "omit_one_application_pp_range": [
         8.42,
         9.93
-      ]
+      ],
+      "application_resampling": {
+        "applications": 26,
+        "positive": 22,
+        "negative": 0,
+        "unchanged": 4,
+        "draws": 10000,
+        "percentile95_pp": [
+          6.54,
+          12.63
+        ]
+      }
     },
     {
       "variants": [
@@ -1342,7 +1364,18 @@
       "omit_one_application_pp_range": [
         -3.73,
         -2.55
-      ]
+      ],
+      "application_resampling": {
+        "applications": 26,
+        "positive": 9,
+        "negative": 16,
+        "unchanged": 1,
+        "draws": 10000,
+        "percentile95_pp": [
+          -6.06,
+          -0.38
+        ]
+      }
     }
   ]
 }

@@ -53,3 +53,5 @@ def test_identical_features_score_both_readouts_without_modifying_prediction():
     assert summary["relative_to_glint"]["stock"]["other_only"] == 1
     assert summary["conditions"]["stock"]["timely"] == 1
     assert summary["conditions"]["glint"]["missed_end"] == 1
+    assert summary["sample_delay_ms"]["glint"]["median"] is None
+    assert summary["sample_delay_ms"]["stock"]["n"] == 1

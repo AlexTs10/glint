@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from statistics import median
 
 from neo_drive.protocol import LABELS, STRIDE
 
@@ -70,7 +71,7 @@ def outcome(row):
 def summarize(rows):
     if len({r["id"] for r in rows}) != len(rows) or not rows:
         raise ValueError("Incomplete or duplicated readout observations")
-    result = {"total": len(rows), "conditions": {}, "relative_to_glint": {}}
+    result = {"total": len(rows), "conditions": {}, "relative_to_glint": {}, "sample_delay_ms": {}}
     for key in TYPES:
         counts = Counter(outcome(r[key]) for r in rows)
         result["conditions"][key] = {
@@ -78,6 +79,12 @@ def summarize(rows):
         }
         if sum(result["conditions"][key].values()) != len(rows):
             raise ValueError("Unexpected timing status")
+        complete = [row[key]["min_after_speech_ms"] for row in rows if row[key]["status"] == "complete"]
+        result["sample_delay_ms"][key] = {
+            "n": len(complete),
+            "median": round(median(complete), 2) if complete else None,
+            "under_300": sum(delay < 300 for delay in complete),
+        }
         if key == "glint":
             continue
         changed = Counter()

@@ -1260,6 +1260,17 @@
     "omit_one_application_pp_range": [
       -3.6,
       0.0
-    ]
+    ],
+    "application_resampling": {
+      "applications": 22,
+      "positive": 6,
+      "negative": 7,
+      "unchanged": 9,
+      "draws": 10000,
+      "percentile95_pp": [
+        -10.32,
+        4.96
+      ]
+    }
   }
 }

@@ -6,6 +6,8 @@ from pathlib import Path
 
 from evals.report import dist, duplex, safety, save
 
+from .observe import summarize
+
 
 def read(folder, name):
     return json.loads((folder / f"{name}.json").read_bytes())
@@ -20,6 +22,8 @@ def metrics(pad, board):
     summary = board["summary"]
     return {
         "opening_ms": pad["ms"],
+        "pad_observation": summarize(pad["rows"]),
+        "board_observation": summarize(board["rows"]),
         "clicks_below_300_ms": pad["under_300_ms"],
         "total_passed": pad["passed"],
         "unassisted": pad["passed_without_reminder"],
