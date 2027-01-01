@@ -1,0 +1,153 @@
+"""Cross-check full game exports and describe long pauses in the model's Drive trace."""
+
+import argparse
+import itertools
+import json
+from pathlib import Path
+from statistics import mean, median
+
+from . import REVISION, TASKS, VIEWPORT
+
+
+def activity(meta, trace):
+    """Measure gaps from cancel to the next start of a decode, clipped to actual gameplay."""
+    start, length = meta["started_ms"], meta["game_s"] * 1000
+    end = start + length
+    if length <= 0 or any(a["ms"] > b["ms"] for a, b in itertools.pairwise(trace)):
+        raise ValueError("Invalid gameplay clock")
+    posted = [r for r in trace if r.get("status") == "posted"]
+    if len(posted) != meta["drive"]["acknowledgements"].get("posted", 0):
+        raise ValueError("Missing or repeated posted inputs")
+    posts = sorted(r["ack_ms"] for r in posted if start <= r["ack_ms"] <= end)
+    times = [start, *posts, end]
+    intervals, waiting = [], None
+    work, decode = None, []
+    for item in trace:
+        t, kind = item["ms"], item["type"]
+        if t > end:
+            break
+        if kind == "working":
+            if waiting is not None and t > start:
+                intervals.append((max(start, waiting), t))
+            waiting = None
+            work = t
+        elif kind == "cancel":
+            # A second cancel during an existing pause cannot add time twice.
+            if waiting is None:
+                waiting = t
+            work = None
+        elif kind in ("done", "rejected", "reply", "action"):
+            if work is not None and work >= start:
+                decode.append(t - work)
+            work = None
+    if waiting is not None:
+        intervals.append((max(start, waiting), end))
+    gaps = [b - a for a, b in intervals]
+    return {
+        "game_s": round(length / 1000, 3),
+        "posted_during_play": len(posts),
+        "longest_gap_without_input_s": round(max(b - a for a, b in itertools.pairwise(times)) / 1000, 3),
+        "final_gap_without_input_s": round((end - times[-2]) / 1000, 3),
+        "seconds_after_cancel_until_next_work": round(sum(gaps) / 1000, 3),
+        "longest_after_cancel_s": round(max(gaps, default=0) / 1000, 3),
+        "completed_decodes": len(decode),
+        "median_completed_decode_ms": round(median(decode), 2) if decode else None,
+    }
+
+
+def reports(path, name):
+    from .environment import score
+
+    raw = json.loads((path / f"{name}.json").read_bytes())
+    settings = raw["settings"]
+    if (
+        settings["level"] is not None
+        or settings["lang"] != "en"
+        or settings["revision"] != REVISION
+        or settings["viewport"] != VIEWPORT
+    ):
+        raise ValueError("Expected the pinned full English ladder")
+    directory = path / (name + ".reports")
+    for task, r in raw["tasks"].items():
+        if task not in TASKS or r["id"] != TASKS[task]:
+            raise ValueError("Unrecognized task")
+        if r["status"] != "completed":
+            continue
+        detail = json.loads((directory / f"{task}.json").read_bytes())
+        if any(r[k] != v for k, v in score(task, None, detail).items()):
+            raise ValueError("Export does not match stored score")
+        r["round_scores"] = [row["points"] if task == "cups" else row["score"] for row in detail["rounds"]]
+        if name != "idle":
+            trace = json.loads((directory / f"{task}.trace.json").read_bytes())
+            r["activity"] = activity(r, trace)
+    return raw
+
+
+def diagnostic(model, control):
+    trials, idle = model["tasks"], control["tasks"]
+    if (
+        model["settings"]["mode"] not in ("model", "operator_fallback")
+        or control["settings"]["mode"] != "idle"
+    ):
+        raise ValueError("Expected a model arm and a passive control")
+    rows = []
+    for task in TASKS:
+        left, right = (arm.get(task, {}) for arm in (trials, idle))
+        if left.get("status") != "completed" or right.get("status") != "completed":
+            continue
+        rows.append(
+            {
+                "name": task,
+                "code": TASKS[task],
+                "launcher": left["launcher"],
+                "model": left["score"],
+                "idle": right["score"],
+                "round_scores": left["round_scores"],
+                "idle_round_scores": right["round_scores"],
+                **left["activity"],
+            }
+        )
+    if not rows:
+        raise ValueError("No matching completed games")
+    full = len(rows) == len(TASKS)
+    play = sum(r["game_s"] for r in rows)
+    after = sum(r["seconds_after_cancel_until_next_work"] for r in rows)
+    result = {
+        "revision": REVISION,
+        "full": full,
+        "paired_tasks": len(rows),
+        "model_starts": sum(r["launcher"] == "model" for r in rows),
+        "operator_starts": sum(r["launcher"] == "operator" for r in rows),
+        "games_above_idle": sum(r["model"] > r["idle"] for r in rows),
+        "games_equal_to_idle": sum(r["model"] == r["idle"] for r in rows),
+        "games_below_idle": sum(r["model"] < r["idle"] for r in rows),
+        "no_inputs_after_start": sum(r["posted_during_play"] == 0 for r in rows),
+        "game_s": round(play, 2),
+        "after_cancel_until_next_work_s": round(after, 2),
+        "percent_after_cancel_until_next_work": round(100 * after / play, 2),
+        "rows": rows,
+    }
+    if full:
+        for name, run in (("model", model), ("idle", control)):
+            value = round(mean(r[name] for r in rows), 2)
+            key = "official_ladder_mean" if run["settings"]["mode"] == "model" else "diagnostic_ladder_mean"
+            if run["summary"][key] != value:
+                raise ValueError("Aggregate score mismatch")
+            result[f"{name}_mean"] = value
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path)
+    parser.add_argument("control", type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args()
+    data = diagnostic(reports(args.run, "operator"), reports(args.control, "idle"))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
+    print({k: v for k, v in data.items() if k != "rows"})
+
+
+if __name__ == "__main__":
+    main()

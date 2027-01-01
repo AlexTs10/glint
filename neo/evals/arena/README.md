@@ -120,3 +120,16 @@ Negative values mean the model acted during the prompt. A posted event
 confirms dispatch only. The benchmark's own scorer determines task success.
 These measurements cover the headless worker. They exclude the Mac's display
 capture, remote network path and physical event delivery.
+
+## Audit pauses and passive scores
+
+With completed `operator` and `idle` results, run the following in the Playwright environment.
+
+```sh
+python -m evals.arena.activity "artifacts/evaluation/$RUN_UUID" \
+  "artifacts/evaluation/$IDLE_UUID" --out results/evaluation/arena.json
+```
+
+The audit checks each original export against its summary, including game, seed, mode, edition, valid rounds and total points. It matches by task. Scores use the game's original scoring rule. A no-input control can earn passive points. A small difference from it may reflect browser timing. Neither score is adjusted by subtracting the other.
+
+The inactivity metric starts at the first cancellation following work and stops at the next `working` event or game end. Repeated cancellations cannot double-count time. Durations are clipped to gameplay. Inputs use their dispatch acknowledgements after the game started, excluding earlier Start clicks. Some game events ask the model to stop or wait. The trace measures time without another decode request and cannot establish why the cancellation happened or what the correct duration should be.

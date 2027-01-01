@@ -1,0 +1,187 @@
+{
+  "changed": {
+    "packet_bytes": [
+      237028,
+      237640
+    ],
+    "timings": {
+      "baseline_cpu_total": {
+        "maximum_ms": 9.315,
+        "mean_ms": 6.73074,
+        "n": 200,
+        "p50_ms": 6.529,
+        "p95_ms": 8.809
+      },
+      "baseline_jpeg_or_reuse": {
+        "maximum_ms": 11.71129,
+        "mean_ms": 7.0085,
+        "n": 200,
+        "p50_ms": 6.79379,
+        "p95_ms": 9.56742
+      },
+      "baseline_total": {
+        "maximum_ms": 11.73642,
+        "mean_ms": 7.02848,
+        "n": 200,
+        "p50_ms": 6.84842,
+        "p95_ms": 9.59392
+      },
+      "baseline_wire": {
+        "maximum_ms": 0.14979,
+        "mean_ms": 0.0199,
+        "n": 200,
+        "p50_ms": 0.01371,
+        "p95_ms": 0.04842
+      },
+      "cached_cpu_total": {
+        "maximum_ms": 10.253,
+        "mean_ms": 7.18133,
+        "n": 200,
+        "p50_ms": 6.94,
+        "p95_ms": 9.231
+      },
+      "cached_jpeg_or_reuse": {
+        "maximum_ms": 11.26792,
+        "mean_ms": 6.83484,
+        "n": 200,
+        "p50_ms": 6.62737,
+        "p95_ms": 9.32504
+      },
+      "cached_pixel_check": {
+        "maximum_ms": 1.89546,
+        "mean_ms": 0.62324,
+        "n": 200,
+        "p50_ms": 0.559,
+        "p95_ms": 1.21333
+      },
+      "cached_total": {
+        "maximum_ms": 13.21346,
+        "mean_ms": 7.47655,
+        "n": 200,
+        "p50_ms": 7.31592,
+        "p95_ms": 10.10279
+      },
+      "cached_wire": {
+        "maximum_ms": 0.12692,
+        "mean_ms": 0.01847,
+        "n": 200,
+        "p50_ms": 0.01408,
+        "p95_ms": 0.03771
+      },
+      "cpu_resize_proxy": {
+        "maximum_ms": 21.392,
+        "mean_ms": 3.44204,
+        "n": 200,
+        "p50_ms": 0.779,
+        "p95_ms": 18.084
+      },
+      "resize_proxy": {
+        "maximum_ms": 38.40421,
+        "mean_ms": 3.80966,
+        "n": 200,
+        "p50_ms": 0.78458,
+        "p95_ms": 19.10633
+      }
+    }
+  },
+  "full_frame_after_ack": true,
+  "jpeg_quality": 0.78,
+  "logical_points": [
+    1470,
+    956
+  ],
+  "matched_measured_packets": 400,
+  "source_pixels": [
+    2940,
+    1912
+  ],
+  "target_pixels": [
+    1280,
+    832
+  ],
+  "unchanged": {
+    "packet_bytes": [
+      17
+    ],
+    "timings": {
+      "baseline_cpu_total": {
+        "maximum_ms": 9.879,
+        "mean_ms": 6.78336,
+        "n": 200,
+        "p50_ms": 6.732,
+        "p95_ms": 8.785
+      },
+      "baseline_jpeg_or_reuse": {
+        "maximum_ms": 13.45483,
+        "mean_ms": 7.10392,
+        "n": 200,
+        "p50_ms": 6.92288,
+        "p95_ms": 10.01608
+      },
+      "baseline_total": {
+        "maximum_ms": 13.59396,
+        "mean_ms": 7.12505,
+        "n": 200,
+        "p50_ms": 6.93521,
+        "p95_ms": 10.03871
+      },
+      "baseline_wire": {
+        "maximum_ms": 0.13904,
+        "mean_ms": 0.02105,
+        "n": 200,
+        "p50_ms": 0.01592,
+        "p95_ms": 0.04971
+      },
+      "cached_cpu_total": {
+        "maximum_ms": 1.536,
+        "mean_ms": 0.68861,
+        "n": 200,
+        "p50_ms": 0.656,
+        "p95_ms": 1.176
+      },
+      "cached_jpeg_or_reuse": {
+        "maximum_ms": 0.01296,
+        "mean_ms": 0.00017,
+        "n": 200,
+        "p50_ms": 4e-05,
+        "p95_ms": 0.00038
+      },
+      "cached_pixel_check": {
+        "maximum_ms": 2.95821,
+        "mean_ms": 0.72521,
+        "n": 200,
+        "p50_ms": 0.65583,
+        "p95_ms": 1.31729
+      },
+      "cached_total": {
+        "maximum_ms": 2.972,
+        "mean_ms": 0.72892,
+        "n": 200,
+        "p50_ms": 0.65821,
+        "p95_ms": 1.32125
+      },
+      "cached_wire": {
+        "maximum_ms": 0.07938,
+        "mean_ms": 0.00355,
+        "n": 200,
+        "p50_ms": 0.00183,
+        "p95_ms": 0.00958
+      },
+      "cpu_resize_proxy": {
+        "maximum_ms": 21.624,
+        "mean_ms": 1.94026,
+        "n": 200,
+        "p50_ms": 0.816,
+        "p95_ms": 12.59
+      },
+      "resize_proxy": {
+        "maximum_ms": 36.82017,
+        "mean_ms": 2.18098,
+        "n": 200,
+        "p50_ms": 0.82092,
+        "p95_ms": 12.87579
+      }
+    }
+  },
+  "warmup_frames": 16
+}

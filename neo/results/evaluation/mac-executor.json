@@ -1,0 +1,22 @@
+{
+  "cancel_to_last_release": {
+    "maximum_ms": 9.181667,
+    "n": 500,
+    "p50_ms": 0.006375,
+    "p95_ms": 0.046041
+  },
+  "cancel_to_task_exit": {
+    "maximum_ms": 52.930459,
+    "n": 500,
+    "p50_ms": 0.098709,
+    "p95_ms": 9.275458
+  },
+  "desktop_events_posted": 0,
+  "intercepted_click": {
+    "maximum_ms": 3.95825,
+    "n": 500,
+    "p50_ms": 0.00375,
+    "p95_ms": 0.026834
+  },
+  "intercepted_events": 3570
+}

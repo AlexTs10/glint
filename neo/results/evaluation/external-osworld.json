@@ -1,0 +1,257 @@
+{
+  "kind": "reference_data_audit_only",
+  "verified": {
+    "log_revision": "6dd8fb5b407a11cb9561ce9065ff4ad05b64d587",
+    "historical_tasks": 361,
+    "matched64": 64,
+    "clean40": "No audited split or original audio in the public score archive",
+    "published_runs": {
+      "Agent-Venus-Aligned-361-100": {
+        "n": 361,
+        "mean_reward": 0.519446662001792,
+        "offline_same_ids": {
+          "n": 54,
+          "mean_reward": 0.5555555555555556,
+          "median_steps": 30.0
+        }
+      },
+      "Agent-Venus-Text-361-100": {
+        "n": 361,
+        "mean_reward": 0.6597034869188934,
+        "offline_same_ids": {
+          "n": 54,
+          "mean_reward": 0.7777777777777778,
+          "median_steps": 31.5
+        }
+      },
+      "Agent-Venus-Transfer-361-100": {
+        "n": 361,
+        "mean_reward": 0.48763881504393847,
+        "offline_same_ids": {
+          "n": 54,
+          "mean_reward": 0.46296296296296297,
+          "median_steps": 30.5
+        }
+      },
+      "Qwen4-Text-361-100": {
+        "n": 361,
+        "mean_reward": 0.578588981944568,
+        "offline_same_ids": {
+          "n": 54,
+          "mean_reward": 0.6666666666666666,
+          "median_steps": 32.0
+        }
+      },
+      "Skydive-Neo-Internal-64-100": {
+        "n": 64,
+        "mean_reward": 0.390625
+      },
+      "Skydive-Neo-OSS-361-100": {
+        "n": 361,
+        "mean_reward": 0.4811608402599823,
+        "offline_same_ids": {
+          "n": 54,
+          "mean_reward": 0.46296296296296297,
+          "median_steps": 30.0
+        }
+      },
+      "Skydive-Neo-OSS-64-100": {
+        "n": 64,
+        "mean_reward": 0.43150755250150896
+      },
+      "Skydive-Neo-OSS-64-50": {
+        "n": 64,
+        "mean_reward": 0.44158785186872673
+      }
+    },
+    "external_call_statistics": {
+      "Skydive-Neo-OSS-64-100": {
+        "matched_n": 64,
+        "matched_mean_reward": 0.43150755250150896,
+        "first": {
+          "calls": 64,
+          "median_server_ms": 545.7,
+          "under_300ms": 0,
+          "nonempty_prefix": 0,
+          "median_generation_tokens": 96.0,
+          "median_prompt_tokens": null
+        },
+        "later": {
+          "calls": 2322,
+          "median_server_ms": 514.7,
+          "under_300ms": 617,
+          "nonempty_prefix": 2251,
+          "median_generation_tokens": 162.0,
+          "median_prompt_tokens": null
+        },
+        "by_request": {
+          "2-5": {
+            "calls": 250,
+            "median_server_ms": 411.0,
+            "under_300ms": 67,
+            "nonempty_prefix": 189,
+            "median_generation_tokens": 110.0,
+            "median_prompt_tokens": null
+          },
+          "6-15": {
+            "calls": 480,
+            "median_server_ms": 418.2,
+            "under_300ms": 140,
+            "nonempty_prefix": 480,
+            "median_generation_tokens": 132.5,
+            "median_prompt_tokens": null
+          },
+          "16-30": {
+            "calls": 492,
+            "median_server_ms": 511.9,
+            "under_300ms": 144,
+            "nonempty_prefix": 492,
+            "median_generation_tokens": 167.0,
+            "median_prompt_tokens": null
+          },
+          "31-60": {
+            "calls": 555,
+            "median_server_ms": 622.6,
+            "under_300ms": 139,
+            "nonempty_prefix": 549,
+            "median_generation_tokens": 211,
+            "median_prompt_tokens": null
+          },
+          "61-100": {
+            "calls": 545,
+            "median_server_ms": 621.9,
+            "under_300ms": 127,
+            "nonempty_prefix": 541,
+            "median_generation_tokens": 197,
+            "median_prompt_tokens": null
+          }
+        }
+      },
+      "Skydive-Neo-OSS-64-50": {
+        "matched_n": 64,
+        "matched_mean_reward": 0.44158785186872673,
+        "first": {
+          "calls": 64,
+          "median_server_ms": 630.7,
+          "under_300ms": 0,
+          "nonempty_prefix": 0,
+          "median_generation_tokens": 105.5,
+          "median_prompt_tokens": null
+        },
+        "later": {
+          "calls": 1762,
+          "median_server_ms": 427.85,
+          "under_300ms": 570,
+          "nonempty_prefix": 1700,
+          "median_generation_tokens": 136.0,
+          "median_prompt_tokens": null
+        },
+        "by_request": {
+          "2-5": {
+            "calls": 252,
+            "median_server_ms": 407.8,
+            "under_300ms": 84,
+            "nonempty_prefix": 192,
+            "median_generation_tokens": 106.0,
+            "median_prompt_tokens": null
+          },
+          "6-15": {
+            "calls": 524,
+            "median_server_ms": 372.6,
+            "under_300ms": 178,
+            "nonempty_prefix": 523,
+            "median_generation_tokens": 120.0,
+            "median_prompt_tokens": null
+          },
+          "16-30": {
+            "calls": 515,
+            "median_server_ms": 439.5,
+            "under_300ms": 159,
+            "nonempty_prefix": 515,
+            "median_generation_tokens": 155,
+            "median_prompt_tokens": null
+          },
+          "31-50": {
+            "calls": 471,
+            "median_server_ms": 431.2,
+            "under_300ms": 149,
+            "nonempty_prefix": 470,
+            "median_generation_tokens": 166,
+            "median_prompt_tokens": null
+          }
+        }
+      },
+      "Skydive-Neo-OSS-361-100": {
+        "matched_n": 64,
+        "matched_mean_reward": 0.5400477383341137,
+        "first": {
+          "calls": 64,
+          "median_server_ms": 1862.15,
+          "under_300ms": 0,
+          "nonempty_prefix": 0,
+          "median_generation_tokens": 199.5,
+          "median_prompt_tokens": 3359.0
+        },
+        "later": {
+          "calls": 2285,
+          "median_server_ms": 7406.5,
+          "under_300ms": 0,
+          "nonempty_prefix": 97,
+          "median_generation_tokens": 301,
+          "median_prompt_tokens": 14956
+        },
+        "by_request": {
+          "2-5": {
+            "calls": 248,
+            "median_server_ms": 3328.55,
+            "under_300ms": 0,
+            "nonempty_prefix": 1,
+            "median_generation_tokens": 146.5,
+            "median_prompt_tokens": 7234.0
+          },
+          "6-15": {
+            "calls": 502,
+            "median_server_ms": 4492.6,
+            "under_300ms": 0,
+            "nonempty_prefix": 0,
+            "median_generation_tokens": 191.5,
+            "median_prompt_tokens": 8850.5
+          },
+          "16-30": {
+            "calls": 476,
+            "median_server_ms": 6535.65,
+            "under_300ms": 0,
+            "nonempty_prefix": 1,
+            "median_generation_tokens": 289.5,
+            "median_prompt_tokens": 13250.5
+          },
+          "31-60": {
+            "calls": 571,
+            "median_server_ms": 11687.7,
+            "under_300ms": 0,
+            "nonempty_prefix": 2,
+            "median_generation_tokens": 430,
+            "median_prompt_tokens": 24741
+          },
+          "61-100": {
+            "calls": 488,
+            "median_server_ms": 15011.4,
+            "under_300ms": 0,
+            "nonempty_prefix": 93,
+            "median_generation_tokens": 516.0,
+            "median_prompt_tokens": 45193.5
+          }
+        }
+      }
+    }
+  },
+  "osworld_2_1": {
+    "code_revision": "3d778a3c9a34a079316f70df023b166700445792",
+    "task_revision": "0a1aadad95aa79b00b3783e717d865089ab06e26",
+    "asset_revision": "384b3834faba5700a7b589e6cc181490c9808949",
+    "website_revision": "60c89fe6a8ed934668619d8d26132848239eb8ee",
+    "vm_archive_bytes": 14891811084,
+    "expected": 108,
+    "verified": 0
+  }
+}

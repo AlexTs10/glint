@@ -1,0 +1,18 @@
+{
+  "capture_requests": 509,
+  "unpaired": 3,
+  "request_to_stream_deallocation": {
+    "n": 506,
+    "p50_ms": 57.0,
+    "p95_ms": 78.0,
+    "maximum_ms": 301.0
+  },
+  "request_spacing": {
+    "n": 508,
+    "p50_ms": 328.0,
+    "p95_ms": 354.3,
+    "maximum_ms": 2845.0
+  },
+  "mean_requests_per_second": 3.011,
+  "interval_note": "The measured interval includes ReplayKit teardown. It cannot establish callback or JPEG delivery latency."
+}
