@@ -56,7 +56,7 @@ def left():
     return float(os.environ["EVAL_CUTOFF"]) - time.monotonic()
 
 
-def command(name, games=()):
+def command(name, games=(), cases=()):
     key, extra = {
         "office": ("osworld", ["--isolated", "--steps", "100", "--seconds", "95"]),
         "extra": ("osworld", ["--isolated", "--extra", "--steps", "100", "--seconds", "95"]),
@@ -71,6 +71,11 @@ def command(name, games=()):
         if name not in ("operator", "arena"):
             raise ValueError("Game filter requires an Arena run")
         extra.extend(["--tasks", *games])
+    if cases:
+        if key != "osworld":
+            raise ValueError("Case selection is only valid for a desktop run")
+        for uid in cases:
+            extra.extend(["--id", uid])
     return [
         PYTHON,
         "-u",
@@ -88,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--quant", required=True)
     parser.add_argument("--game", action="append", default=[])
+    parser.add_argument("--case-id", action="append", default=[])
     parser.add_argument("suites", nargs="+")
     args = parser.parse_args()
     start = time.monotonic()
@@ -196,7 +202,7 @@ def main():
             t = time.monotonic()
             try:
                 code = subprocess.run(
-                    command(name, args.game), timeout=max(1, left() - 3), check=False
+                    command(name, args.game, args.case_id), timeout=max(1, left() - 3), check=False
                 ).returncode
             except subprocess.TimeoutExpired:
                 code = 124

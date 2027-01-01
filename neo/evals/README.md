@@ -116,3 +116,35 @@ python -m evals.dashboard
 The summary checks task identity against each no-input control and keeps unscored tasks separate. It looks up published results on exactly the same IDs. Those results used different budgets and software. Input rate measures the intervals between completed input applications within each task. A single input supplies no interval. The whole-session rate also counts time spent waiting for input. A negative first-action time identifies an action before the final speech sample.
 
 For cost accounting, save one hourly Modal JSON billing export for the experiment window with resource detail in the ignored file `artifacts/evaluation/billing.json`. Include only `glint-neo-evaluation` and `glint-neo-eval-image` in the main environment. Restrict the export to the relevant dates and check that other experiments did not reuse those names. The report matches local run IDs, separates builds and unmatched charges, and omits account and job identifiers. Inspect the final billed hour and active workers before treating this as a total. A missing client return code can indicate a disconnected runner. The provider may still bill its remote work. Shared storage and non-evaluation applications fall outside this export.
+
+## Recover after a worker stops
+
+Collect the stopped run by its original ID, retain the original outputs and confirm its app has stopped. A desktop continuation validates the pinned evaluator, checkpoint, 95-second and 100-step budgets, GPU type and initial task order against the published no-input controls. It forwards only the remaining public case IDs. Scores of zero, deadline failures and completed attempts without a reward are all preserved. The next invocation is billed. Choose its runtime and cost cap to fit the remaining total.
+
+```sh
+python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
+  --seconds "$SECONDS_LIMIT" --max-compute-usd "$MAX_USD" --continue-from "$FIRST" office
+python -m evals.osworld.recover office "$FIRST" "$CONTINUATION" "$JOINED"
+python -m evals.report "$JOINED" --out results/evaluation --suites office
+python -m evals.osworld.summary --suites office
+```
+
+In the 1 January trial the first nine tasks were complete before the workspace stopped. The continuation selects 45 cases in the original order. Substitute `extra` or `apps` for a stopped additional subset. Keep the two worker folders and write the joined raw report to a new directory in ignored artifacts.
+
+The passive Arena control can be completed in a separate isolated headless browser without loading the model. In this trial the three unscored launches were Desk, Mask and Robot. The following comparison verifies both exports and refuses to replace completed controls.
+
+```sh
+python -m evals.arena.run --idle --tasks desk mask robot --out "$RECOVERED_IDLE/idle.json"
+python -m evals.arena.activity "$FIRST" "$IDLE" --idle-recovery "$RECOVERED_IDLE" \
+  --control-out results/evaluation/idle.json --out results/evaluation/arena.json
+```
+
+## Additional offline analyses
+
+```sh
+python -m evals.hearing.compare "$FIRST" "$STOCK" "$FUSED" --out results/evaluation
+python -m evals.hearing.interruptions "$FIRST" "$STOCK" "$FUSED" --out results/evaluation/interruptions.json
+python -m evals.reasoning
+```
+
+The interruption analysis inspects a frozen sequence of events, with one hypothetical change at a time. The reasoning analysis needs the public author logs and both ScreenSpot prediction CSVs. Missing archive files are fetched by pinned hash. The [Mac timing checks](performance/README.md) run independently.

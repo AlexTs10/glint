@@ -1,0 +1,476 @@
+{
+  "source": "Adapted OSWorld-Verified Office subset",
+  "subset": "original",
+  "official": false,
+  "attempted": 9,
+  "errors": 0,
+  "summary": {
+    "all": {
+      "scored": 9,
+      "full_credit": 1,
+      "zero_credit": 8,
+      "mean_reward": 0.1111111111111111,
+      "outcomes": {
+        "timeout": 7,
+        "rejected": 1,
+        "done": 1
+      },
+      "no_input": 0,
+      "no_end_signal": 0,
+      "done_without_credit": 0,
+      "reward_given_input": 0.1111111111111111,
+      "first_input_ms": {
+        "n": 9,
+        "min": -8428.1,
+        "p50": 1760.7,
+        "p95": 2135.36,
+        "max": 2213.4
+      },
+      "duration_s": {
+        "n": 9,
+        "min": 9.2,
+        "p50": 95.0,
+        "p95": 95.0,
+        "max": 95.0
+      }
+    },
+    "libreoffice_calc": {
+      "scored": 5,
+      "full_credit": 1,
+      "zero_credit": 4,
+      "mean_reward": 0.2,
+      "outcomes": {
+        "timeout": 3,
+        "rejected": 1,
+        "done": 1
+      },
+      "no_input": 0,
+      "no_end_signal": 0,
+      "done_without_credit": 0,
+      "reward_given_input": 0.2,
+      "first_input_ms": {
+        "n": 5,
+        "min": -2149.8,
+        "p50": 1381.1,
+        "p95": 1994.28,
+        "max": 2018.3
+      },
+      "duration_s": {
+        "n": 5,
+        "min": 9.2,
+        "p50": 95.0,
+        "p95": 95.0,
+        "max": 95.0
+      }
+    },
+    "libreoffice_impress": {
+      "scored": 4,
+      "full_credit": 0,
+      "zero_credit": 4,
+      "mean_reward": 0.0,
+      "outcomes": {
+        "timeout": 4
+      },
+      "no_input": 0,
+      "no_end_signal": 0,
+      "done_without_credit": 0,
+      "reward_given_input": 0.0,
+      "first_input_ms": {
+        "n": 4,
+        "min": -8428.1,
+        "p50": 1779.05,
+        "p95": 2151.0,
+        "max": 2213.4
+      },
+      "duration_s": {
+        "n": 4,
+        "min": 95.0,
+        "p50": 95.0,
+        "p95": 95.0,
+        "max": 95.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "42e0a640-4f19-4b28-973d-729602b5a4a7",
+      "domain": "libreoffice_calc",
+      "speech_s": 8.241,
+      "stop": "timeout",
+      "duration_s": 95.002,
+      "first_action_after_speech_ms": 2018.3,
+      "first_applied_after_speech_ms": 2163.4,
+      "posted": 67,
+      "xvfb_capture_and_jpeg_median_ms": 24.5,
+      "full_frames": 79,
+      "reference_frames": 340,
+      "frame_bytes": 24331106,
+      "steps": 67,
+      "signals": {
+        "hold": 35,
+        "end": 1,
+        "background": 356
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.806,
+        "cancel_count": 0,
+        "application_ms": {
+          "n": 67,
+          "min": 61.3,
+          "p50": 143.8,
+          "p95": 148.67,
+          "max": 159.3
+        },
+        "posted_gap_ms": {
+          "n": 66,
+          "min": 807.8,
+          "p50": 1075.95,
+          "p95": 1406.57,
+          "max": 5520.0
+        },
+        "span_ms": 83791.2,
+        "rate_after_first_hz": 0.7877
+      }
+    },
+    {
+      "id": "af23762e-2bfd-4a1d-aada-20fa8de9ce07",
+      "domain": "libreoffice_impress",
+      "speech_s": 10.061,
+      "stop": "timeout",
+      "duration_s": 95.002,
+      "first_action_after_speech_ms": 2213.4,
+      "first_applied_after_speech_ms": 2357.9,
+      "posted": 64,
+      "xvfb_capture_and_jpeg_median_ms": 23.4,
+      "full_frames": 170,
+      "reference_frames": 248,
+      "frame_bytes": 34209531,
+      "steps": 64,
+      "signals": {
+        "hold": 40,
+        "end": 2,
+        "interrupt": 1,
+        "background": 349
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.863,
+        "cancel_count": 1,
+        "application_ms": {
+          "n": 64,
+          "min": 62.6,
+          "p50": 65.4,
+          "p95": 144.47,
+          "max": 160.4
+        },
+        "posted_gap_ms": {
+          "n": 63,
+          "min": 816.6,
+          "p50": 1087.3,
+          "p95": 1412.13,
+          "max": 5872.2
+        },
+        "span_ms": 81720.7,
+        "rate_after_first_hz": 0.7709
+      }
+    },
+    {
+      "id": "51719eea-10bc-4246-a428-ac7c433dd4b3",
+      "domain": "libreoffice_calc",
+      "speech_s": 12.326,
+      "stop": "timeout",
+      "duration_s": 95.003,
+      "first_action_after_speech_ms": 1898.2,
+      "first_applied_after_speech_ms": 2047.7,
+      "posted": 61,
+      "xvfb_capture_and_jpeg_median_ms": 24.7,
+      "full_frames": 102,
+      "reference_frames": 308,
+      "frame_bytes": 41532809,
+      "steps": 61,
+      "signals": {
+        "hold": 52,
+        "end": 1,
+        "background": 339
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.934,
+        "cancel_count": 0,
+        "application_ms": {
+          "n": 61,
+          "min": 49.7,
+          "p50": 78.1,
+          "p95": 151.6,
+          "max": 160.1
+        },
+        "posted_gap_ms": {
+          "n": 60,
+          "min": 828.6,
+          "p50": 1111.5,
+          "p95": 1631.85,
+          "max": 5634.7
+        },
+        "span_ms": 79695.5,
+        "rate_after_first_hz": 0.7529
+      }
+    },
+    {
+      "id": "73c99fb9-f828-43ce-b87a-01dc07faa224",
+      "domain": "libreoffice_impress",
+      "speech_s": 3.214,
+      "stop": "timeout",
+      "duration_s": 95.002,
+      "first_action_after_speech_ms": 1797.4,
+      "first_applied_after_speech_ms": 1944.7,
+      "posted": 70,
+      "xvfb_capture_and_jpeg_median_ms": 23.8,
+      "full_frames": 215,
+      "reference_frames": 206,
+      "frame_bytes": 35038894,
+      "steps": 70,
+      "signals": {
+        "hold": 14,
+        "end": 1,
+        "background": 378
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.515,
+        "cancel_count": 0,
+        "application_ms": {
+          "n": 70,
+          "min": 78.1,
+          "p50": 81.6,
+          "p95": 85.19,
+          "max": 147.3
+        },
+        "posted_gap_ms": {
+          "n": 69,
+          "min": 883.7,
+          "p50": 1091.7,
+          "p95": 1555.48,
+          "max": 5898.9
+        },
+        "span_ms": 89328.2,
+        "rate_after_first_hz": 0.7724
+      }
+    },
+    {
+      "id": "1954cced-e748-45c4-9c26-9855b97fbc5e",
+      "domain": "libreoffice_calc",
+      "speech_s": 6.191,
+      "stop": "rejected",
+      "duration_s": 9.204,
+      "first_action_after_speech_ms": -2149.8,
+      "first_applied_after_speech_ms": -2002.4,
+      "posted": 3,
+      "xvfb_capture_and_jpeg_median_ms": 24.8,
+      "full_frames": 9,
+      "reference_frames": 29,
+      "frame_bytes": 3059915,
+      "steps": 3,
+      "signals": {
+        "hold": 24,
+        "end": 2,
+        "interrupt": 1,
+        "background": 8
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 2.901,
+        "cancel_count": 1,
+        "application_ms": {
+          "n": 3,
+          "min": 147.4,
+          "p50": 150.1,
+          "p95": 153.52,
+          "max": 153.9
+        },
+        "posted_gap_ms": {
+          "n": 2,
+          "min": 1038.0,
+          "p50": 1057.5,
+          "p95": 1075.05,
+          "max": 1077.0
+        },
+        "span_ms": 2115.0,
+        "rate_after_first_hz": 0.9456
+      }
+    },
+    {
+      "id": "15aece23-a215-4579-91b4-69eec72e18da",
+      "domain": "libreoffice_impress",
+      "speech_s": 2.74,
+      "stop": "timeout",
+      "duration_s": 95.002,
+      "first_action_after_speech_ms": 1760.7,
+      "first_applied_after_speech_ms": 1909.1,
+      "posted": 70,
+      "xvfb_capture_and_jpeg_median_ms": 25.2,
+      "full_frames": 212,
+      "reference_frames": 203,
+      "frame_bytes": 46275326,
+      "steps": 70,
+      "signals": {
+        "hold": 12,
+        "end": 1,
+        "background": 380
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.153,
+        "cancel_count": 0,
+        "application_ms": {
+          "n": 70,
+          "min": 51.4,
+          "p50": 55.15,
+          "p95": 152.17,
+          "max": 165.9
+        },
+        "posted_gap_ms": {
+          "n": 69,
+          "min": 832.2,
+          "p50": 1101.8,
+          "p95": 1495.42,
+          "max": 6041.0
+        },
+        "span_ms": 90199.6,
+        "rate_after_first_hz": 0.765
+      }
+    },
+    {
+      "id": "1273e544-688f-496b-8d89-3e0f40aa0606",
+      "domain": "libreoffice_calc",
+      "speech_s": 3.838,
+      "stop": "done",
+      "duration_s": 40.593,
+      "first_action_after_speech_ms": 1381.1,
+      "first_applied_after_speech_ms": 1529.4,
+      "posted": 28,
+      "xvfb_capture_and_jpeg_median_ms": 24.6,
+      "full_frames": 67,
+      "reference_frames": 110,
+      "frame_bytes": 20226177,
+      "steps": 28,
+      "signals": {
+        "hold": 16,
+        "end": 1,
+        "background": 148
+      },
+      "evaluation_save_posted": true,
+      "reward": 1.0,
+      "timing": {
+        "after_last_input_s": 0.942,
+        "cancel_count": 0,
+        "application_ms": {
+          "n": 28,
+          "min": 65.3,
+          "p50": 144.7,
+          "p95": 148.16,
+          "max": 148.6
+        },
+        "posted_gap_ms": {
+          "n": 27,
+          "min": 938.3,
+          "p50": 1087.2,
+          "p95": 1346.9,
+          "max": 5660.6
+        },
+        "span_ms": 34283.6,
+        "rate_after_first_hz": 0.7875
+      }
+    },
+    {
+      "id": "986fc832-6af2-417c-8845-9272b3a1528b",
+      "domain": "libreoffice_impress",
+      "speech_s": 14.595,
+      "stop": "timeout",
+      "duration_s": 95.001,
+      "first_action_after_speech_ms": -8428.1,
+      "first_applied_after_speech_ms": -8280.8,
+      "posted": 68,
+      "xvfb_capture_and_jpeg_median_ms": 24.6,
+      "full_frames": 72,
+      "reference_frames": 343,
+      "frame_bytes": 15261423,
+      "steps": 68,
+      "signals": {
+        "hold": 60,
+        "end": 3,
+        "background": 330
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.336,
+        "cancel_count": 1,
+        "application_ms": {
+          "n": 68,
+          "min": 81.5,
+          "p50": 147.35,
+          "p95": 151.67,
+          "max": 165.7
+        },
+        "posted_gap_ms": {
+          "n": 67,
+          "min": 828.5,
+          "p50": 1091.0,
+          "p95": 2520.88,
+          "max": 5664.9
+        },
+        "span_ms": 88351.0,
+        "rate_after_first_hz": 0.7583
+      }
+    },
+    {
+      "id": "12382c62-0cd1-4bf2-bdc8-1d20bf9b2371",
+      "domain": "libreoffice_calc",
+      "speech_s": 7.965,
+      "stop": "timeout",
+      "duration_s": 95.002,
+      "first_action_after_speech_ms": -995.4,
+      "first_applied_after_speech_ms": -942.5,
+      "posted": 65,
+      "xvfb_capture_and_jpeg_median_ms": 26.3,
+      "full_frames": 76,
+      "reference_frames": 333,
+      "frame_bytes": 24055597,
+      "steps": 65,
+      "signals": {
+        "hold": 33,
+        "end": 2,
+        "background": 358
+      },
+      "evaluation_save_posted": true,
+      "reward": 0.0,
+      "timing": {
+        "after_last_input_s": 0.404,
+        "cancel_count": 1,
+        "application_ms": {
+          "n": 65,
+          "min": 52.6,
+          "p50": 150.4,
+          "p95": 157.98,
+          "max": 165.3
+        },
+        "posted_gap_ms": {
+          "n": 64,
+          "min": 941.7,
+          "p50": 1113.1,
+          "p95": 2093.24,
+          "max": 6208.5
+        },
+        "span_ms": 87575.1,
+        "rate_after_first_hz": 0.7308
+      }
+    }
+  ]
+}

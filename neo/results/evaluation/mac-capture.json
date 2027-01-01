@@ -1,0 +1,478 @@
+{
+  "scope": "Single synthetic window, 1470 x 956 points, 1280 x 832 pixels, no cursor or audio. Time starts after flush, stream setup excluded.",
+  "scored_per_block": 50,
+  "warmups_per_block": 5,
+  "jpeg_quality": 0.78,
+  "verify_before_jpeg": {
+    "blocks": [
+      {
+        "method": "shot",
+        "first": {
+          "received_ms": 95.059167,
+          "ready_ms": 112.786667,
+          "jpeg_ms": 7.978833
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 0,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 164182.0,
+            "p50": 173964.5,
+            "p95": 175219.2,
+            "max": 175259.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 35.2,
+            "p50": 36.83,
+            "p95": 42.25,
+            "max": 51.8
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 45.6,
+            "p50": 47.38,
+            "p95": 52.82,
+            "max": 62.44
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.19,
+            "p50": 4.34,
+            "p95": 4.43,
+            "max": 4.51
+          }
+        }
+      },
+      {
+        "method": "stream",
+        "first": {
+          "received_ms": 29.299209,
+          "ready_ms": 41.424417,
+          "jpeg_ms": 4.57325
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 14,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 160147.0,
+            "p50": 169536.0,
+            "p95": 171011.05,
+            "max": 171048.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 12.45,
+            "p50": 18.18,
+            "p95": 35.25,
+            "max": 43.14
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 23.04,
+            "p50": 30.05,
+            "p95": 47.27,
+            "max": 55.18
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.14,
+            "p50": 4.3,
+            "p95": 4.43,
+            "max": 4.47
+          }
+        }
+      },
+      {
+        "method": "stream",
+        "first": {
+          "received_ms": 10.522125,
+          "ready_ms": 23.06875,
+          "jpeg_ms": 4.480791
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 13,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 159768.0,
+            "p50": 169258.5,
+            "p95": 170627.55,
+            "max": 170670.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 11.88,
+            "p50": 18.52,
+            "p95": 36.92,
+            "max": 38.29
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 23.26,
+            "p50": 30.01,
+            "p95": 48.59,
+            "max": 48.89
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.17,
+            "p50": 4.27,
+            "p95": 4.37,
+            "max": 4.4
+          }
+        }
+      },
+      {
+        "method": "shot",
+        "first": {
+          "received_ms": 45.546833,
+          "ready_ms": 56.168708,
+          "jpeg_ms": 4.326458
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 0,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 163213.0,
+            "p50": 172857.5,
+            "p95": 174109.1,
+            "max": 174115.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 34.68,
+            "p50": 36.38,
+            "p95": 42.49,
+            "max": 49.33
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 45.25,
+            "p50": 47.0,
+            "p95": 53.01,
+            "max": 59.93
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.19,
+            "p50": 4.34,
+            "p95": 4.44,
+            "max": 4.47
+          }
+        }
+      }
+    ],
+    "shot": {
+      "n": 100,
+      "under_16_ms": 0,
+      "stale_before_match": 0,
+      "jpeg_bytes": {
+        "n": 100,
+        "min": 163213.0,
+        "p50": 173305.5,
+        "p95": 175009.75,
+        "max": 175259.0
+      },
+      "received_ms": {
+        "n": 100,
+        "min": 34.68,
+        "p50": 36.7,
+        "p95": 42.42,
+        "max": 51.8
+      },
+      "ready_ms": {
+        "n": 100,
+        "min": 45.25,
+        "p50": 47.21,
+        "p95": 52.97,
+        "max": 62.44
+      },
+      "jpeg_ms": {
+        "n": 100,
+        "min": 4.19,
+        "p50": 4.34,
+        "p95": 4.44,
+        "max": 4.51
+      }
+    },
+    "stream": {
+      "n": 100,
+      "under_16_ms": 27,
+      "stale_before_match": 0,
+      "jpeg_bytes": {
+        "n": 100,
+        "min": 159768.0,
+        "p50": 169506.5,
+        "p95": 170857.5,
+        "max": 171048.0
+      },
+      "received_ms": {
+        "n": 100,
+        "min": 11.88,
+        "p50": 18.39,
+        "p95": 36.22,
+        "max": 43.14
+      },
+      "ready_ms": {
+        "n": 100,
+        "min": 23.04,
+        "p50": 30.03,
+        "p95": 48.09,
+        "max": 55.18
+      },
+      "jpeg_ms": {
+        "n": 100,
+        "min": 4.14,
+        "p50": 4.28,
+        "p95": 4.42,
+        "max": 4.47
+      }
+    },
+    "median_reduction_pct": 49.89,
+    "merits_full_display_test": true
+  },
+  "verify_after_jpeg": {
+    "blocks": [
+      {
+        "method": "shot",
+        "first": {
+          "received_ms": 93.341708,
+          "ready_ms": 99.001667,
+          "jpeg_ms": 5.659667
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 0,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 164182.0,
+            "p50": 173964.5,
+            "p95": 175219.2,
+            "max": 175259.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 34.35,
+            "p50": 36.88,
+            "p95": 38.52,
+            "max": 40.02
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 38.98,
+            "p50": 41.59,
+            "p95": 43.29,
+            "max": 44.74
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.6,
+            "p50": 4.71,
+            "p95": 4.84,
+            "max": 4.87
+          }
+        }
+      },
+      {
+        "method": "stream",
+        "first": {
+          "received_ms": 30.505959,
+          "ready_ms": 36.220375,
+          "jpeg_ms": 5.658291
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 10,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 160147.0,
+            "p50": 169536.0,
+            "p95": 171011.05,
+            "max": 171048.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 12.48,
+            "p50": 19.7,
+            "p95": 37.61,
+            "max": 40.6
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 16.9,
+            "p50": 25.6,
+            "p95": 43.01,
+            "max": 46.89
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.28,
+            "p50": 5.51,
+            "p95": 6.81,
+            "max": 7.05
+          }
+        }
+      },
+      {
+        "method": "stream",
+        "first": {
+          "received_ms": 33.092542,
+          "ready_ms": 37.969833,
+          "jpeg_ms": 4.743166
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 5,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 159768.0,
+            "p50": 169258.5,
+            "p95": 170627.55,
+            "max": 170670.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 14.63,
+            "p50": 25.67,
+            "p95": 41.53,
+            "max": 47.84
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 20.3,
+            "p50": 33.96,
+            "p95": 49.02,
+            "max": 57.12
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 4.4,
+            "p50": 7.73,
+            "p95": 8.9,
+            "max": 9.16
+          }
+        }
+      },
+      {
+        "method": "shot",
+        "first": {
+          "received_ms": 53.804709,
+          "ready_ms": 61.31325,
+          "jpeg_ms": 7.508333
+        },
+        "warmed": {
+          "n": 50,
+          "under_16_ms": 0,
+          "stale_before_match": 0,
+          "jpeg_bytes": {
+            "n": 50,
+            "min": 163213.0,
+            "p50": 172857.5,
+            "p95": 174109.1,
+            "max": 174115.0
+          },
+          "received_ms": {
+            "n": 50,
+            "min": 45.97,
+            "p50": 55.28,
+            "p95": 63.12,
+            "max": 64.55
+          },
+          "ready_ms": {
+            "n": 50,
+            "min": 53.08,
+            "p50": 62.81,
+            "p95": 70.97,
+            "max": 71.96
+          },
+          "jpeg_ms": {
+            "n": 50,
+            "min": 6.21,
+            "p50": 7.44,
+            "p95": 7.76,
+            "max": 7.99
+          }
+        }
+      }
+    ],
+    "shot": {
+      "n": 100,
+      "under_16_ms": 0,
+      "stale_before_match": 0,
+      "jpeg_bytes": {
+        "n": 100,
+        "min": 163213.0,
+        "p50": 173305.5,
+        "p95": 175009.75,
+        "max": 175259.0
+      },
+      "received_ms": {
+        "n": 100,
+        "min": 34.35,
+        "p50": 43.0,
+        "p95": 62.02,
+        "max": 64.55
+      },
+      "ready_ms": {
+        "n": 100,
+        "min": 38.98,
+        "p50": 48.91,
+        "p95": 69.49,
+        "max": 71.96
+      },
+      "jpeg_ms": {
+        "n": 100,
+        "min": 4.6,
+        "p50": 5.54,
+        "p95": 7.6,
+        "max": 7.99
+      }
+    },
+    "stream": {
+      "n": 100,
+      "under_16_ms": 15,
+      "stale_before_match": 0,
+      "jpeg_bytes": {
+        "n": 100,
+        "min": 159768.0,
+        "p50": 169506.5,
+        "p95": 170857.5,
+        "max": 171048.0
+      },
+      "received_ms": {
+        "n": 100,
+        "min": 12.48,
+        "p50": 23.67,
+        "p95": 38.16,
+        "max": 47.84
+      },
+      "ready_ms": {
+        "n": 100,
+        "min": 16.9,
+        "p50": 30.77,
+        "p95": 43.55,
+        "max": 57.12
+      },
+      "jpeg_ms": {
+        "n": 100,
+        "min": 4.28,
+        "p50": 6.25,
+        "p95": 8.76,
+        "max": 9.16
+      }
+    },
+    "median_reduction_pct": 44.95,
+    "merits_full_display_test": true
+  }
+}

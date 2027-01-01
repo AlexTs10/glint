@@ -5,9 +5,7 @@ import asyncio
 import json
 import time
 import wave
-from collections import Counter
 from pathlib import Path
-from statistics import mean
 from subprocess import SubprocessError
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -17,6 +15,7 @@ from playwright.async_api import TimeoutError as BrowserTimeout
 from neo_drive.protocol import RATE, VERSION
 
 from . import ARTIFACTS, DEFAULT_ARENA, REVISION, TASKS, VIEWPORT
+from .activity import summarize
 from .drive import Drive, health_url, wait_ready
 from .environment import (
     Aborted,
@@ -121,27 +120,6 @@ async def attempt(args, browser, client, task, row, directory):
         if task in {"that", "chorus", "stop", "desk", "mask", "duet"} and not sound.nonzero:
             raise RuntimeError("Expected page audio was missing")
         row.update(score(task, args.level, report), status="completed")
-
-
-def summarize(results, settings):
-    counts = Counter(row["status"] for row in results.values())
-    completed = {k: row["score"] for k, row in results.items() if row["status"] == "completed"}
-    summary = {
-        "attempted": len(results),
-        "status_counts": dict(counts),
-        "launcher_counts": dict(Counter(row.get("launcher", "none") for row in results.values())),
-        "official_ladder_mean": None,
-        "diagnostic_ladder_mean": None,
-    }
-    # Cups drills have different maxima, and missing starts aren't official zeroes.
-    if completed.keys() == TASKS.keys() and settings["level"] is None:
-        key = "official_ladder_mean" if settings["mode"] == "model" else "diagnostic_ladder_mean"
-        summary[key] = round(mean(completed.values()), 2)
-        summary["categories"] = {
-            category: round(mean(s for task, s in completed.items() if TASKS[task][0] == category), 2)
-            for category in "ABCDE"
-        }
-    return summary
 
 
 async def run(args):

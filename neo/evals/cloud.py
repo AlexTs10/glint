@@ -45,7 +45,7 @@ GPU_HOURLY = (2 * 0.001192 + 8 * 0.0000131 + 128 * 0.00000222) * 3600
 CPU_HOURLY = (4 * 0.0000131 + 12 * 0.00000222) * 3600
 
 
-def worker(folder, seconds, names, quant, games):
+def worker(folder, seconds, names, quant, games, remaining_ids):
     # Serialized by value. No host files, profile or access token in this function.
     import os
     import subprocess
@@ -69,6 +69,8 @@ def worker(folder, seconds, names, quant, games):
     cmd = ["/opt/venv/bin/python", "-u", "-m", "evals.worker", "--quant", quant, *names]
     for game in games:
         cmd.extend(["--game", game])
+    for uid in remaining_ids:
+        cmd.extend(["--case-id", uid])
     return subprocess.run(cmd, env=env, cwd="/opt/neo", timeout=seconds - 10, check=False).returncode
 
 
@@ -202,6 +204,10 @@ def run(args):
         "exact_h100": args.exact_h100,
         "games": args.game,
     }
+    if args.continue_from:
+        from .osworld.recover import todo
+
+        run_info["remaining_ids"] = todo(args.continue_from, run_info)
     meta = out / "run.json"
     meta.write_text(json.dumps(run_info, indent=2))
     print("Run", folder, run_info, flush=True)
@@ -235,7 +241,9 @@ def run(args):
         run_info["prepare_s"] = round(time.time() - started, 1)
         meta.write_text(json.dumps(run_info, indent=2))
         t = time.monotonic()
-        subprocess_status = fn.remote(folder, seconds, names, args.quant, args.game)
+        subprocess_status = fn.remote(
+            folder, seconds, names, args.quant, args.game, run_info.get("remaining_ids", [])
+        )
         run_info.update(call_s=round(time.monotonic() - t, 1), returncode=subprocess_status)
         meta.write_text(json.dumps(run_info, indent=2))
     collect(folder, reports)
@@ -247,6 +255,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", required=True)
     parser.add_argument("--collect")
+    parser.add_argument(
+        "--continue-from", type=Path, help="Local output directory for an interrupted desktop trial"
+    )
     parser.add_argument("--game", action="append", choices=tuple(GAMES), default=[])
     parser.add_argument("--seconds", type=int, default=300)
     parser.add_argument("--max-compute-usd", type=float, default=0)

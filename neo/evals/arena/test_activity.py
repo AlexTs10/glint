@@ -1,8 +1,25 @@
 import pytest
 
 from . import TASKS
-from .activity import activity, bounds, diagnostic, fill_unscored, interrupted
+from .activity import activity, bounds, diagnostic, fill_unscored, interrupted, recover_idle
 from .sound_study import ORDER, summary
+
+
+def test_recover_idle_preserves_zeros_and_blocks_replacement_of_completed_controls():
+    settings = {"mode": "idle", "level": None}
+    finished = {"status": "completed", "score": 0, "launcher": "idle_control"}
+    tasks = {k: finished for k in TASKS}
+    tasks["desk"] = {"status": "error", "score": None}
+    first = {"settings": settings, "tasks": tasks}
+    later = {"settings": settings, "tasks": {"desk": dict(finished, score=39)}}
+    merged = recover_idle(first, later)
+    assert merged["recovered_controls"] == ["desk"]
+    assert merged["summary"]["diagnostic_ladder_mean"] == 3
+    assert first["tasks"]["desk"]["status"] == "error"
+    with pytest.raises(ValueError, match="exactly"):
+        recover_idle(first, dict(later, tasks={"cups": finished}))
+    with pytest.raises(ValueError, match="Incomplete"):
+        recover_idle(first, dict(later, tasks={"desk": dict(finished, launcher="model")}))
 
 
 def test_replay_checks_page_audio_and_switches_order():

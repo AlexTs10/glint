@@ -3,10 +3,32 @@
 import argparse
 import itertools
 import json
+from collections import Counter
 from pathlib import Path
 from statistics import mean, median
 
 from . import REVISION, TASKS, VIEWPORT
+
+
+def summarize(results, settings):
+    counts = Counter(row["status"] for row in results.values())
+    completed = {k: row["score"] for k, row in results.items() if row["status"] == "completed"}
+    summary = {
+        "attempted": len(results),
+        "status_counts": dict(counts),
+        "launcher_counts": dict(Counter(row.get("launcher", "none") for row in results.values())),
+        "official_ladder_mean": None,
+        "diagnostic_ladder_mean": None,
+    }
+    # Cups drills have different maxima, and missing starts aren't official zeroes.
+    if completed.keys() == TASKS.keys() and settings["level"] is None:
+        key = "official_ladder_mean" if settings["mode"] == "model" else "diagnostic_ladder_mean"
+        summary[key] = round(mean(completed.values()), 2)
+        summary["categories"] = {
+            category: round(mean(s for task, s in completed.items() if TASKS[task][0] == category), 2)
+            for category in "ABCDE"
+        }
+    return summary
 
 
 def activity(meta, trace):
@@ -131,8 +153,6 @@ def bounds(trials):
 
 def fill_unscored(first, retry):
     """Preserve every original score, including zero. Accept one retry per unscored game."""
-    from .run import summarize
-
     original, later = first["tasks"], retry["tasks"]
     if first["settings"] != retry["settings"] or first["settings"]["mode"] != "operator_fallback":
         raise ValueError("Different game settings")
@@ -143,6 +163,25 @@ def fill_unscored(first, retry):
             raise ValueError("Changed speech prompt")
     tasks = {**original, **later}
     return {**first, "tasks": tasks, "summary": summarize(tasks, first["settings"])}
+
+
+def recover_idle(first, recovery):
+    """Keep all finished passive games. Only infrastructure errors can be replaced."""
+    before, after = first["tasks"], recovery["tasks"]
+    if first["settings"] != recovery["settings"] or first["settings"]["mode"] != "idle":
+        raise ValueError("Incompatible passive runs")
+    missing = {k for k, r in before.items() if r["status"] == "error" and r["score"] is None}
+    if before.keys() != TASKS.keys() or not missing or after.keys() != missing:
+        raise ValueError("Expected exactly the interrupted passive controls")
+    merged = {**before, **after}
+    if any(r["status"] != "completed" or r.get("launcher") != "idle_control" for r in merged.values()):
+        raise ValueError("Incomplete idle control recovery")
+    return {
+        **first,
+        "tasks": merged,
+        "summary": summarize(merged, first["settings"]),
+        "recovered_controls": sorted(missing),
+    }
 
 
 def identity(run):
@@ -215,9 +254,13 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("control", type=Path)
     parser.add_argument("--retry", type=Path, help="One separate rerun of precisely the missing games")
+    parser.add_argument("--idle-recovery", type=Path, help="Replace only failed passive control launches")
+    parser.add_argument("--control-out", type=Path, help="Publish the checked idle results separately")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     original, idle = reports(args.run, "operator"), reports(args.control, "idle")
+    if args.idle_recovery:
+        idle = recover_idle(idle, reports(args.idle_recovery, "idle"))
     if args.retry:
         if identity(args.run) != identity(args.retry):
             raise ValueError("Different checkpoint, inference settings or hardware")
@@ -237,6 +280,14 @@ def main():
         }
     else:
         data = diagnostic(original, idle)
+    if args.idle_recovery:
+        data["recovered_controls"] = idle["recovered_controls"]
+    if args.control_out:
+        from evals.report import arena, save
+
+        if args.control_out.resolve() == args.out.resolve():
+            raise ValueError("Control report requires its own path")
+        save(args.control_out, {**arena(idle), "recovered_controls": idle.get("recovered_controls", [])})
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
     print({k: v for k, v in data.items() if k != "rows"})
