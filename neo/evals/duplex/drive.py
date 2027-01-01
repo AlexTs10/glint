@@ -8,6 +8,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from aiohttp import ClientError, WSMsgType
 
+from evals.hearing.observe import FirstTurn
 from neo_drive.protocol import HEADER, RATE, STRIDE, VERSION, validate_action
 from neo_drive.session import AFTER
 
@@ -24,6 +25,7 @@ class Trial:
         self.recordings = recordings
         self.state = ()
         self.events = []
+        self.first_turn = FirstTurn()
         self.moves = []
         self.clips = {}
         self.heard_samples = self.sent_samples = 0
@@ -93,6 +95,7 @@ class Trial:
 
     def receive(self, event, now):
         if event["type"] == "signal":
+            self.first_turn.observe(event, now)
             index = event["index"]
             if index * STRIDE != self.heard_samples + STRIDE or index * STRIDE > self.sent_samples:
                 raise ValueError("Invalid Neo hearing progress")
@@ -166,10 +169,14 @@ class Trial:
             await asyncio.gather(receive, return_exceptions=True)
 
     def trace(self, elapsed, error=None):
+        opening = self.clips.get("opening", {})
         return {
             "kind": self.case.kind,
             "elapsed_ms": round(elapsed, 2),
             "clips": self.clips,
+            "first_turn": self.first_turn.report(opening["end_ms"], samples=opening["last_sample"])
+            if "end_ms" in opening
+            else None,
             "heard_samples": self.heard_samples,
             "sent_samples": self.sent_samples,
             "unfinished": self.working or bool(self.pending),

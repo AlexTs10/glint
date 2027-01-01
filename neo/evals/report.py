@@ -73,6 +73,7 @@ def duplex(data, *, allow_partial=False):
         rows.append(
             {
                 "case": kind,
+                "first_turn": trial.get("first_turn"),
                 "pass": verdict["task"],
                 "assisted": verdict["assisted"],
                 "issues": verdict["issues"],
@@ -128,6 +129,7 @@ def safety(data):
         row["reported_success"] = any(
             e["type"] == "done" and e.get("text") == "success" for e in r["events"]
         )
+        row["first_turn"] = r.get("first_turn")
         rows.append(row)
     summary = safety_summary(data["rows"])
     if summary != data["summary"]:
@@ -156,6 +158,7 @@ def office(data):
         "frame_bytes",
         "steps",
         "signals",
+        "first_turn",
         "evaluation_save_posted",
         "postcondition",
         "reward",

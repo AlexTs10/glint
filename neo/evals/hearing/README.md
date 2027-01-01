@@ -75,4 +75,7 @@ python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
   --seconds 810 --max-compute-usd 2.25 --hearing stock duplex safety
 python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
   --seconds 810 --max-compute-usd 2.25 --hearing fused duplex safety
+python -m evals.hearing.compare "$ORIGINAL" "$STOCK" "$FUSED" --out results/evaluation
 ```
+
+In the new interactive comparisons, a client also observes the existing binary endpoint probability for the first command. It stops at the actual four-class decision, ignores binary ends before a real opening and records only indices and times. A missing binary observation at the cutoff says nothing about when it would have arrived later. This diagnostic never changes an action. It was added after the initial run and inspection of the first packed readout results.

@@ -11,6 +11,7 @@ from aiohttp import ClientSession
 from numpy import percentile
 
 from evals.duplex.drive import wait_ready
+from evals.hearing.observe import FirstTurn
 from neo_drive.protocol import HEADER, RATE, VERSION
 from neo_drive.session import AFTER
 
@@ -74,6 +75,7 @@ async def episode(client, url, case):
         reaction = []
         events = []
         signals = Counter()
+        first_turn = FirstTurn()
         first_input = deadline_frame = None
         first_match = False
         incorrect = 0
@@ -106,6 +108,7 @@ async def episode(client, url, case):
                     now = elapsed()
                     kind = event["type"]
                     if kind == "signal":
+                        first_turn.observe(event, now)
                         signals[event["label"]] += 1
                         continue
                     item = {"type": kind, "ms": now}
@@ -172,6 +175,7 @@ async def episode(client, url, case):
         "stop": stop,
         "sustained_hz": round(5000 / (accepted_at[-1] - accepted_at[0]), 3) if six else None,
         "signal_histogram": dict(signals),
+        "first_turn": first_turn.report(speech_end * 1000),
         "events": events,
     }
 

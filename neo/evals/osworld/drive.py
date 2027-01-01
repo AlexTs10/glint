@@ -8,6 +8,7 @@ from statistics import median
 
 from aiohttp import WSMsgType
 
+from evals.hearing.observe import FirstTurn
 from neo_drive.protocol import HEADER, LIMIT, RATE, VERSION, validate_action
 from neo_drive.session import AFTER
 
@@ -30,6 +31,7 @@ async def run(client, url, desktop, pcm, *, steps=100, seconds=180):
     full_frames = frame_bytes = 0
     last = None
     signals = Counter()
+    first_turn = FirstTurn()
     events = []
     lock = asyncio.Lock()
     async with client.ws_connect(url, compress=0, heartbeat=15) as ws:
@@ -76,6 +78,7 @@ async def run(client, url, desktop, pcm, *, steps=100, seconds=180):
                 event = json.loads(msg.data)
                 kind = event["type"]
                 if kind == "signal":
+                    first_turn.observe(event, (time.monotonic() - started) * 1000)
                     signals[event["label"]] += 1
                     continue
                 if kind == "working":
@@ -149,5 +152,6 @@ async def run(client, url, desktop, pcm, *, steps=100, seconds=180):
         "frame_bytes": frame_bytes,
         "steps": sum("action" in e for e in events),
         "signals": dict(signals),
+        "first_turn": first_turn.report(speech_ms),
         "events": events,
     }
