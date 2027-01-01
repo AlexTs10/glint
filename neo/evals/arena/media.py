@@ -75,7 +75,7 @@ class Sound:
     def packet(self, i):
         width = 2 * PACKET
         frame = self.prompt[i * width : (i + 1) * width].ljust(width, b"\0")
-        if not self.samples:
+        if self.monitor_only or not self.samples:
             return frame
         # The 40 ms packet clock also runs during delayed browser callbacks.
         # Reconcile a late block of *exact digital silence* with zeros already

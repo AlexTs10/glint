@@ -1,4 +1,26 @@
+import pytest
+
 from .activity import activity, diagnostic
+from .sound_study import ORDER, summary
+
+
+def test_replay_checks_page_audio_and_switches_order():
+    assert [a for k, a in ORDER if k == "cups"] == [False, True]
+    assert [a for k, a in ORDER if k == "penguin"] == [True, False]
+    row = {
+        "status": "completed",
+        "score": 5,
+        "round_scores": [5],
+        "launcher": "model",
+        "activity": {"game_s": 80, "seconds_after_cancel_until_next_work": 21},
+        "audio": {"nonzero_samples": 1},
+        "prompt": {"seconds": 2, "wpm": 210, "voice": "mock", "pcm_sha256": "abc"},
+        "drive": {"events": {"cancel": 2}, "signals": {"hold": 20}},
+    }
+    data = summary("cups", False, row)
+    assert data["percent_after_cancel"] == 26.25 and data["cancel_count"] == 2
+    with pytest.raises(ValueError):
+        summary("cups", False, dict(row, audio={"nonzero_samples": 0}))
 
 
 def test_repeated_cancels_and_pre_start_events_do_not_double_count():

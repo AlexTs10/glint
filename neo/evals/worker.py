@@ -61,6 +61,7 @@ def command(name):
         "office": ("osworld", ["--isolated", "--steps", "100", "--seconds", "95"]),
         "arena": ("arena.run", []),
         "operator": ("arena.run", ["--operator-start"]),
+        "sound": ("arena.sound_study", []),
         "safety": ("safety", []),
         "duplex": ("duplex", []),
     }[name]

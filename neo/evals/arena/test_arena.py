@@ -57,6 +57,15 @@ def test_late_silence_only_replaces_existing_padding():
     assert sound.packet(4) == sound.packet(5) == tone
 
 
+def test_prompt_only_counts_game_sounds_and_preserves_every_prompt_sample():
+    sound = Sound(monitor_only=True)
+    tone = np.arange(1, PACKET + 1, dtype="<i2").tobytes()
+    sound.prompt = tone + tone
+    sound.append(base64.b64encode(tone * 3))
+    assert sound.nonzero == 3 * PACKET and not sound.buffer
+    assert [sound.packet(i) for i in range(3)] == [tone, tone, bytes(2 * PACKET)]
+
+
 def test_capture_and_native_pointer_coordinates():
     buf = BytesIO()
     Image.new("RGB", (1280, 800), "white").save(buf, "PNG")

@@ -25,6 +25,7 @@ SUITES = (
     "arena",
     "office",
     "operator",
+    "sound",
     "text",
     "voice",
     "endpoints",
@@ -94,7 +95,7 @@ def collect(folder, reports):
 
 def image_for(names):
     image = server.service_image
-    if set(names) & {"preflight", "idle", "duplex", "safety", "arena", "office", "operator"}:
+    if set(names) & {"preflight", "idle", "duplex", "safety", "arena", "office", "operator", "sound"}:
         image = cpu_image()
     if "safety" in names or "endpoints" in names:
         image = files(
@@ -143,8 +144,8 @@ def run(args):
         raise ValueError("This run bills two H100s. Use --gpu and set --seconds explicitly")
     if (args.gpu or args.exact_h100) and not gpu:
         raise ValueError("CPU tests never require GPU flags")
-    if "paired" in names and not args.exact_h100:
-        raise ValueError("Run paired quantization tests on matching GPUs with --exact-h100")
+    if set(names) & {"paired", "sound"} and not args.exact_h100:
+        raise ValueError("Run paired tests on matching GPUs with --exact-h100")
     hourly = GPU_HOURLY if gpu else CPU_HOURLY
     if names != ["preflight"] and (
         not math.isfinite(args.max_compute_usd) or args.max_compute_usd < hourly * seconds / 3600

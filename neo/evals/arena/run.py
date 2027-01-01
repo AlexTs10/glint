@@ -45,7 +45,7 @@ def save(path, data):
 
 
 async def attempt(args, browser, client, task, row, directory):
-    sound = Sound(monitor_only=args.idle)
+    sound = Sound(monitor_only=args.idle or args.prompt_only)
     async with isolated_page(browser, args.root, sound.append) as (page, errors):
         text = await setup(page, args.root, task, args.level)
         await page.mouse.move(0, 0)
@@ -157,6 +157,9 @@ async def run(args):
         "start_timeout_s": args.start_timeout,
         "model": None if args.idle else args.model,
     }
+    if args.prompt_only:
+        settings["mode"] = "prompt_only"
+        settings["operator_start"] = args.operator_start
     book = {"settings": settings, "tasks": {}}
     if args.out.exists():
         if not args.resume:
@@ -221,11 +224,16 @@ def options(argv=None):
     parser.add_argument(
         "--operator-start", action="store_true", help="Diagnostic Start click after model timeout"
     )
+    parser.add_argument(
+        "--prompt-only", action="store_true", help="Diagnostic for Cups and Penguin without game sounds"
+    )
     parser.add_argument("--root", type=Path, default=DEFAULT_ARENA)
     parser.add_argument("--prompts", type=Path, default=CACHE)
     args = parser.parse_args(argv)
     if args.idle and args.operator_start:
         parser.error("--operator-start requires --url")
+    if args.prompt_only and (args.idle or set(args.tasks) - {"cups", "penguin"}):
+        parser.error("--prompt-only requires a model and visual games only")
     if not 0 <= args.start_timeout < args.task_timeout < 1800:
         parser.error("Expected 0 <= start timeout < task timeout < 1800")
     return args
