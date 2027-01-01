@@ -1,0 +1,340 @@
+{
+  "drops": 33,
+  "after_prompt": 30,
+  "after_prompt_with_no_new_decode_in_preceding_game_minute": 30,
+  "such_minutes_in_completed_games": 29,
+  "completed_game_seconds": 2925.61,
+  "share_of_completed_game_time_pct": 59.47,
+  "rows": [
+    {
+      "task": "cups",
+      "game_completed": true,
+      "block": 446,
+      "cancel_ms": 108057.0,
+      "after_block_ms": 1017.0,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "cups",
+      "game_completed": true,
+      "block": 724,
+      "cancel_ms": 174719.0,
+      "after_block_ms": 959.0,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "cups",
+      "game_completed": true,
+      "block": 1040,
+      "cancel_ms": 250624.6,
+      "after_block_ms": 1024.6,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "penguin",
+      "game_completed": true,
+      "block": 449,
+      "cancel_ms": 108410.7,
+      "after_block_ms": 650.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "penguin",
+      "game_completed": true,
+      "block": 724,
+      "cancel_ms": 174467.3,
+      "after_block_ms": 707.3,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "that",
+      "game_completed": true,
+      "block": 491,
+      "cancel_ms": 118443.5,
+      "after_block_ms": 603.5,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "that",
+      "game_completed": true,
+      "block": 1068,
+      "cancel_ms": 256777.8,
+      "after_block_ms": 457.8,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "that",
+      "game_completed": true,
+      "block": 1391,
+      "cancel_ms": 334541.4,
+      "after_block_ms": 701.4,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "chorus",
+      "game_completed": true,
+      "block": 480,
+      "cancel_ms": 116155.4,
+      "after_block_ms": 955.4,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "chorus",
+      "game_completed": true,
+      "block": 750,
+      "cancel_ms": 180601.7,
+      "after_block_ms": 601.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "chorus",
+      "game_completed": true,
+      "block": 1022,
+      "cancel_ms": 245840.6,
+      "after_block_ms": 560.6,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "foley",
+      "game_completed": true,
+      "block": 425,
+      "cancel_ms": 102565.4,
+      "after_block_ms": 565.4,
+      "all_audio_after_prompt": false,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 3
+    },
+    {
+      "task": "stop",
+      "game_completed": true,
+      "block": 543,
+      "cancel_ms": 130907.2,
+      "after_block_ms": 587.2,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "studio",
+      "game_completed": true,
+      "block": 424,
+      "cancel_ms": 102420.2,
+      "after_block_ms": 660.2,
+      "all_audio_after_prompt": false,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 7
+    },
+    {
+      "task": "studio",
+      "game_completed": true,
+      "block": 868,
+      "cancel_ms": 208846.1,
+      "after_block_ms": 526.1,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "studio",
+      "game_completed": true,
+      "block": 1285,
+      "cancel_ms": 308888.5,
+      "after_block_ms": 488.5,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "studio",
+      "game_completed": true,
+      "block": 1661,
+      "cancel_ms": 399177.2,
+      "after_block_ms": 537.2,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "studio",
+      "game_completed": true,
+      "block": 1996,
+      "cancel_ms": 479621.7,
+      "after_block_ms": 581.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 257,
+      "cancel_ms": 62389.9,
+      "after_block_ms": 709.9,
+      "all_audio_after_prompt": false,
+      "preceding_minute_in_play": false,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 543,
+      "cancel_ms": 131127.7,
+      "after_block_ms": 807.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 800,
+      "cancel_ms": 193070.7,
+      "after_block_ms": 1070.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 1307,
+      "cancel_ms": 314417.2,
+      "after_block_ms": 737.2,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 1574,
+      "cancel_ms": 378357.5,
+      "after_block_ms": 597.5,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 1838,
+      "cancel_ms": 441761.7,
+      "after_block_ms": 641.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 2109,
+      "cancel_ms": 506608.5,
+      "after_block_ms": 448.5,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 2475,
+      "cancel_ms": 594542.4,
+      "after_block_ms": 542.4,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "festival",
+      "game_completed": true,
+      "block": 2940,
+      "cancel_ms": 706215.6,
+      "after_block_ms": 615.6,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "desk",
+      "game_completed": true,
+      "block": 467,
+      "cancel_ms": 112788.0,
+      "after_block_ms": 708.0,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "desk",
+      "game_completed": true,
+      "block": 772,
+      "cancel_ms": 185749.7,
+      "after_block_ms": 469.7,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "desk",
+      "game_completed": true,
+      "block": 1097,
+      "cancel_ms": 263862.3,
+      "after_block_ms": 582.3,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "desk",
+      "game_completed": true,
+      "block": 1516,
+      "cancel_ms": 364555.0,
+      "after_block_ms": 715.0,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "desk",
+      "game_completed": true,
+      "block": 2184,
+      "cancel_ms": 524886.0,
+      "after_block_ms": 726.0,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    },
+    {
+      "task": "mask",
+      "game_completed": false,
+      "block": 514,
+      "cancel_ms": 123965.5,
+      "after_block_ms": 605.5,
+      "all_audio_after_prompt": true,
+      "preceding_minute_in_play": true,
+      "decodes_started_in_prior_minute": 0
+    }
+  ]
+}

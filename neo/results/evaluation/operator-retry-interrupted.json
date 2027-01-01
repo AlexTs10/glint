@@ -1,0 +1,131 @@
+{
+  "source": "Skydive-Arena",
+  "mode": "operator_fallback",
+  "summary": {
+    "attempted": 4,
+    "status_counts": {
+      "error": 4
+    },
+    "launcher_counts": {
+      "none": 4
+    },
+    "official_ladder_mean": null,
+    "diagnostic_ladder_mean": null
+  },
+  "rows": [
+    {
+      "task": "courier",
+      "id": "D1",
+      "status": "error",
+      "score": null,
+      "maximum": null,
+      "launcher": null,
+      "prompt_s": 40.7852,
+      "started_ms": null,
+      "game_s": null,
+      "elapsed_s": 2.88,
+      "posted_inputs": 0,
+      "drive": {
+        "duration_s": 1.746,
+        "frames": 6,
+        "fps": 3.44,
+        "capture_ms": {
+          "p50": 48.8,
+          "p95": 69.9,
+          "p100": 76.0
+        },
+        "audio_send_lag_ms": {
+          "p50": 1.0,
+          "p95": 1.8,
+          "p100": 2.9
+        },
+        "signals": {
+          "hold": 4
+        },
+        "actions": {},
+        "acknowledgements": {},
+        "events": {},
+        "first_post_after_prompt_ms": null,
+        "posted_inputs_per_s": 0.0
+      }
+    },
+    {
+      "task": "duet",
+      "id": "E1",
+      "status": "error",
+      "score": null,
+      "maximum": null,
+      "launcher": null,
+      "prompt_s": null,
+      "started_ms": null,
+      "game_s": null,
+      "elapsed_s": 0.0,
+      "posted_inputs": 0,
+      "drive": {
+        "duration_s": null,
+        "frames": null,
+        "fps": null,
+        "capture_ms": null,
+        "audio_send_lag_ms": null,
+        "signals": null,
+        "actions": null,
+        "acknowledgements": null,
+        "events": null,
+        "first_post_after_prompt_ms": null,
+        "posted_inputs_per_s": null
+      }
+    },
+    {
+      "task": "mask",
+      "id": "E3",
+      "status": "error",
+      "score": null,
+      "maximum": null,
+      "launcher": null,
+      "prompt_s": null,
+      "started_ms": null,
+      "game_s": null,
+      "elapsed_s": 0.0,
+      "posted_inputs": 0,
+      "drive": {
+        "duration_s": null,
+        "frames": null,
+        "fps": null,
+        "capture_ms": null,
+        "audio_send_lag_ms": null,
+        "signals": null,
+        "actions": null,
+        "acknowledgements": null,
+        "events": null,
+        "first_post_after_prompt_ms": null,
+        "posted_inputs_per_s": null
+      }
+    },
+    {
+      "task": "robot",
+      "id": "E4",
+      "status": "error",
+      "score": null,
+      "maximum": null,
+      "launcher": null,
+      "prompt_s": null,
+      "started_ms": null,
+      "game_s": null,
+      "elapsed_s": 0.0,
+      "posted_inputs": 0,
+      "drive": {
+        "duration_s": null,
+        "frames": null,
+        "fps": null,
+        "capture_ms": null,
+        "audio_send_lag_ms": null,
+        "signals": null,
+        "actions": null,
+        "acknowledgements": null,
+        "events": null,
+        "first_post_after_prompt_ms": null,
+        "posted_inputs_per_s": null
+      }
+    }
+  ]
+}

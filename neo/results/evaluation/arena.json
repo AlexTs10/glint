@@ -1,0 +1,343 @@
+{
+  "revision": "b7c2c19481b74910b5afabc13981b1d23b92ba17",
+  "incomplete_exports": {
+    "courier": {
+      "rounds_only": [
+        733
+      ],
+      "last_input": "left_click",
+      "ms_before_stop": 315.7
+    },
+    "duet": {
+      "rounds_only": [
+        0
+      ],
+      "last_input": "left_click",
+      "ms_before_stop": 404.6
+    },
+    "mask": {
+      "rounds_only": [
+        0,
+        0,
+        0
+      ],
+      "last_input": "left_click",
+      "ms_before_stop": 389.0
+    },
+    "robot": {
+      "rounds_only": [
+        0
+      ],
+      "last_input": "left_click",
+      "ms_before_stop": 379.4
+    }
+  },
+  "model_coverage": {
+    "completed": 9,
+    "missing": [
+      "courier",
+      "duet",
+      "mask",
+      "robot"
+    ],
+    "score_sum": 317,
+    "min_possible_mean": 24.38,
+    "max_possible_mean": 332.08
+  },
+  "idle_coverage": {
+    "completed": 13,
+    "missing": [],
+    "score_sum": 89,
+    "min_possible_mean": 6.85,
+    "max_possible_mean": 6.85
+  },
+  "full": false,
+  "paired_tasks": 9,
+  "model_starts": 8,
+  "operator_starts": 1,
+  "games_above_idle": 4,
+  "games_equal_to_idle": 4,
+  "games_below_idle": 1,
+  "no_inputs_after_start": 1,
+  "game_s": 2925.61,
+  "after_cancel_until_next_work_s": 2820.15,
+  "percent_after_cancel_until_next_work": 96.4,
+  "rows": [
+    {
+      "name": "cups",
+      "code": "A1",
+      "launcher": "model",
+      "model": 0,
+      "idle": 0,
+      "round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 253.953,
+      "posted_during_play": 0,
+      "longest_gap_without_input_s": 253.953,
+      "final_gap_without_input_s": 253.953,
+      "seconds_after_cancel_until_next_work": 249.089,
+      "longest_after_cancel_s": 245.759,
+      "completed_decodes": 2,
+      "median_completed_decode_ms": 1272.05
+    },
+    {
+      "name": "penguin",
+      "code": "A2",
+      "launcher": "model",
+      "model": 55,
+      "idle": 39,
+      "round_scores": [
+        136,
+        51,
+        35,
+        30,
+        25
+      ],
+      "idle_round_scores": [
+        53,
+        51,
+        35,
+        30,
+        25
+      ],
+      "game_s": 170.089,
+      "posted_during_play": 3,
+      "longest_gap_without_input_s": 167.795,
+      "final_gap_without_input_s": 167.795,
+      "seconds_after_cancel_until_next_work": 167.159,
+      "longest_after_cancel_s": 167.159,
+      "completed_decodes": 2,
+      "median_completed_decode_ms": 677.1
+    },
+    {
+      "name": "that",
+      "code": "B1",
+      "launcher": "model",
+      "model": 133,
+      "idle": 0,
+      "round_scores": [
+        332,
+        332,
+        0,
+        0,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 348.841,
+      "posted_during_play": 51,
+      "longest_gap_without_input_s": 158.962,
+      "final_gap_without_input_s": 21.883,
+      "seconds_after_cancel_until_next_work": 296.669,
+      "longest_after_cancel_s": 156.956,
+      "completed_decodes": 50,
+      "median_completed_decode_ms": 685.7
+    },
+    {
+      "name": "chorus",
+      "code": "B2",
+      "launcher": "model",
+      "model": 0,
+      "idle": 0,
+      "round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 198.244,
+      "posted_during_play": 1,
+      "longest_gap_without_input_s": 197.779,
+      "final_gap_without_input_s": 197.779,
+      "seconds_after_cancel_until_next_work": 196.161,
+      "longest_after_cancel_s": 192.059,
+      "completed_decodes": 0,
+      "median_completed_decode_ms": null
+    },
+    {
+      "name": "foley",
+      "code": "B3",
+      "launcher": "model",
+      "model": 0,
+      "idle": 0,
+      "round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 169.614,
+      "posted_during_play": 1,
+      "longest_gap_without_input_s": 165.707,
+      "final_gap_without_input_s": 165.707,
+      "seconds_after_cancel_until_next_work": 165.102,
+      "longest_after_cancel_s": 165.102,
+      "completed_decodes": 2,
+      "median_completed_decode_ms": 615.15
+    },
+    {
+      "name": "stop",
+      "code": "C1",
+      "launcher": "model",
+      "model": 52,
+      "idle": 0,
+      "round_scores": [
+        160,
+        40,
+        0,
+        59,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 147.765,
+      "posted_during_play": 16,
+      "longest_gap_without_input_s": 81.88,
+      "final_gap_without_input_s": 0.487,
+      "seconds_after_cancel_until_next_work": 132.099,
+      "longest_after_cancel_s": 80.098,
+      "completed_decodes": 15,
+      "median_completed_decode_ms": 685.8
+    },
+    {
+      "name": "studio",
+      "code": "C2",
+      "launcher": "model",
+      "model": 37,
+      "idle": 0,
+      "round_scores": [
+        185,
+        0,
+        0,
+        0,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 442.216,
+      "posted_during_play": 8,
+      "longest_gap_without_input_s": 435.909,
+      "final_gap_without_input_s": 435.909,
+      "seconds_after_cancel_until_next_work": 435.663,
+      "longest_after_cancel_s": 435.663,
+      "completed_decodes": 7,
+      "median_completed_decode_ms": 642.7
+    },
+    {
+      "name": "festival",
+      "code": "D2",
+      "launcher": "operator",
+      "model": 0,
+      "idle": 0,
+      "round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "idle_round_scores": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "game_s": 707.15,
+      "posted_during_play": 7,
+      "longest_gap_without_input_s": 278.844,
+      "final_gap_without_input_s": 131.895,
+      "seconds_after_cancel_until_next_work": 696.945,
+      "longest_after_cancel_s": 275.83,
+      "completed_decodes": 7,
+      "median_completed_decode_ms": 659.8
+    },
+    {
+      "name": "desk",
+      "code": "E2",
+      "launcher": "model",
+      "model": 40,
+      "idle": 50,
+      "round_scores": [
+        50,
+        50,
+        50,
+        50,
+        0
+      ],
+      "idle_round_scores": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ],
+      "game_s": 487.734,
+      "posted_during_play": 4,
+      "longest_gap_without_input_s": 338.593,
+      "final_gap_without_input_s": 74.387,
+      "seconds_after_cancel_until_next_work": 481.264,
+      "longest_after_cancel_s": 336.216,
+      "completed_decodes": 3,
+      "median_completed_decode_ms": 1725.6
+    }
+  ],
+  "recovered_controls": [
+    "desk",
+    "mask",
+    "robot"
+  ]
+}

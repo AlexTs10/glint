@@ -134,6 +134,17 @@ The audit checks each original export against its summary, including game, seed,
 
 The inactivity metric starts at the first cancellation following work and stops at the next `working` event or game end. Repeated cancellations cannot double-count time. Durations are clipped to gameplay. Inputs use their dispatch acknowledgements after the game started, excluding earlier Start clicks. Some game events ask the model to stop or wait. The trace measures time without another decode request and cannot establish why the cancellation happened or what the correct duration should be.
 
+When a passive worker fails, rerun only its errored games in idle mode with the same settings. Supply their folder with `--idle-recovery` and export the combined controls via `--control-out`. Completed zeros are preserved.
+
+For a separate audit of discarded turns, save the original worker's timestamped game and drop messages locally. This command makes no new model calls.
+
+```sh
+modal app logs "$APP_ID" --timestamps | grep -E 'Starting [A-E][0-9] |Dropped unfinished turn|Completed operator' > artifacts/evaluation/arena-window.log
+python -m evals.arena.limits "$MODEL" artifacts/evaluation/arena-window.log --out results/evaluation/arena-limits.json
+```
+
+Each logged block must match exactly one client cancellation from 90 to 1,500 ms after its audio edge, allowing for lookahead, scheduling and inference. Check its time against the server's one-second clock, allowing one second of rounding and up to three seconds for setup. Require disjoint 60-second windows. Count windows whose entire 257-block buffer starts after the last spoken prompt sample and check for decode starts on the client clock in the preceding minute. The association describes timing. It does not identify a trigger.
+
 For a separate retry of an interrupted ladder, use a fresh evaluation invocation with `--game courier` or repeat the option for several tasks. It applies only to a standalone `operator` or `arena` job. Keep the original result, indicate the number of unscored attempts and report the retry separately. A partial set cannot earn a 13-task mean.
 
 ## Isolate synthesized effects

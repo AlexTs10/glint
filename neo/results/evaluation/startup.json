@@ -1,0 +1,98 @@
+{
+  "scope": "Two H100s per isolated boot. Whole-second log boundaries. Ranges include intervening work.",
+  "n": 5,
+  "ready_s": {
+    "min": 164.2,
+    "median": 198.54,
+    "max": 232.03
+  },
+  "median_cache_restore_s": 0.57,
+  "median_interval_s": {
+    "hardware_to_bridge": 38.0,
+    "bridge_to_table_begin": 3.0,
+    "table_begin_to_table_mapped": 20.0,
+    "table_mapped_to_kernel_check": 61.0,
+    "kernel_check_to_graphs": 8.0,
+    "graphs_to_first_prefill": 60.0,
+    "first_prefill_to_prefix": 2.0,
+    "prefix_to_warmup": 3.0,
+    "warmup_to_health": 4.0
+  },
+  "trials": {
+    "live": {
+      "ready_s": 164.2,
+      "cache_s": 1.67,
+      "interval_s": {
+        "hardware_to_bridge": 32.0,
+        "bridge_to_table_begin": 2.0,
+        "table_begin_to_table_mapped": 15.0,
+        "table_mapped_to_kernel_check": 41.0,
+        "kernel_check_to_graphs": 4.0,
+        "graphs_to_first_prefill": 63.0,
+        "first_prefill_to_prefix": 1.0,
+        "prefix_to_warmup": 3.0,
+        "warmup_to_health": 3.0
+      }
+    },
+    "main": {
+      "ready_s": 200.24,
+      "cache_s": 0.57,
+      "interval_s": {
+        "hardware_to_bridge": 39.0,
+        "bridge_to_table_begin": 3.0,
+        "table_begin_to_table_mapped": 20.0,
+        "table_mapped_to_kernel_check": 61.0,
+        "kernel_check_to_graphs": 8.0,
+        "graphs_to_first_prefill": 59.0,
+        "first_prefill_to_prefix": 2.0,
+        "prefix_to_warmup": 3.0,
+        "warmup_to_health": 5.0
+      }
+    },
+    "live-stock": {
+      "ready_s": 232.03,
+      "cache_s": 0.59,
+      "interval_s": {
+        "hardware_to_bridge": 42.0,
+        "bridge_to_table_begin": 4.0,
+        "table_begin_to_table_mapped": 33.0,
+        "table_mapped_to_kernel_check": 75.0,
+        "kernel_check_to_graphs": 8.0,
+        "graphs_to_first_prefill": 61.0,
+        "first_prefill_to_prefix": 2.0,
+        "prefix_to_warmup": 3.0,
+        "warmup_to_health": 4.0
+      }
+    },
+    "live-fused": {
+      "ready_s": 198.54,
+      "cache_s": 0.53,
+      "interval_s": {
+        "hardware_to_bridge": 36.0,
+        "bridge_to_table_begin": 3.0,
+        "table_begin_to_table_mapped": 21.0,
+        "table_mapped_to_kernel_check": 62.0,
+        "kernel_check_to_graphs": 8.0,
+        "graphs_to_first_prefill": 60.0,
+        "first_prefill_to_prefix": 1.0,
+        "prefix_to_warmup": 4.0,
+        "warmup_to_health": 4.0
+      }
+    },
+    "arena-retry": {
+      "ready_s": 194.02,
+      "cache_s": 0.53,
+      "interval_s": {
+        "hardware_to_bridge": 38.0,
+        "bridge_to_table_begin": 2.0,
+        "table_begin_to_table_mapped": 20.0,
+        "table_mapped_to_kernel_check": 59.0,
+        "kernel_check_to_graphs": 7.0,
+        "graphs_to_first_prefill": 58.0,
+        "first_prefill_to_prefix": 2.0,
+        "prefix_to_warmup": 3.0,
+        "warmup_to_health": 5.0
+      }
+    }
+  }
+}
