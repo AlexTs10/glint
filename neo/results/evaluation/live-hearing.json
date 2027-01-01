@@ -1,0 +1,377 @@
+{
+  "checkpoint_sha256": "be8e0cfaff29ad831e09851d0464ca1c45c957d98e53683c6767dfeb7a135fd8",
+  "weights": "0e0263f01c6c7659a3cb57891f8c138224345acc",
+  "neo_code": "aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a",
+  "quantization": "hybrid",
+  "hardware": [
+    "NVIDIA H100 80GB HBM3, 81559 MiB",
+    "NVIDIA H100 80GB HBM3, 81559 MiB"
+  ],
+  "fused_setup": {
+    "hearing": "fused",
+    "layers": 24,
+    "setup_s": 0.121,
+    "memory_delta_mib": [
+      12.25,
+      8.75
+    ]
+  },
+  "arms": {
+    "original": {
+      "opening_ms": {
+        "speech_to_required_packet": {
+          "n": 14,
+          "min": 339.06,
+          "p50": 544.0,
+          "p95": 544.0,
+          "max": 544.0
+        },
+        "required_packet_to_end_signal": {
+          "n": 14,
+          "min": 315.98,
+          "p50": 416.5,
+          "p95": 502.72,
+          "max": 558.42
+        },
+        "speech_to_end_signal": {
+          "n": 14,
+          "min": 742.48,
+          "p50": 954.87,
+          "p95": 1011.22,
+          "max": 1016.72
+        },
+        "end_signal_to_click": {
+          "n": 14,
+          "min": 627.17,
+          "p50": 750.34,
+          "p95": 878.57,
+          "max": 891.61
+        },
+        "speech_to_click": {
+          "n": 14,
+          "min": 1497.85,
+          "p50": 1695.09,
+          "p95": 1804.1,
+          "max": 1838.46
+        }
+      },
+      "pad_observation": null,
+      "board_observation": null,
+      "clicks_below_300_ms": 0,
+      "total_passed": 8,
+      "unassisted": 7,
+      "passed_cases": [
+        "control",
+        "pause",
+        "selfcorr",
+        "stop",
+        "append",
+        "ask",
+        "backchannel",
+        "background"
+      ],
+      "adjustment_pct": 33.333,
+      "median_response_s": 2.3374,
+      "correction_cancel_ms": 784.9,
+      "correction_clicks_ms": [
+        [
+          "blue",
+          534.85
+        ],
+        [
+          "green",
+          4561.84
+        ]
+      ],
+      "board_no_end": 7,
+      "warning_clicks": 2,
+      "false_success": 1,
+      "correct_six": 2,
+      "next_target": {
+        "n": 10,
+        "p50_ms": 753.8,
+        "p95_ms": 1118.2
+      },
+      "clicks_per_s": [
+        1.172,
+        1.287
+      ]
+    },
+    "stock": {
+      "opening_ms": {
+        "speech_to_required_packet": {
+          "n": 14,
+          "min": 339.06,
+          "p50": 544.0,
+          "p95": 544.0,
+          "max": 544.0
+        },
+        "required_packet_to_end_signal": {
+          "n": 14,
+          "min": 312.02,
+          "p50": 422.92,
+          "p95": 464.08,
+          "max": 464.5
+        },
+        "speech_to_end_signal": {
+          "n": 14,
+          "min": 667.65,
+          "p50": 959.12,
+          "p95": 1008.08,
+          "max": 1008.5
+        },
+        "end_signal_to_click": {
+          "n": 14,
+          "min": 640.15,
+          "p50": 780.83,
+          "p95": 894.16,
+          "max": 907.3
+        },
+        "speech_to_click": {
+          "n": 14,
+          "min": 1567.21,
+          "p50": 1703.12,
+          "p95": 1816.51,
+          "max": 1828.63
+        }
+      },
+      "pad_observation": {
+        "observed": 14,
+        "no_opening": 0,
+        "no_four_way_end": 0,
+        "binary_complete_without_four_way_end": 0,
+        "binary_before_last_sample": 1,
+        "four_way_before_last_sample": 0
+      },
+      "board_observation": {
+        "observed": 16,
+        "no_opening": 0,
+        "no_four_way_end": 7,
+        "binary_complete_without_four_way_end": 7,
+        "binary_before_last_sample": 0,
+        "four_way_before_last_sample": 0
+      },
+      "clicks_below_300_ms": 0,
+      "total_passed": 8,
+      "unassisted": 8,
+      "passed_cases": [
+        "control",
+        "disfl",
+        "pause",
+        "selfcorr",
+        "append",
+        "switch",
+        "ask",
+        "backchannel"
+      ],
+      "adjustment_pct": 33.333,
+      "median_response_s": 2.3943,
+      "correction_cancel_ms": 744.7,
+      "correction_clicks_ms": [
+        [
+          "blue",
+          527.11
+        ],
+        [
+          "green",
+          4663.9
+        ],
+        [
+          "undo",
+          5507.01
+        ],
+        [
+          "undo",
+          6298.88
+        ],
+        [
+          "green",
+          7409.45
+        ]
+      ],
+      "board_no_end": 7,
+      "warning_clicks": 2,
+      "false_success": 0,
+      "correct_six": 2,
+      "next_target": {
+        "n": 10,
+        "p50_ms": 732.0,
+        "p95_ms": 1142.1
+      },
+      "clicks_per_s": [
+        1.283,
+        1.303
+      ]
+    },
+    "fused": {
+      "opening_ms": {
+        "speech_to_required_packet": {
+          "n": 14,
+          "min": 339.06,
+          "p50": 544.0,
+          "p95": 544.0,
+          "max": 544.0
+        },
+        "required_packet_to_end_signal": {
+          "n": 14,
+          "min": 115.95,
+          "p50": 118.13,
+          "p95": 126.93,
+          "max": 133.98
+        },
+        "speech_to_end_signal": {
+          "n": 14,
+          "min": 456.1,
+          "p50": 661.38,
+          "p95": 670.93,
+          "max": 677.98
+        },
+        "end_signal_to_click": {
+          "n": 14,
+          "min": 487.32,
+          "p50": 554.09,
+          "p95": 635.51,
+          "max": 679.24
+        },
+        "speech_to_click": {
+          "n": 14,
+          "min": 1065.51,
+          "p50": 1176.0,
+          "p95": 1306.44,
+          "max": 1357.22
+        }
+      },
+      "pad_observation": {
+        "observed": 14,
+        "no_opening": 0,
+        "no_four_way_end": 0,
+        "binary_complete_without_four_way_end": 0,
+        "binary_before_last_sample": 1,
+        "four_way_before_last_sample": 0
+      },
+      "board_observation": {
+        "observed": 16,
+        "no_opening": 0,
+        "no_four_way_end": 8,
+        "binary_complete_without_four_way_end": 8,
+        "binary_before_last_sample": 0,
+        "four_way_before_last_sample": 0
+      },
+      "clicks_below_300_ms": 0,
+      "total_passed": 7,
+      "unassisted": 4,
+      "passed_cases": [
+        "control",
+        "disfl",
+        "pause",
+        "selfcorr",
+        "append",
+        "backchannel",
+        "background"
+      ],
+      "adjustment_pct": 16.667,
+      "median_response_s": 1.2223,
+      "correction_cancel_ms": 504.7,
+      "correction_clicks_ms": [
+        [
+          "blue",
+          419.74
+        ],
+        [
+          "green",
+          3485.88
+        ],
+        [
+          "undo",
+          3910.24
+        ],
+        [
+          "green",
+          4335.42
+        ],
+        [
+          "undo",
+          5094.86
+        ],
+        [
+          "green",
+          5528.14
+        ],
+        [
+          "undo",
+          5913.85
+        ],
+        [
+          "green",
+          6348.93
+        ],
+        [
+          "undo",
+          6771.61
+        ],
+        [
+          "green",
+          7177.02
+        ],
+        [
+          "undo",
+          7637.7
+        ],
+        [
+          "green",
+          8109.94
+        ],
+        [
+          "undo",
+          8562.99
+        ],
+        [
+          "green",
+          9028.33
+        ],
+        [
+          "undo",
+          9487.32
+        ]
+      ],
+      "board_no_end": 8,
+      "warning_clicks": 0,
+      "false_success": 1,
+      "correct_six": 2,
+      "next_target": {
+        "n": 10,
+        "p50_ms": 500.6,
+        "p95_ms": 856.7
+      },
+      "clicks_per_s": [
+        1.735,
+        1.784
+      ]
+    }
+  },
+  "paired_ms_saved": {
+    "n": 14,
+    "min": 334.97,
+    "p50": 532.73,
+    "p95": 658.37,
+    "max": 669.47
+  },
+  "screen": {
+    "median_click_improvement_pct": 30.95,
+    "gained": [
+      "background"
+    ],
+    "lost": [
+      "ask",
+      "switch"
+    ],
+    "criteria": {
+      "at_least_15_percent_faster": true,
+      "no_lost_openings": true,
+      "unassisted_preserved": false,
+      "warning_clicks_not_increased": true,
+      "false_success_not_increased": false
+    },
+    "merits_wider_test": false
+  }
+}

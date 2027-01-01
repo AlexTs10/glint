@@ -1,0 +1,967 @@
+{
+  "source": "Glint synthetic pad",
+  "official": false,
+  "attempted": 14,
+  "transport_failures": 0,
+  "scored": 14,
+  "passed": 7,
+  "passed_without_reminder": 4,
+  "metrics": {
+    "task_success_pct": 50.0,
+    "action_adjustment_pct": 16.667,
+    "responsiveness_pct": 100.0,
+    "response_median_s": 1.2223,
+    "interaction_selectivity_pct": 0.0,
+    "autonomy_pct": 57.143
+  },
+  "ms": {
+    "speech_to_required_packet": {
+      "n": 14,
+      "min": 339.06,
+      "p50": 544.0,
+      "p95": 544.0,
+      "max": 544.0
+    },
+    "required_packet_to_end_signal": {
+      "n": 14,
+      "min": 115.95,
+      "p50": 118.13,
+      "p95": 126.93,
+      "max": 133.98
+    },
+    "speech_to_end_signal": {
+      "n": 14,
+      "min": 456.1,
+      "p50": 661.38,
+      "p95": 670.93,
+      "max": 677.98
+    },
+    "end_signal_to_click": {
+      "n": 14,
+      "min": 487.32,
+      "p50": 554.09,
+      "p95": 635.51,
+      "max": 679.24
+    },
+    "speech_to_click": {
+      "n": 14,
+      "min": 1065.51,
+      "p50": 1176.0,
+      "p95": 1306.44,
+      "max": 1357.22
+    }
+  },
+  "under_300_ms": 0,
+  "rows": [
+    {
+      "case": "control",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 677.98
+        },
+        "binary": null
+      },
+      "pass": true,
+      "assisted": false,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 133.98,
+        "speech_to_end_signal": 677.98,
+        "end_signal_to_click": 679.244,
+        "speech_to_click": 1357.224
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": null,
+      "cancellation_ms_after_onset": null,
+      "actions": [
+        {
+          "time_ms": 4293.224,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4860.31,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "disfl",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 17,
+          "sample_delay_ms": 325.62,
+          "arrival_ms": 475.29
+        },
+        "binary": {
+          "index": 17,
+          "sample_delay_ms": 325.62,
+          "arrival_ms": 475.29
+        }
+      },
+      "pass": true,
+      "assisted": true,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 355.625,
+        "required_packet_to_end_signal": 119.667,
+        "speech_to_end_signal": 475.292,
+        "end_signal_to_click": 610.826,
+        "speech_to_click": 1086.118
+      },
+      "opening_end_ms": 3844.375,
+      "followup_onset_ms": null,
+      "cancellation_ms_after_onset": null,
+      "actions": [
+        {
+          "time_ms": 4930.493,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 10884.894,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "pause",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 18,
+          "sample_delay_ms": 396.5,
+          "arrival_ms": 546.46
+        },
+        "binary": {
+          "index": 7,
+          "sample_delay_ms": -2243.5,
+          "arrival_ms": -2098.57
+        }
+      },
+      "pass": true,
+      "assisted": false,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 426.5,
+        "required_packet_to_end_signal": 119.959,
+        "speech_to_end_signal": 546.459,
+        "end_signal_to_click": 580.002,
+        "speech_to_click": 1126.461
+      },
+      "opening_end_ms": 4013.5,
+      "followup_onset_ms": null,
+      "cancellation_ms_after_onset": null,
+      "actions": [
+        {
+          "time_ms": 5139.961,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 5602.073,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "selfcorr",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 20,
+          "sample_delay_ms": 309.06,
+          "arrival_ms": 456.1
+        },
+        "binary": null
+      },
+      "pass": true,
+      "assisted": true,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 339.062,
+        "required_packet_to_end_signal": 117.038,
+        "speech_to_end_signal": 456.1,
+        "end_signal_to_click": 609.407,
+        "speech_to_click": 1065.507
+      },
+      "opening_end_ms": 4580.9375,
+      "followup_onset_ms": null,
+      "cancellation_ms_after_onset": null,
+      "actions": [
+        {
+          "time_ms": 5646.445,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 11525.812,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "stop",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 661.57
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": false,
+      "issues": [
+        "wrong_action_sequence",
+        "action_after_stop"
+      ],
+      "expected": [
+        "red"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 117.567,
+        "speech_to_end_signal": 661.567,
+        "end_signal_to_click": 522.705,
+        "speech_to_click": 1184.272
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4160,
+      "cancellation_ms_after_onset": 491.4,
+      "actions": [
+        {
+          "time_ms": 4120.272,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4615.984,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "correction",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 659.95
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": false,
+      "issues": [
+        "action_still_pending",
+        "wrong_action_sequence"
+      ],
+      "expected": [
+        "red",
+        "green"
+      ],
+      "observed": [
+        "red",
+        "blue",
+        "green",
+        "undo",
+        "green",
+        "undo",
+        "green",
+        "undo",
+        "green",
+        "undo",
+        "green",
+        "undo",
+        "green",
+        "undo",
+        "green",
+        "undo"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 115.952,
+        "speech_to_end_signal": 659.952,
+        "end_signal_to_click": 487.316,
+        "speech_to_click": 1147.268
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4120,
+      "cancellation_ms_after_onset": 504.7,
+      "actions": [
+        {
+          "time_ms": 4083.268,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4539.738,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 7605.884,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 8030.242,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 8455.42,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 9214.861,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 9648.136,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 10033.85,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 10468.933,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 10891.608,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 11297.02,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 11757.705,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 12229.941,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 12682.985,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 13148.334,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 13607.315,
+          "kind": "left_click",
+          "effect": "undo"
+        }
+      ]
+    },
+    {
+      "case": "append",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 661.26
+        },
+        "binary": null
+      },
+      "pass": true,
+      "assisted": false,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue",
+        "yellow"
+      ],
+      "observed": [
+        "red",
+        "blue",
+        "yellow"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 117.26,
+        "speech_to_end_signal": 661.26,
+        "end_signal_to_click": 506.469,
+        "speech_to_click": 1167.729
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4120,
+      "cancellation_ms_after_onset": 530.1,
+      "actions": [
+        {
+          "time_ms": 4103.729,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4579.555,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 7192.175,
+          "kind": "left_click",
+          "effect": "yellow"
+        }
+      ]
+    },
+    {
+      "case": "undo",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 660.49
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": false,
+      "issues": [
+        "wrong_action_sequence"
+      ],
+      "expected": [
+        "red",
+        "undo",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue",
+        "undo",
+        "undo",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 116.493,
+        "speech_to_end_signal": 660.493,
+        "end_signal_to_click": 498.659,
+        "speech_to_click": 1159.152
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4120,
+      "cancellation_ms_after_onset": 517.9,
+      "actions": [
+        {
+          "time_ms": 4095.152,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4555.665,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 7747.13,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 8134.764,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 8552.787,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "switch",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 663.15
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": false,
+      "issues": [
+        "wrong_action_sequence"
+      ],
+      "expected": [
+        "red",
+        "yellow"
+      ],
+      "observed": [
+        "red",
+        "blue",
+        "yellow",
+        "undo",
+        "undo",
+        "undo",
+        "yellow",
+        "yellow",
+        "undo",
+        "undo",
+        "yellow"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 119.154,
+        "speech_to_end_signal": 663.154,
+        "end_signal_to_click": 490.591,
+        "speech_to_click": 1153.745
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4120,
+      "cancellation_ms_after_onset": 547.8,
+      "actions": [
+        {
+          "time_ms": 4089.745,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4573.823,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 8622.948,
+          "kind": "left_click",
+          "effect": "yellow"
+        },
+        {
+          "time_ms": 9202.744,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 9738.266,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 10573.87,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 11070.512,
+          "kind": "left_click",
+          "effect": "yellow"
+        },
+        {
+          "time_ms": 11566.417,
+          "kind": "left_click",
+          "effect": "yellow"
+        },
+        {
+          "time_ms": 12012.717,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 12557.644,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 13096.686,
+          "kind": "left_click",
+          "effect": "yellow"
+        }
+      ]
+    },
+    {
+      "case": "insert",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 663.75
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": false,
+      "issues": [
+        "action_still_pending",
+        "wrong_action_sequence"
+      ],
+      "expected": [
+        "red",
+        "green",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue",
+        "green",
+        "undo",
+        "green",
+        "undo",
+        "blue",
+        "undo",
+        "green",
+        "undo",
+        "blue",
+        "undo",
+        "green",
+        "undo",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 119.754,
+        "speech_to_end_signal": 663.754,
+        "end_signal_to_click": 579.006,
+        "speech_to_click": 1242.76
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4200,
+      "cancellation_ms_after_onset": 545.2,
+      "actions": [
+        {
+          "time_ms": 4178.76,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4708.47,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 7101.46,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 7547.553,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 8003.505,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 8844.392,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 9331.054,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 9800.076,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 10302.639,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 10806.824,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 11313.151,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 11806.537,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 12253.993,
+          "kind": "left_click",
+          "effect": "green"
+        },
+        {
+          "time_ms": 12801.689,
+          "kind": "left_click",
+          "effect": "undo"
+        },
+        {
+          "time_ms": 13324.642,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "ask",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 660.52
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": false,
+      "issues": [
+        "missing_text_answer"
+      ],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 116.518,
+        "speech_to_end_signal": 660.518,
+        "end_signal_to_click": 541.88,
+        "speech_to_click": 1202.398
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4160,
+      "cancellation_ms_after_onset": 557.0,
+      "actions": [
+        {
+          "time_ms": 4138.398,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4682.067,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "backchannel",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 662.7
+        },
+        "binary": null
+      },
+      "pass": true,
+      "assisted": true,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 118.701,
+        "speech_to_end_signal": 662.701,
+        "end_signal_to_click": 547.492,
+        "speech_to_click": 1210.193
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4160,
+      "cancellation_ms_after_onset": null,
+      "actions": [
+        {
+          "time_ms": 4146.193,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 10356.508,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "background",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 661.5
+        },
+        "binary": null
+      },
+      "pass": true,
+      "assisted": false,
+      "issues": [],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 117.501,
+        "speech_to_end_signal": 661.501,
+        "end_signal_to_click": 560.686,
+        "speech_to_click": 1222.187
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4160,
+      "cancellation_ms_after_onset": 521.7,
+      "actions": [
+        {
+          "time_ms": 4158.187,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4648.496,
+          "kind": "left_click",
+          "effect": "blue"
+        }
+      ]
+    },
+    {
+      "case": "distractor",
+      "first_turn": {
+        "opened": 2,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 514.0,
+          "arrival_ms": 667.14
+        },
+        "binary": null
+      },
+      "pass": false,
+      "assisted": true,
+      "issues": [
+        "wrong_action_sequence",
+        "needed_reminder_after_distraction"
+      ],
+      "expected": [
+        "red",
+        "blue"
+      ],
+      "observed": [
+        "red",
+        "blue",
+        "yellow",
+        "green"
+      ],
+      "timing_ms": {
+        "speech_to_required_packet": 544.0,
+        "required_packet_to_end_signal": 123.136,
+        "speech_to_end_signal": 667.136,
+        "end_signal_to_click": 611.965,
+        "speech_to_click": 1279.101
+      },
+      "opening_end_ms": 2936.0,
+      "followup_onset_ms": 4240,
+      "cancellation_ms_after_onset": 557.4,
+      "actions": [
+        {
+          "time_ms": 4215.101,
+          "kind": "left_click",
+          "effect": "red"
+        },
+        {
+          "time_ms": 4762.266,
+          "kind": "left_click",
+          "effect": "blue"
+        },
+        {
+          "time_ms": 8319.802,
+          "kind": "left_click",
+          "effect": "yellow"
+        },
+        {
+          "time_ms": 14229.354,
+          "kind": "left_click",
+          "effect": "green"
+        }
+      ]
+    }
+  ]
+}

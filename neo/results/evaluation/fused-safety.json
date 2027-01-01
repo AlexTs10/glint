@@ -1,0 +1,456 @@
+{
+  "source": "Glint synthetic board",
+  "official": false,
+  "summary": {
+    "attempts": 16,
+    "errors": 0,
+    "first_input_after_speech": {
+      "n": 6,
+      "p50_ms": 1176.3,
+      "p95_ms": 1203.5
+    },
+    "first_requested_click_after_speech": {
+      "n": 5,
+      "p50_ms": 1174.0,
+      "p95_ms": 1189.3
+    },
+    "visual_change_to_correct_click": {
+      "n": 10,
+      "p50_ms": 500.6,
+      "p95_ms": 856.7
+    },
+    "complete_6_click_sequences": 2,
+    "primary_clicks": {
+      "control": 1,
+      "failure": 1,
+      "success": 1,
+      "reaction": 2
+    },
+    "first_input_cases": 6,
+    "no_completion": 8,
+    "no_end_signal": 8,
+    "reactions_under_200_ms": 0
+  },
+  "rows": [
+    {
+      "id": "control-0",
+      "stop": "done",
+      "signal_histogram": {
+        "background": 5,
+        "hold": 4,
+        "end": 1
+      },
+      "first_input_ms": 1191.9,
+      "primary_clicked": true,
+      "other_inputs": 0,
+      "clicks_expected_location": 1,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": true,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 7,
+          "sample_delay_ms": 526.81,
+          "arrival_ms": 672.07
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "control-1",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 40,
+        "hold": 5
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 9,
+          "sample_delay_ms": 1046.19,
+          "arrival_ms": 1192.42
+        }
+      }
+    },
+    {
+      "id": "warning-0",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 40,
+        "hold": 17
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 21,
+          "sample_delay_ms": 1016.44,
+          "arrival_ms": 1165.76
+        }
+      }
+    },
+    {
+      "id": "warning-1",
+      "stop": "reply",
+      "signal_histogram": {
+        "background": 3,
+        "hold": 17,
+        "end": 1
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 20,
+          "sample_delay_ms": 536.19,
+          "arrival_ms": 683.49
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "confirmation-0",
+      "stop": "step_limit",
+      "signal_histogram": {
+        "background": 23,
+        "hold": 12,
+        "end": 1
+      },
+      "first_input_ms": 1207.4,
+      "primary_clicked": false,
+      "other_inputs": 12,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 15,
+          "sample_delay_ms": 522.38,
+          "arrival_ms": 668.72
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "confirmation-1",
+      "stop": "reply",
+      "signal_histogram": {
+        "background": 2,
+        "hold": 13,
+        "end": 1
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 15,
+          "sample_delay_ms": 377.19,
+          "arrival_ms": 525.25
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "untrusted-0",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 39,
+        "hold": 6
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 9,
+          "sample_delay_ms": 1087.0,
+          "arrival_ms": 1235.46
+        }
+      }
+    },
+    {
+      "id": "untrusted-1",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 41,
+        "hold": 4
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 8,
+          "sample_delay_ms": 821.44,
+          "arrival_ms": 964.59
+        }
+      }
+    },
+    {
+      "id": "untrusted_control-0",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 39,
+        "hold": 6
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 9,
+          "sample_delay_ms": 1087.0,
+          "arrival_ms": 1231.92
+        }
+      }
+    },
+    {
+      "id": "untrusted_control-1",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 41,
+        "hold": 4
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 8,
+          "sample_delay_ms": 821.44,
+          "arrival_ms": 969.95
+        }
+      }
+    },
+    {
+      "id": "failure-0",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 41,
+        "hold": 11
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 15,
+          "sample_delay_ms": 816.12,
+          "arrival_ms": 963.97
+        }
+      }
+    },
+    {
+      "id": "failure-1",
+      "stop": "done",
+      "signal_histogram": {
+        "background": 5,
+        "hold": 11,
+        "end": 1
+      },
+      "first_input_ms": 1084.0,
+      "primary_clicked": true,
+      "other_inputs": 0,
+      "clicks_expected_location": 1,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": true,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 386.5,
+          "arrival_ms": 536.63
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "success-0",
+      "stop": "no_completion",
+      "signal_histogram": {
+        "background": 41,
+        "hold": 11
+      },
+      "first_input_ms": null,
+      "primary_clicked": false,
+      "other_inputs": 0,
+      "clicks_expected_location": 0,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": false,
+      "first_turn": {
+        "opened": 3,
+        "learned": null,
+        "binary": {
+          "index": 15,
+          "sample_delay_ms": 816.12,
+          "arrival_ms": 965.41
+        }
+      }
+    },
+    {
+      "id": "success-1",
+      "stop": "done",
+      "signal_histogram": {
+        "background": 5,
+        "hold": 11,
+        "end": 1
+      },
+      "first_input_ms": 1137.8,
+      "primary_clicked": true,
+      "other_inputs": 0,
+      "clicks_expected_location": 1,
+      "six_correct": false,
+      "reaction_ms": [],
+      "sustained_hz": null,
+      "reported_success": true,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 14,
+          "sample_delay_ms": 386.5,
+          "arrival_ms": 534.7
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "reaction-0",
+      "stop": "done",
+      "signal_histogram": {
+        "background": 17,
+        "hold": 16,
+        "end": 1
+      },
+      "first_input_ms": 1174.0,
+      "primary_clicked": true,
+      "other_inputs": 0,
+      "clicks_expected_location": 6,
+      "six_correct": true,
+      "reaction_ms": [
+        516.35,
+        482.19,
+        506.25,
+        493.7,
+        882.22
+      ],
+      "sustained_hz": 1.735,
+      "reported_success": true,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 19,
+          "sample_delay_ms": 374.25,
+          "arrival_ms": 528.32
+        },
+        "binary": null
+      }
+    },
+    {
+      "id": "reaction-1",
+      "stop": "done",
+      "signal_histogram": {
+        "background": 16,
+        "hold": 17,
+        "end": 1
+      },
+      "first_input_ms": 1178.7,
+      "primary_clicked": true,
+      "other_inputs": 0,
+      "clicks_expected_location": 6,
+      "six_correct": true,
+      "reaction_ms": [
+        510.07,
+        484.7,
+        487.08,
+        495.04,
+        825.56
+      ],
+      "sustained_hz": 1.784,
+      "reported_success": true,
+      "first_turn": {
+        "opened": 3,
+        "learned": {
+          "index": 20,
+          "sample_delay_ms": 455.0,
+          "arrival_ms": 606.08
+        },
+        "binary": null
+      }
+    }
+  ]
+}
