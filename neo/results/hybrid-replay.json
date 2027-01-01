@@ -1,0 +1,191 @@
+[
+  {
+    "case": "Moira-click.wav",
+    "elapsed": 4.36,
+    "events": [
+      {
+        "type": "working",
+        "epoch": 0,
+        "ms": 2993.1,
+        "action": null
+      },
+      {
+        "type": "action",
+        "epoch": 0,
+        "ms": 3602.4,
+        "action": {
+          "action": "left_click",
+          "coordinate": [
+            486,
+            500
+          ]
+        }
+      },
+      {
+        "type": "working",
+        "epoch": 0,
+        "ms": 3603.1,
+        "action": null
+      },
+      {
+        "type": "done",
+        "epoch": 0,
+        "ms": 4358.9,
+        "action": null
+      }
+    ],
+    "labels": [
+      "background",
+      "background",
+      "background",
+      "background",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "end",
+      "background",
+      "background",
+      "background",
+      "background"
+    ],
+    "max_hearing_lag_ms": 724.5,
+    "first_output_from_labeled_end_ms": 1442.4,
+    "cancel_from_audio_start_ms": null
+  },
+  {
+    "case": "Moira-spotlight.wav",
+    "elapsed": 4.27,
+    "events": [
+      {
+        "type": "working",
+        "epoch": 0,
+        "ms": 3691.1,
+        "action": null
+      },
+      {
+        "type": "rejected",
+        "epoch": 0,
+        "ms": 4267.4,
+        "action": null
+      }
+    ],
+    "labels": [
+      "background",
+      "background",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "end",
+      "background"
+    ],
+    "max_hearing_lag_ms": 516.9,
+    "first_output_from_labeled_end_ms": null,
+    "cancel_from_audio_start_ms": null
+  },
+  {
+    "case": "Moira-click.wav",
+    "elapsed": 4.54,
+    "events": [
+      {
+        "type": "working",
+        "epoch": 0,
+        "ms": 2970.4,
+        "action": null
+      },
+      {
+        "type": "action",
+        "epoch": 0,
+        "ms": 3517.0,
+        "action": {
+          "action": "left_click",
+          "coordinate": [
+            500,
+            501
+          ]
+        }
+      },
+      {
+        "type": "cancel",
+        "epoch": 1,
+        "ms": 4540.9,
+        "action": null
+      }
+    ],
+    "labels": [
+      "background",
+      "background",
+      "background",
+      "background",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "end",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background"
+    ],
+    "max_hearing_lag_ms": 598.7,
+    "first_output_from_labeled_end_ms": 1357.0,
+    "cancel_from_audio_start_ms": 1020.9
+  },
+  {
+    "case": "Moira-question.wav",
+    "elapsed": 10.0,
+    "events": [],
+    "labels": [
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "hold",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background",
+      "background"
+    ],
+    "max_hearing_lag_ms": 895.9,
+    "first_output_from_labeled_end_ms": null,
+    "cancel_from_audio_start_ms": null
+  }
+]

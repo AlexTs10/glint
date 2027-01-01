@@ -4,36 +4,45 @@ import DriveCore
 
 @MainActor
 enum Access {
+    private static var missing: DriveError? {
+        if !CGPreflightScreenCaptureAccess() { return .screenPermission }
+        if !AXIsProcessTrusted() || !CGPreflightPostEventAccess() { return .permissions }
+        if AVCaptureDevice.authorizationStatus(for: .audio) != .authorized { return .microphonePermission }
+        return nil
+    }
+
     static func check() async throws {
         if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
             _ = await AVCaptureDevice.requestAccess(for: .audio)
         }
         try Task.checkCancellation()
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
-              CGPreflightScreenCaptureAccess(), AXIsProcessTrusted(), CGPreflightPostEventAccess()
-        else { throw DriveError.permissions }
+        if let missing { throw missing }
     }
 
-    static func openMissing() {
+    static func openMissing() async -> Bool {
+        guard let missing else { return true }
         let pane: String
-        if !CGPreflightScreenCaptureAccess() {
+        if missing == .screenPermission {
             if !UserDefaults.standard.bool(forKey: "drive.askedScreen") {
                 UserDefaults.standard.set(true, forKey: "drive.askedScreen")
-                if CGRequestScreenCaptureAccess() { return }
+                if CGRequestScreenCaptureAccess() { return Self.missing == nil }
             }
             pane = "ScreenCapture"
-        } else if !AXIsProcessTrusted() || !CGPreflightPostEventAccess() {
+        } else if missing == .permissions {
             if !UserDefaults.standard.bool(forKey: "drive.askedInput") {
                 UserDefaults.standard.set(true, forKey: "drive.askedInput")
-                _ = CGRequestPostEventAccess()
+                if CGRequestPostEventAccess() { return Self.missing == nil }
             }
             pane = "Accessibility"
         } else {
+            if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined,
+               await AVCaptureDevice.requestAccess(for: .audio) { return Self.missing == nil }
             pane = "Microphone"
         }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(pane)") {
             NSWorkspace.shared.open(url)
         }
+        return false
     }
 }
 

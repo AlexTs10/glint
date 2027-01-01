@@ -1,0 +1,194 @@
+{
+  "train": {
+    "hearing_ms": {
+      "p50": 251.0,
+      "p95": 263.6
+    },
+    "baseline": {
+      "correct": 527,
+      "total": 1556,
+      "matrix": [
+        [
+          493,
+          0,
+          0,
+          0
+        ],
+        [
+          76,
+          2,
+          0,
+          0
+        ],
+        [
+          872,
+          42,
+          32,
+          0
+        ],
+        [
+          39,
+          0,
+          0,
+          0
+        ]
+      ],
+      "macro_f1": 0.1495
+    },
+    "candidate": {
+      "correct": 1556,
+      "total": 1556,
+      "matrix": [
+        [
+          493,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          78,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          946,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          39
+        ]
+      ],
+      "macro_f1": 1.0
+    },
+    "baseline_turns": {
+      "correct": 8,
+      "speech": 39,
+      "extra_or_mistimed": 5,
+      "interrupts": 0,
+      "false_interrupts": 0
+    },
+    "turns": {
+      "correct": 39,
+      "speech": 39,
+      "extra_or_mistimed": 0,
+      "interrupts": 0,
+      "false_interrupts": 0
+    },
+    "baseline_busy": {
+      "correct": 8,
+      "speech": 39,
+      "extra_or_mistimed": 5,
+      "interrupts": 0,
+      "false_interrupts": 0
+    },
+    "busy": {
+      "correct": 39,
+      "speech": 39,
+      "extra_or_mistimed": 0,
+      "interrupts": 39,
+      "false_interrupts": 0
+    }
+  },
+  "test": {
+    "hearing_ms": {
+      "p50": 250.3,
+      "p95": 253.3
+    },
+    "baseline": {
+      "correct": 360,
+      "total": 1048,
+      "matrix": [
+        [
+          336,
+          0,
+          0,
+          0
+        ],
+        [
+          52,
+          0,
+          0,
+          0
+        ],
+        [
+          560,
+          50,
+          24,
+          0
+        ],
+        [
+          26,
+          0,
+          0,
+          0
+        ]
+      ],
+      "macro_f1": 0.1465
+    },
+    "candidate": {
+      "correct": 1023,
+      "total": 1048,
+      "matrix": [
+        [
+          327,
+          5,
+          0,
+          4
+        ],
+        [
+          4,
+          42,
+          6,
+          0
+        ],
+        [
+          3,
+          0,
+          630,
+          1
+        ],
+        [
+          2,
+          0,
+          0,
+          24
+        ]
+      ],
+      "macro_f1": 0.9216
+    },
+    "baseline_turns": {
+      "correct": 6,
+      "speech": 26,
+      "extra_or_mistimed": 6,
+      "interrupts": 0,
+      "false_interrupts": 0
+    },
+    "turns": {
+      "correct": 21,
+      "speech": 26,
+      "extra_or_mistimed": 2,
+      "interrupts": 0,
+      "false_interrupts": 0
+    },
+    "baseline_busy": {
+      "correct": 6,
+      "speech": 26,
+      "extra_or_mistimed": 6,
+      "interrupts": 0,
+      "false_interrupts": 0
+    },
+    "busy": {
+      "correct": 22,
+      "speech": 26,
+      "extra_or_mistimed": 2,
+      "interrupts": 24,
+      "false_interrupts": 0
+    }
+  }
+}

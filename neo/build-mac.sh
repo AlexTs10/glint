@@ -42,14 +42,42 @@ if pgrep -x SkydiveNeo >/dev/null; then
     echo "Quit SkydiveNeo before replacing the running app." >&2
     exit 1
 fi
-mkdir -p "$dest"
-backup="$dest/backups/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$backup"
-for item in SkydiveNeo.app 'Start Neo.command' modal-profile skydiveneo-cli connect.py; do
-    if [[ -e "$dest/$item" ]]; then mv "$dest/$item" "$backup/"; fi
+umask 077
+backups="$HOME/Library/Application Support/SkydiveNeo/Backups"
+mkdir -p "$dest" "$backups"
+backup=$(mktemp -d "$backups/$(date +%Y%m%d-%H%M%S).XXXXXX")
+incoming=$(mktemp -d "$dest/.install.XXXXXX")
+trap 'rm -rf "$stage" "$incoming"' EXIT
+ditto dist/SkydiveNeo.app "$incoming/SkydiveNeo.app"
+codesign --verify --deep --strict "$incoming/SkydiveNeo.app"
+cp 'Start Neo.command' "$incoming/"
+printf '%s\n' "$2" > "$incoming/modal-profile"
+# Keep old bundles out of Launch Services and restore any files moved before an error.
+items=(SkydiveNeo.app 'Start Neo.command' modal-profile skydiveneo-cli connect.py)
+moved=()
+installed=()
+restore_previous_neo() {
+    trap - ERR
+    set +u  # Bash 3.2 treats empty arrays as unbound.
+    local name
+    for name in "${installed[@]}"; do
+        mv "$dest/$name" "$incoming/$name"
+    done
+    for name in "${moved[@]}"; do
+        mv "$backup/$name.previous" "$dest/$name"
+    done
+}
+trap 'restore_previous_neo' ERR
+for item in "${items[@]}"; do
+    if [[ -e "$dest/$item" ]]; then
+        mv "$dest/$item" "$backup/$item.previous"
+        moved+=("$item")
+    fi
 done
-ditto dist/SkydiveNeo.app "$app"
-cp 'Start Neo.command' "$dest/"
-printf '%s\n' "$2" > "$dest/modal-profile"
+for item in SkydiveNeo.app 'Start Neo.command' modal-profile; do
+    mv "$incoming/$item" "$dest/$item"
+    installed+=("$item")
+done
 codesign --verify --deep --strict "$app"
+trap - ERR
 echo "Installed $app. Previous files are in $backup. Drive remains off."

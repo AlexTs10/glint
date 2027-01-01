@@ -27,6 +27,15 @@ final class DriveTests: XCTestCase {
         XCTAssertEqual(try wire.screen(jpeg).prefix(17), Data([70,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,1]))
     }
 
+    func testUnchangedScreensSendOnlyAReferenceUntilAnAction() throws {
+        var wire = Wire()
+        _ = try wire.receive(ready)
+        XCTAssertEqual(try wire.screen(jpeg).count, 17 + jpeg.count)
+        XCTAssertEqual(try wire.screen(jpeg), Data([82,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0]))
+        XCTAssertEqual(try wire.screen(jpeg + Data([1])).first, 70)
+        XCTAssertEqual(try wire.screen(jpeg).first, 70)
+    }
+
     func testCancellationDiscardsOldGeneration() throws {
         var wire = Wire()
         _ = try wire.receive(ready)
@@ -73,6 +82,16 @@ final class DriveTests: XCTestCase {
         XCTAssertEqual(events.map { $0.getIntegerValueField(.keyboardEventKeycode) }, [56, 56])
         XCTAssertEqual(events.map { $0.flags.contains(.maskShift) }, [true, false])
     }
+
+    @MainActor func testChordHasModifiersBeforeTheMainKeyEvenWhenListedLast() async throws {
+        var events: [CGEvent] = []
+        let executor = Executor(allowed: { true }, emit: { events.append($0) })
+        let shortcut = try decode(#"{"action":"key","keys":["space","command"]}"#)
+        _ = try await executor.execute(shortcut, in: bounds)
+        XCTAssertEqual(events.map { $0.getIntegerValueField(.keyboardEventKeycode) }, [55,49,49,55])
+        XCTAssertTrue(events[1].flags.contains(.maskCommand))
+    }
+
     func testMicrophoneConversionPreservesSilentBuffers() throws {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
         let stream = try PCMStream(input: format)
@@ -107,17 +126,25 @@ extension DriveTests {
         for _ in 1...15 {
             try socket.send(.data(state.audio(Data(repeating: 0, count: 1280))))
         }
-        var observed = false
+        var intercepted: [CGEvent] = []
+        let executor = Executor(allowed: { true }, emit: { intercepted.append($0) })
         while true {
             let event = try state.receive(await socket.receive())
             if event.type == "action" {
-                XCTAssertEqual(event.action?.action, "screenshot")
-                try socket.send(.string(state.acknowledge(event, status: "observed")))
+                let input = try XCTUnwrap(event.action)
+                let status = try await executor.execute(input, in: bounds)
+                try socket.send(.string(state.acknowledge(event, status: status)))
                 try socket.send(.data(state.screen(jpeg)))
-                observed = true
             }
             if event.type == "done" { break }
         }
-        XCTAssertTrue(observed)
+        XCTAssertEqual(intercepted.map(\.type), [.flagsChanged, .keyDown, .keyUp, .flagsChanged,
+                                                 .mouseMoved, .leftMouseDown, .leftMouseUp])
+        XCTAssertEqual(intercepted.prefix(4).map { $0.getIntegerValueField(.keyboardEventKeycode) },
+                       [55,49,49,55])
+        XCTAssertTrue(intercepted.dropFirst().first?.flags.contains(.maskCommand) == true)
+        let point = try XCTUnwrap(intercepted.last?.location)
+        XCTAssertEqual(point.x, bounds.minX + 0.486 * (bounds.width - 1), accuracy: 0.01)
+        XCTAssertEqual(point.y, bounds.midY - 0.5, accuracy: 0.01)
     }
 }

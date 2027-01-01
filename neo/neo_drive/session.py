@@ -4,7 +4,7 @@ import asyncio
 import json
 import struct
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from aiohttp import WSMsgType
 
@@ -28,9 +28,9 @@ class Session:
         self.samples = bytearray()
         self.blocks = asyncio.Queue(maxsize=8)
         self.work = asyncio.Event()
-        self.frame = None
+        self.frame = self.last_jpeg = None
         self.epoch = self.serial = self.observed = 0
-        self.request = self.pending = None
+        self.request = self.pending = self.cancelled_action = None
         self.decoding = self.rollback = False
         self.voice = []
         self.pre = deque(maxlen=2)
@@ -55,7 +55,11 @@ class Session:
                     (after,) = AFTER.unpack_from(data)
                     if after != self.observed:
                         raise Invalid("Frame does not match acknowledged action")
-                    self.frame = Frame(seq, data[AFTER.size :])
+                    if kind == b"F":
+                        self.last_jpeg = data[AFTER.size :]
+                    if self.last_jpeg is None:
+                        raise Invalid("Missing full frame")
+                    self.frame = Frame(seq, self.last_jpeg)
                     self.work.set()
             elif message.type == WSMsgType.TEXT:
                 if len(message.data) > 1024:
@@ -71,22 +75,29 @@ class Session:
             or any(type(message.get(k)) is not int for k in ("id", "epoch", "frame"))
         ):
             raise Invalid("Expected action acknowledgement")
+        if message.get("status") not in ("posted", "observed", "failed"):
+            raise Invalid("Unknown action status")
         if message["epoch"] < self.epoch:
-            # A posted action may have crossed a cancellation in flight.
-            if message["id"] == self.serial and message["id"] > self.observed:
-                self.observed = message["id"]
-                self.frame = None
+            # Delivery may cross a cancellation. A posted action remains in the history,
+            # but a late acknowledgement can never schedule an autonomous continuation.
+            if self.cancelled_action == (message["epoch"], message["id"], message["frame"]):
+                self.cancelled_action = None
+                if message["id"] == self.serial and message["id"] > self.observed:
+                    self.observed = message["id"]
+                    self.frame = self.last_jpeg = None
+                    if message["status"] != "failed":
+                        self.rollback = False
             return
         if self.pending != (message["id"], message["frame"]) or message["epoch"] != self.epoch:
             raise Invalid("Stale or duplicate action acknowledgement")
-        if message.get("status") not in ("posted", "observed", "failed"):
-            raise Invalid("Unknown action status")
-        self.pending = self.frame = None
+        self.pending = self.frame = self.last_jpeg = None
         self.observed = message["id"]
         self.request = Request(None, message["status"])
         # The decoder will wait for a frame captured after this acknowledgement.
 
     async def cancel(self):
+        if self.pending:
+            self.cancelled_action = (self.epoch, *self.pending)
         if self.pending or self.decoding:
             self.rollback = True
         self.pending = self.request = None
@@ -96,41 +107,48 @@ class Session:
     async def hearing(self):
         index = 0
         while True:
-            block = await self.blocks.get()
-            busy = bool(self.decoding or self.request or self.pending)
-            signal = await asyncio.to_thread(self.engine.hear, block, busy)
-            label = signal.label
-            index += 1
-            if label == "interrupt" and not self.interrupted:
-                self.interrupted = True
-                await self.cancel()
-            await self.send(
-                "signal",
-                index=index,
-                label=label,
-                probabilities=signal.probabilities,
-                end=signal.end_probability,
-                speaker=signal.speaker_probability,
-            )
-            if not self.voice:
-                if label in ("background", "end"):
-                    # An isolated EOT is not an utterance, even if repeated indefinitely.
-                    self.pre.append(signal.features)
+            # Drain only bytes that have already arrived. Never wait to fill a batch.
+            blocks = [await self.blocks.get()]
+            while not self.blocks.empty() and len(blocks) < 4:
+                blocks.append(self.blocks.get_nowait())
+            signals = await asyncio.to_thread(self.engine.hear, blocks)
+            if len(signals) != len(blocks):
+                raise Invalid("Lost a model decision")
+            for signal in signals:
+                if signal.busy_probabilities and (self.decoding or self.request or self.pending):
+                    signal = replace(signal, probabilities=signal.busy_probabilities)
+                label = signal.label
+                index += 1
+                if label == "interrupt" and not self.interrupted:
+                    self.interrupted = True
+                    await self.cancel()
+                await self.send(
+                    "signal",
+                    index=index,
+                    label=label,
+                    probabilities=signal.probabilities,
+                    end=signal.end_probability,
+                    speaker=signal.speaker_probability,
+                )
+                if not self.voice:
+                    if label in ("background", "end"):
+                        # An isolated EOT is not an utterance, even if repeated indefinitely.
+                        self.pre.append(signal.features)
+                        continue
+                    self.voice.extend(self.pre)
+                    self.pre.clear()
+                self.voice.append(signal.features)
+                self.work.set()
+                if len(self.voice) > 256:
+                    raise Invalid("Model failed to end a turn within the audio context")
+                if label != "end":
                     continue
-                self.voice.extend(self.pre)
-                self.pre.clear()
-            self.voice.append(signal.features)
-            self.work.set()
-            if len(self.voice) > 256:
-                raise Invalid("Model failed to end a turn within the audio context")
-            if label != "end":
-                continue
-            if self.pending or self.request or (self.decoding and not self.interrupted):
-                await self.cancel()
-            self.request = Request(tuple(self.voice))
-            self.voice.clear()
-            self.interrupted = False
-            self.work.set()
+                if self.pending or self.request or (self.decoding and not self.interrupted):
+                    await self.cancel()
+                self.request = Request(tuple(self.voice))
+                self.voice.clear()
+                self.interrupted = False
+                self.work.set()
 
     async def decoder(self):
         while True:
@@ -151,6 +169,7 @@ class Session:
                 decision = await asyncio.to_thread(self.engine.decode, frame, job, rollback)
             except Invalid as exc:
                 if epoch == self.epoch:
+                    self.rollback = True
                     await self.send("rejected", text=str(exc))
                 continue
             finally:

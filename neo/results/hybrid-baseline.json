@@ -1,0 +1,307 @@
+{
+  "keys": 11,
+  "n_keys": 18,
+  "controls": 4,
+  "n_controls": 6,
+  "rejected": 5,
+  "decision_ms": {
+    "p50": 448.9,
+    "p95": 510.0
+  },
+  "correct_ms": {
+    "p50": 449.2,
+    "p95": 515.0
+  },
+  "cases": [
+    {
+      "fixture": "Moira-spotlight.wav",
+      "is_key": true,
+      "ms": 431.7,
+      "correct": false,
+      "result": {
+        "action": "rejected",
+        "reason": "Missing non-modifier key in shortcut"
+      }
+    },
+    {
+      "fixture": "Moira-paste.wav",
+      "is_key": true,
+      "ms": 493.9,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "v"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-copy.wav",
+      "is_key": true,
+      "ms": 487.3,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "c"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-undo.wav",
+      "is_key": true,
+      "ms": 441.0,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "z"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-tab.wav",
+      "is_key": true,
+      "ms": 448.5,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "t"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-search.wav",
+      "is_key": true,
+      "ms": 449.6,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "f"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-save.wav",
+      "is_key": true,
+      "ms": 449.2,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "s"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-plain.wav",
+      "is_key": true,
+      "ms": 435.6,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "space"
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-click.wav",
+      "is_key": false,
+      "ms": 472.6,
+      "correct": true,
+      "result": {
+        "action": "left_click",
+        "coordinate": [
+          499,
+          500
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-question.wav",
+      "is_key": false,
+      "ms": 470.5,
+      "correct": false,
+      "result": {
+        "action": "reply",
+        "reply": "屏幕上的按钮是蓝色的。"
+      }
+    },
+    {
+      "fixture": "Moira-correct.wav",
+      "is_key": false,
+      "ms": 463.0,
+      "correct": true,
+      "result": {
+        "action": "left_click",
+        "coordinate": [
+          500,
+          501
+        ]
+      }
+    },
+    {
+      "fixture": "Moira-pause.wav",
+      "is_key": true,
+      "ms": 519.9,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "space"
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-spotlight.wav",
+      "is_key": true,
+      "ms": 455.0,
+      "correct": false,
+      "result": {
+        "action": "key",
+        "keys": [
+          "space"
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-paste.wav",
+      "is_key": true,
+      "ms": 431.4,
+      "correct": false,
+      "result": {
+        "action": "rejected",
+        "reason": "Missing non-modifier key in shortcut"
+      }
+    },
+    {
+      "fixture": "Tessa-copy.wav",
+      "is_key": true,
+      "ms": 433.1,
+      "correct": false,
+      "result": {
+        "action": "rejected",
+        "reason": "Missing non-modifier key in shortcut"
+      }
+    },
+    {
+      "fixture": "Tessa-undo.wav",
+      "is_key": true,
+      "ms": 439.4,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "z"
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-tab.wav",
+      "is_key": true,
+      "ms": 448.7,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "cmd",
+          "t"
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-search.wav",
+      "is_key": true,
+      "ms": 418.7,
+      "correct": false,
+      "result": {
+        "action": "rejected",
+        "reason": "Missing non-modifier key in shortcut"
+      }
+    },
+    {
+      "fixture": "Tessa-save.wav",
+      "is_key": true,
+      "ms": 426.5,
+      "correct": false,
+      "result": {
+        "action": "left_click",
+        "coordinate": [
+          496,
+          500
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-plain.wav",
+      "is_key": true,
+      "ms": 419.1,
+      "correct": true,
+      "result": {
+        "action": "key",
+        "keys": [
+          "space"
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-click.wav",
+      "is_key": false,
+      "ms": 448.5,
+      "correct": true,
+      "result": {
+        "action": "left_click",
+        "coordinate": [
+          500,
+          501
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-question.wav",
+      "is_key": false,
+      "ms": 472.4,
+      "correct": false,
+      "result": {
+        "action": "rejected",
+        "reason": "No public output"
+      }
+    },
+    {
+      "fixture": "Tessa-correct.wav",
+      "is_key": false,
+      "ms": 512.9,
+      "correct": true,
+      "result": {
+        "action": "left_click",
+        "coordinate": [
+          498,
+          500
+        ]
+      }
+    },
+    {
+      "fixture": "Tessa-pause.wav",
+      "is_key": true,
+      "ms": 469.3,
+      "correct": false,
+      "result": {
+        "action": "key",
+        "keys": [
+          "space"
+        ]
+      }
+    }
+  ]
+}

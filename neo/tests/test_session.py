@@ -22,9 +22,12 @@ class Fake:
         if not block:
             self.release.set()
 
-    def hear(self, block, busy):
+    def hear(self, blocks):
+        return [self._hear(b) for b in blocks]
+
+    def _hear(self, block):
         label = next(self.labels)
-        self.blocks.append((block, busy))
+        self.blocks.append((block, self.entered.is_set()))
         probs = tuple(float(x == label) for x in LABELS)
         return Signal(probs, probs[1], 0.9, len(self.blocks))
 
@@ -134,6 +137,7 @@ async def test_interrupt_in_flight_action_and_late_ack():
         await samples(ws, 1, 5)
         await until(ws, "done")
         assert engine.calls[-1][0] == 2
+        assert engine.calls[-1][2] is False
 
 
 @pytest.mark.asyncio
@@ -160,7 +164,23 @@ async def test_swift_wire():
 
     if sys.platform != "darwin":
         pytest.skip("Swift client needs macOS")
-    engine = Fake(["hold", "end"])
+    from neo_drive.fixtures import tool_body
+    from neo_drive.protocol import parse_output
+
+    class Inputs(Fake):
+        def decode(self, frame, job, rollback):
+            self.calls.append((frame.number, job, rollback))
+            if len(self.calls) == 1:
+                return parse_output(tool_body(["cmd", "space"]), (1280, 720))
+            if len(self.calls) == 2:
+                return parse_output(
+                    "<tool_call><function=computer_use><parameter=action>left_click</parameter>"
+                    "<parameter=coordinate>[486,500]</parameter></function></tool_call>",
+                    (1280, 720),
+                )
+            return Decision("done", "Complete")
+
+    engine = Inputs(["hold", "end"])
     async with server(engine) as (_, url):
         env = dict(os.environ, NEO_TEST_URL=url.replace("http://", "ws://"))
         task = await asyncio.create_subprocess_exec(
@@ -177,8 +197,28 @@ async def test_swift_wire():
         try:
             stdout, _ = await asyncio.wait_for(task.communicate(), 120)
             assert task.returncode == 0, stdout.decode()[-1500:]
-            assert len(engine.calls) == 2, stdout.decode()[-1000:]
+            assert [(frame, job.outcome) for frame, job, _ in engine.calls] == [
+                (1, ""),
+                (2, "posted"),
+                (3, "posted"),
+            ], stdout.decode()[-1000:]
         finally:
             if task.returncode is None:
                 task.kill()
                 await task.wait()
+
+
+@pytest.mark.asyncio
+async def test_exact_repeat_can_never_substitute_for_post_action_capture():
+    engine = Fake(["hold", "end"])
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await ws.send_bytes(HEADER.pack(b"R", 2) + AFTER.pack(0))
+        await samples(ws, 3)
+        msg = await until(ws, "action")
+        assert msg["frame"] == 2
+        await ws.send_json({"type": "result", "id": 1, "epoch": 0, "frame": 2, "status": "posted"})
+        await ws.send_bytes(HEADER.pack(b"R", 3) + AFTER.pack(1))
+        await ws.receive(timeout=2)
+        assert ws.closed
+        assert len(engine.calls) == 1

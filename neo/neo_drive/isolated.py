@@ -17,7 +17,7 @@ from .fixtures import load
 from .replay import check
 
 DATA = Path("/opt/synthetic")
-OUTPUT = Path("/tmp/neo-results")
+OUTPUT = Path(os.environ.get("NEO_STUDY_OUTPUT", "/tmp/neo-results"))
 PYTHON = sys.executable
 START = time.monotonic()
 
@@ -89,10 +89,10 @@ def run(quant, replay):
         while not marker.is_file():
             if proc.poll() is not None:
                 raise RuntimeError(f"TP launch failed ({proc.returncode})")
-            if time.monotonic() - START > 1000:
+            if time.monotonic() >= float(env["NEO_STUDY_CUTOFF"]):
                 raise TimeoutError("Stopping within sandbox budget")
             time.sleep(0.5)
-        if replay:
+        if replay and time.monotonic() + 50 < float(env["NEO_STUDY_CUTOFF"]):
             import urllib.request
 
             for _ in range(50):
@@ -111,20 +111,26 @@ def run(quant, replay):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpu", action="store_true")
+    parser.add_argument("--int4-only", action="store_true")
+    parser.add_argument("--budget", type=int, default=1000)
     args = parser.parse_args()
     os.environ["PATH"] = "/opt/venv/bin:/usr/local/cuda/bin:" + os.environ["PATH"]
     if not args.gpu:
         preflight()
         return
     OUTPUT.mkdir(exist_ok=True)
+    os.environ["NEO_STUDY_CUTOFF"] = str(START + args.budget)
     with tarfile.open("/cached/sm90-cu128.tar") as kernels:
         kernels.extractall("/root", filter="data")
     for path in Path("/cached").glob("qwen4_*"):
         shutil.copytree(path, Path("/kernels") / path.name, dirs_exist_ok=True)
+    if args.int4_only:
+        run("int4", Path("/opt/compare.npz").exists())
+        return
     run("hybrid", True)
     elapsed = time.monotonic() - START
     # Keep one reservation. A second cold start is worthwhile only with ample time left.
-    if elapsed < 565 and (OUTPUT / "hybrid-baseline.json").is_file():
+    if elapsed + 450 < args.budget and (OUTPUT / "hybrid-baseline.json").is_file():
         try:
             run("int4", False)
         except (RuntimeError, TimeoutError, OSError):

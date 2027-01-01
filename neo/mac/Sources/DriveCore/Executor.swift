@@ -125,9 +125,11 @@ public final class Executor {
                 guard held.allSatisfy({ !codes.contains($0) }),
                       action == "hold_key" || codes.contains(where: { Self.flags[$0] == nil })
                 else { throw DriveError.invalidAction }
-                for code in codes { try key(code, down: true) }
+                // A chord is simultaneous. Modifier flags must be present on the main key event.
+                let chord = codes.filter { Self.flags[$0] != nil } + codes.filter { Self.flags[$0] == nil }
+                for code in chord { try key(code, down: true) }
                 if action == "hold_key" { try await Task.sleep(for: .seconds(duration)) }
-                for code in codes.reversed() { try key(code, down: false) }
+                for code in chord.reversed() { try key(code, down: false) }
             }
         case "scroll", "hscroll":
             guard let p = input.pixels, (-4096...4096).contains(p), p != 0,

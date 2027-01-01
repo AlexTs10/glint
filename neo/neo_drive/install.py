@@ -14,9 +14,10 @@ def integrate(source):
         '        out_d = {\n            "n_chunks": target_c,',
         """        out_d = {
             "duplex_prob": way4_probs,
-            "duplex_logits": dup_out["duplex_4way_logits"][-1],
-            "target_prob": F.softmax(dup_out["sd_logits"][-1].float(), dim=-1)[1],
-            "duplex_ctx": dup_out["duplex_ctx"][-1],
+            "duplex_logits": dup_out["duplex_4way_logits"],
+            "target_prob": F.softmax(dup_out["sd_logits"].float(), dim=-1)[:, 1],
+            "gate_probs": gate_probs,
+            "duplex_ctx": dup_out["duplex_ctx"],
             "n_chunks": target_c,""",
     )
     source = source.replace(

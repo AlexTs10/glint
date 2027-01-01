@@ -1,0 +1,20 @@
+{
+  "hardware": "NVIDIA H100 80GB HBM3",
+  "cached": true,
+  "free_gib": [
+    4.19,
+    10.62
+  ],
+  "frames": 18,
+  "stock_ms": {
+    "p50": 264.2,
+    "p95": 306.3
+  },
+  "cached_ms": {
+    "p50": 154.7,
+    "p95": 174.8
+  },
+  "max_probability_error": 0.19073492288589478,
+  "batch_total_ms": 241.69,
+  "batch_label_changes": 0
+}

@@ -52,6 +52,7 @@ class Signal:
     end_probability: float
     speaker_probability: float
     features: object
+    busy_probabilities: tuple[float, ...] | None = None
 
     @property
     def label(self):
@@ -74,14 +75,17 @@ def unpack(data, counters):
     if not HEADER.size < len(data) <= LIMIT:
         raise Invalid("Invalid packet size")
     kind, seq = HEADER.unpack_from(data)
-    if kind not in (b"A", b"F") or seq != counters.get(kind, 0) + 1:
+    stream = b"F" if kind == b"R" else kind
+    if stream not in (b"A", b"F") or seq != counters.get(stream, 0) + 1:
         raise Invalid("Media sequence gap")
     payload = data[HEADER.size :]
     if kind == b"A" and (len(payload) % 2 or len(payload) > STRIDE * 2):
         raise Invalid("Expected 16 kHz PCM16")
     if kind == b"F" and not payload[8:].startswith(b"\xff\xd8"):
         raise Invalid("Expected JPEG")
-    counters[kind] = seq
+    if kind == b"R" and len(payload) != 8:
+        raise Invalid("Invalid frame reference")
+    counters[stream] = seq
     return kind, seq, payload
 
 
@@ -120,7 +124,13 @@ def validate_action(args, size):
         if (
             not isinstance(keys, list)
             or not 1 <= len(keys) <= 6
-            or not all(isinstance(k, str) and 1 <= len(k) <= 24 for k in keys)
+            or not all(
+                isinstance(k, str)
+                and 1 <= len(k) <= 24
+                and k.isascii()
+                and (k.isalnum() or (len(k) == 1 and k.isprintable() and not k.isspace()))
+                for k in keys
+            )
         ):
             raise Invalid("Expected an array of keys")
         if action in ("key_down", "key_up") and len(keys) != 1:
@@ -188,13 +198,13 @@ def parse_output(output, size):
             raise Invalid("Invalid reply")
         return Decision("reply", args["text"], resume=resume)
     if args.get("action") == "terminate":
-        if args.get("status") not in ("success", "failure"):
+        if args.get("status") not in ("success", "failure") or set(args) - {"action", "status", "text"}:
             raise Invalid("Missing completion status")
         return Decision(
             "done", args.get("text") or prose.strip().removeprefix("Action: ") or args["status"]
         )
     if args.get("action") == "call_user":
-        if not args.get("text"):
+        if not args.get("text") or set(args) != {"action", "text"}:
             raise Invalid("Missing question")
         return Decision("reply", args["text"])
     return Decision("action", action=validate_action(args, size))

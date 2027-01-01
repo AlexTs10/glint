@@ -3,24 +3,27 @@
 import json
 import os
 import time
-import traceback
 from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 
 from . import fixtures, training
-from .native import Engine, Hearing
+from .native import Engine, Hearing, configure_desktop
 from .protocol import Frame, Invalid
 from .session import Request
 
-OUTPUT = Path("/tmp/neo-results")
+OUTPUT = Path(os.environ.get("NEO_STUDY_OUTPUT", "/tmp/neo-results"))
 
 
 def timing(values):
     if not values:
         return None
     return {f"p{p}": round(float(np.percentile(values, p)), 1) for p in (50, 95)}
+
+
+def remaining():
+    return float(os.environ.get("NEO_STUDY_CUTOFF", "inf")) - time.monotonic()
 
 
 def write(name, data):
@@ -117,21 +120,74 @@ def train_audio(h, directory, rows):
     return candidate
 
 
-def voice_for(h, directory, row):
+def voice_for(h, directory, row, *, packed=False):
     # For the decoder-only comparison both versions use the identical labeled interval.
     # The websocket smoke test separately exercises model-driven endpointing.
     samples = fixtures.read_wave(directory / row["wav"])
     start = max(0, row["labels"].index(0) - 2)
     end = row["labels"].index(1)
     hearing = Hearing(h)
-    features = []
-    for i, block in enumerate(fixtures.audio_blocks(samples)):
-        signal = hearing.advance(block)
-        if start <= i <= end:
-            features.append(signal.features)
-        if i >= end:
-            break
-    return Request(tuple(features))
+    blocks = list(fixtures.audio_blocks(samples))[: end + 1]
+    # Keep sequential extraction reproducible. Only a short INT4 run packs the known inputs.
+    signals = hearing.batch(blocks) if packed else [hearing.advance(block) for block in blocks]
+    return Request(tuple(x.features for x in signals[start:]))
+
+
+def speed_check(h, directory, rows):
+    import torch
+
+    from .native import cache_hearing_experts
+
+    sample = next(r for r in rows if r["split"] == "test" and r["name"] == "spotlight")
+    blocks = list(fixtures.audio_blocks(fixtures.read_wave(directory / sample["wav"])))
+
+    def single():
+        hearing = Hearing(h)
+        values, times = [], []
+        for block in blocks:
+            t = time.perf_counter()
+            values.append(hearing.advance(block).probabilities)
+            times.append(1000 * (time.perf_counter() - t))
+        return np.array(values), timing(times)
+
+    first, default = single()
+    repeat, _ = single()
+    write(
+        h.engine.moe_quant + "-repeat",
+        {
+            "default_ms": default,
+            "max_probability_error": float(np.max(np.abs(first - repeat))),
+            "label_changes": int((first.argmax(1) != repeat.argmax(1)).sum()),
+        },
+    )
+    # Isolate the materialization change from non-deterministic CUDA reductions.
+    previous = torch.are_deterministic_algorithms_enabled()
+    warnings_only = torch.is_deterministic_algorithms_warn_only_enabled()
+    try:
+        torch.use_deterministic_algorithms(True, warn_only=True)
+        before, initial = single()
+        enabled = cache_hearing_experts(h, reserve_gib=3)
+        after, cached = single()
+        t = time.perf_counter()
+        packed = np.array([s.probabilities for s in Hearing(h).batch(blocks)])
+        elapsed = round(1000 * (time.perf_counter() - t), 2)
+    finally:
+        torch.use_deterministic_algorithms(previous, warn_only=warnings_only)
+    result = {
+        "hardware": torch.cuda.get_device_name(),
+        "cached": enabled,
+        "free_gib": [round(torch.cuda.mem_get_info(i)[0] / 1024**3, 2) for i in range(2)],
+        "frames": len(blocks),
+        "stock_ms": initial,
+        "cached_ms": cached,
+        "max_probability_error": float(np.max(np.abs(before - after))),
+        "label_changes": int((before.argmax(1) != after.argmax(1)).sum()),
+        "batch_total_ms": elapsed,
+        "batch_label_changes": int((before.argmax(1) != packed.argmax(1)).sum()),
+    }
+    write(h.engine.moe_quant + "-hearing", result)
+    if result["max_probability_error"] > 0.01 or result["label_changes"]:
+        raise RuntimeError("Hearing cache parity check failed")
 
 
 def teach(h, frame, job, keys, states, labels):
@@ -222,25 +278,50 @@ def prepare(h, directory):
     frame = Frame(1, (directory / "screen.jpg").read_bytes())
     quant = h.engine.moe_quant
     print("Starting isolated study", quant, flush=True)
-    audio = None
-    if quant == "hybrid":
-        try:
-            audio = train_audio(h, directory, rows)
-        except Exception:  # noqa: BLE001 - record failure and preserve the independent baseline
-            traceback.print_exc()
+    comparison = Path("/opt/compare.npz")
+    key_variant = False
+    audio = train_audio(h, directory, rows) if quant == "hybrid" else None
     selected = [
         r
         for r in rows
         if r["split"] == "test" and (r["keys"] or r["name"] in ("click", "question", "correct"))
     ]
-    jobs = [(r, voice_for(h, directory, r)) for r in selected]
+    packed = quant == "int4" and remaining() < 180
+    jobs = [(r, voice_for(h, directory, r, packed=packed)) for r in selected]
     try:
         # A warm-up outside the timed cohort removes first-use prompt setup.
         measure(h, frame, jobs[:1], False)
-        base = measure(h, frame, jobs, False)
-        write(quant + "-baseline", base)
+        if quant != "int4" or remaining() > 100:
+            base = measure(h, frame, jobs, False)
+            write(quant + "-baseline", base)
         fast = measure(h, frame, jobs, True)
         write(quant + "-overlap", fast)
+        if quant == "int4":
+            if remaining() > 43:
+                configure_desktop(h)
+                mac = measure(h, frame, jobs, True)
+                write(quant + "-mac", mac)
+            if comparison.is_file() and remaining() > 43:
+                import torch
+
+                params = training.load(comparison)
+                if "delta" in params:
+                    index, original = training.apply_keys(h, params)
+                    try:
+                        joint = measure(h, frame, jobs, True)
+                        write(quant + "-mac-keys", joint)
+                    finally:
+                        with torch.no_grad():
+                            h.engine.lm_head_local.index_copy_(0, index, original)
+                    key_variant = (
+                        joint["keys"] > mac["keys"]
+                        and joint["controls"] >= mac["controls"]
+                        and joint["rejected"] <= mac["rejected"]
+                    )
+            # Compare the cache last. A failed parity check must not discard decoder results
+            # or silently allow a replay with unverified hearing weights.
+            if remaining() > 24:
+                speed_check(h, directory, rows)
         if audio is not None:
             states, labels = [], []
             for row in rows:
@@ -264,16 +345,24 @@ def prepare(h, directory):
                 and result["rejected"] <= fast["rejected"]
             ):
                 training.apply_keys(h, params)
-    except Exception:  # noqa: BLE001 - record failure and preserve the independent baseline
-        traceback.print_exc()
+                key_variant = True
     finally:
         h.active_session = None
     if audio is not None:
         training.install(h, OUTPUT / "duplex.npz")
+    elif comparison.exists():
+        params = training.load(comparison)
+        if not key_variant:
+            params = {k: params[k] for k in ("weight", "bias", "busy")}
+        chosen = OUTPUT / "int4-replay-head.npz"
+        training.save(chosen, params)
+        training.install(h, chosen)
     write(
         quant + "-ready",
         {
             "quant": quant,
+            "shortcut_delta": key_variant,
+            "packed_inputs": packed,
             "elapsed_s": round(
                 time.monotonic() - float(os.environ.get("NEO_STUDY_START", time.monotonic())), 1
             ),

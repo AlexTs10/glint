@@ -24,6 +24,9 @@ def test_native_shortcut():
     "output",
     [
         tool_body(["cmd"]),
+        tool_body(["['cmd", "space']"]),
+        tool_body(["cmd+space"]),
+        tool_body(["cmd", " "]),
         tool_body(["cmd", "x"]) * 2,
         tool_body(["cmd", "x"]).replace("computer_use", "shell"),
         "<think>" + tool_body(["x"]) + "</think>OK",

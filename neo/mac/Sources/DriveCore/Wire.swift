@@ -8,7 +8,9 @@ public enum DriveError: String, LocalizedError {
     case changed = "Display geometry changed. Restart Drive."
     case screen = "Couldn’t capture the main display."
     case audio = "Couldn’t read the microphone."
-    case permissions = "Grant access in Privacy & Security."
+    case microphonePermission = "Microphone access is missing. Choose Check Permissions in the Neo menu."
+    case screenPermission = "Screen Recording access is missing. Choose Check Permissions in the Neo menu."
+    case permissions = "Accessibility access is missing. Choose Check Permissions in the Neo menu."
     case offline = "Couldn’t connect to Neo. Check the Modal profile."
     case disconnected = "Disconnected. Press ⌥ Space to start again."
     public var errorDescription: String? { rawValue }
@@ -53,6 +55,7 @@ public struct Wire {
     public private(set) var observed: UInt64 = 0
     private var audioIndex: UInt64 = 0
     private var frameIndex: UInt64 = 0
+    private var previousJPEG: Data?
     private var lastAction: UInt64 = 0
     private var working: UInt64?
 
@@ -73,9 +76,14 @@ public struct Wire {
         guard ready, jpeg.starts(with: [0xff, 0xd8]), jpeg.count + 17 <= Self.limit
         else { throw DriveError.screen }
         frameIndex += 1
-        var data = Self.header(70, frameIndex)
+        // Repeat only an exact byte-for-byte match. A new action always requires a full image.
+        let identical = previousJPEG == jpeg
+        var data = Self.header(identical ? 82 : 70, frameIndex)
         withUnsafeBytes(of: observed.bigEndian) { data.append(contentsOf: $0) }
-        data.append(jpeg)
+        if !identical {
+            data.append(jpeg)
+            previousJPEG = jpeg
+        }
         return data
     }
 
@@ -124,6 +132,7 @@ public struct Wire {
         pending = nil
         working = nil
         observed = id
+        previousJPEG = nil
         let result: [String: Any] = ["type": "result", "id": id, "frame": frame, "epoch": epoch, "status": status]
         return String(decoding: try JSONSerialization.data(withJSONObject: result), as: UTF8.self)
     }

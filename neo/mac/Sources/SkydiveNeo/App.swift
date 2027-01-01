@@ -132,7 +132,13 @@ final class App: NSObject, NSApplicationDelegate {
         pill.orderOut(nil)
     }
 
-    @objc private func access() { Access.openMissing() }
+    @objc private func access() {
+        Task {
+            if await Access.openMissing(), drive == nil {
+                pill.show("Permissions granted", "Start Drive from the Neo menu", active: false)
+            }
+        }
+    }
 
     private func onKey(_ event: NSEvent) {
         guard event.keyCode == kVK_Escape, !event.isARepeat,

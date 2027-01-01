@@ -67,10 +67,11 @@ image = (
     .run_commands("cd /opt/neo && /opt/venv/bin/python -m neo_drive.install /opt/neo")
 )
 
-# A trained head is an explicit build input. Never deploy a candidate from a test implicitly.
-head = os.environ.get("NEO_DUPLEX_HEAD")
-if head:
-    image = image.add_local_file(head, "/opt/drive-head.npz", copy=True).env(
+# Only the service gets the reviewed checkpoint. An isolated study starts from stock weights.
+head = os.environ.get("NEO_DUPLEX_HEAD", str(Path(__file__).parent / "checkpoints" / "joint.npz"))
+service_image = image
+if head and head != "stock":
+    service_image = image.add_local_file(head, "/opt/drive-head.npz", copy=True).env(
         {"NEO_DUPLEX_HEAD": "/opt/drive-head.npz"}
     )
 
@@ -95,12 +96,13 @@ def launch(host):
 
 
 @app.function(
-    image=image.add_local_python_source("weights"),
+    image=service_image.add_local_python_source("weights"),
     gpu="H100:2",
     cpu=8,
     memory=131072,
     volumes={ROOT: volume.with_mount_options(read_only=True), "/kernels": cache},
     region="eu",
+    routing_region="eu-west",
     min_containers=0,
     max_containers=1,
     scaledown_window=60,

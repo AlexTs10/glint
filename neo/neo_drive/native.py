@@ -9,6 +9,18 @@ import numpy as np
 from .protocol import LOOKAHEAD, STRIDE, Signal, parse_output
 
 
+def configure_desktop(harness):
+    """Tell Neo the host platform and public input schema once per conversation."""
+    harness.u_prompt_head = (
+        harness._tok_dt(
+            "You are controlling macOS. The user speaks English. Reply in English. "
+            "For a keyboard shortcut, include the modifiers and the main key together "
+            'in one JSON array of key names. The Command modifier is "cmd".\n'
+        )
+        + harness.u_prompt_head
+    )
+
+
 @dataclass(frozen=True)
 class Encoded:
     chunks: tuple
@@ -60,13 +72,17 @@ class Hearing:
         self.state = None
         self.streams = None
 
-    def advance(self, block, *, busy=False, training=False):
+    def advance(self, block, *, training=False):
+        return self.batch([block], training=training)[0]
+
+    def batch(self, blocks, *, training=False):
         from contextlib import ExitStack
 
         import torch
         from qwen4_model import AudioStationFeatsList
 
-        if len(block) != 2 * (STRIDE + LOOKAHEAD):
+        count = len(blocks)
+        if not count or any(len(b) != 2 * (STRIDE + LOOKAHEAD) for b in blocks):
             raise ValueError("Bad audio block")
         h = self.h
         with h._hear_lock, torch.no_grad(), torch.cuda.device(h.device), ExitStack() as stack:
@@ -75,28 +91,40 @@ class Hearing:
             for stream in self.streams:
                 stack.enter_context(torch.cuda.stream(stream))
             # The pinned encoder accumulates all taps. Rebase its cache with overlapping
-            # context before it grows unbounded. Only the newest output is emitted.
+            # context before it grows unbounded. No overlapping steps are emitted twice.
             if len(self.pcm) >= 64 * STRIDE * 2:
                 self.pcm = self.pcm[-16 * STRIDE * 2 :]
                 self.state = None
             if self.state is None:
                 self.state = h._new_hear_stream_state("drive", "en")
-            self.pcm.extend(block[: STRIDE * 2])
-            wav = np.frombuffer(self.pcm + block[STRIDE * 2 :], dtype="<i2").astype(np.float32) / 32768
+            for block in blocks:
+                self.pcm.extend(block[: STRIDE * 2])
+            wav = np.frombuffer(self.pcm + blocks[-1][STRIDE * 2 :], dtype="<i2").astype(np.float32) / 32768
             out = h._advance_omni_hearing_hear_stream(wav, len(self.pcm) // (2 * STRIDE), self.state)
+            logits = out["duplex_logits"][-count:].float()
+            normal = torch.softmax(logits, dim=-1)
             if training:
-                return out["duplex_ctx"].float().cpu().numpy(), out["duplex_prob"].cpu().tolist()
-            # Copy the last timestep so an utterance never pins a history of growing tensors.
+                return list(
+                    zip(out["duplex_ctx"][-count:].float().cpu().numpy(), normal.tolist(), strict=True)
+                )
+            busy = (
+                torch.softmax(logits + h.drive_busy_bias, dim=-1)
+                if hasattr(h, "drive_busy_bias")
+                else normal
+            )
             full = out["a_station_feats"]
-            features = AudioStationFeatsList([tuple(x[-1:].clone() for x in layer) for layer in full])
-            features.ac_bypass = full.ac_bypass[-1:].clone()
-            probabilities = out["duplex_prob"]
-            if busy and hasattr(h, "drive_busy_bias"):
-                logits = out["duplex_logits"].float() + h.drive_busy_bias
-                probabilities = torch.softmax(logits, dim=-1)
-            prob = tuple(probabilities.tolist())
-            target = float(out["target_prob"].item())
-            return Signal(prob, out["gate_end_prob"], target, features)
+            # Copy once per station and batch, so frames never pin the growing history.
+            stations = [tuple(x[-count:].clone() for x in layer) for layer in full]
+            bypass = full.ac_bypass[-count:].clone()
+            readings = torch.cat(
+                [normal, busy, out["gate_probs"][-count:, None], out["target_prob"][-count:, None]], dim=1
+            ).tolist()
+            signals = []
+            for i, row in enumerate(readings):
+                features = AudioStationFeatsList([tuple(x[i : i + 1] for x in layer) for layer in stations])
+                features.ac_bypass = bypass[i : i + 1]
+                signals.append(Signal(tuple(row[:4]), row[8], row[9], features, tuple(row[4:8])))
+            return signals
 
 
 class Engine:
@@ -109,10 +137,10 @@ class Engine:
         self.closed = False
         self.prepared = None
 
-    def hear(self, block, busy):
+    def hear(self, blocks):
         with self.hear_lock:
             if not self.closed:
-                return self.hearing.advance(block, busy=busy)
+                return self.hearing.batch(blocks)
 
     def _ensure(self, image):
         if self.h.active_session is None:
@@ -177,3 +205,38 @@ class Engine:
         with self.hear_lock, self.decode_lock:
             self.gpu.submit_sync(setattr, self.h, "active_session", None)
             self.hearing = None
+
+
+def cache_hearing_experts(harness, reserve_gib=5):
+    """Reuse the pinned Thinker's identical BF16 products, if both devices have headroom.
+
+    Upstream materializes every FP8 expert for every 240 ms advance. Its alternate,
+    unsharded path consumes the same two BF16 tensors per layer directly.
+    """
+    import torch
+
+    thinker = harness.q3_thinker24
+    if thinker is None or not thinker.fp8_infer or thinker.shard_world != 1:
+        return False
+    allocations = {}
+    for layer in thinker.layer_weights:
+        device = layer.gu_fp8.device
+        # Net growth is one byte per FP8 weight. Leave room to expand the biggest layer.
+        size = layer.gu_fp8.numel() + layer.dn_fp8.numel()
+        allocations[device] = allocations.get(device, 0) + size
+    torch.cuda.empty_cache()
+    if any(
+        torch.cuda.mem_get_info(d)[0] < size + (reserve_gib + 1) * 1024**3
+        for d, size in allocations.items()
+    ):
+        return False
+    with torch.no_grad():
+        for layer in thinker.layer_weights:
+            layer.gu_t = layer.gu_fp8.to(thinker.dtype).mul_(layer.gu_scale)
+            layer.dn_t = layer.dn_fp8.to(thinker.dtype).mul_(layer.dn_scale)
+            layer.gu_fp8 = layer.dn_fp8 = layer.gu_scale = layer.dn_scale = None
+        for device in allocations:
+            torch.cuda.synchronize(device)
+        thinker.fp8_infer = False
+        torch.cuda.empty_cache()
+    return True

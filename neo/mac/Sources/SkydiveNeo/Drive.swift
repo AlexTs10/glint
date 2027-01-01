@@ -13,6 +13,8 @@ final class Drive {
     private var session: Task<Void, Never>?
     private var action: Task<Void, Never>?
     private var screen: Task<Void, Never>?
+    private var audio: Task<Void, Never>?
+    private let packets = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingOldest(12))
     private var watchdog: Task<Void, Never>?
     private var lastSignal = ContinuousClock.now
     private var audioChanged: NSObjectProtocol?
@@ -55,6 +57,8 @@ final class Drive {
         stopped = true
         session?.cancel()
         screen?.cancel()
+        packets.continuation.finish()
+        audio?.cancel()
         watchdog?.cancel()
         if let audioChanged { NotificationCenter.default.removeObserver(audioChanged) }
         cancelAction()
@@ -84,11 +88,17 @@ final class Drive {
         let image = try await source.capture()
         try Task.checkCancellation()
         try transport?.send(.data(wire.screen(image)))
+        let sender = packets.continuation
+        audio = Task { [weak self, stream = packets.stream] in
+            for await packet in stream {
+                guard let self, !stopped else { return }
+                do { try transport?.send(.data(wire.audio(packet))) }
+                catch { fail(error); return }
+            }
+        }
         try mic.start(send: { [weak self] packet in
-            Task { @MainActor in
-                guard let self, !self.stopped else { return }
-                do { try self.transport?.send(.data(self.wire.audio(packet))) }
-                catch { self.fail(error) }
+            if case .dropped = sender.yield(packet) {
+                Task { @MainActor in self?.stop(DriveError.busy.rawValue) }
             }
         }, failed: { [weak self] in
             Task { @MainActor in self?.stop(DriveError.audio.rawValue) }
