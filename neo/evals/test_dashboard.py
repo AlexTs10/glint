@@ -16,6 +16,10 @@ def test_embedded_data_follow_measured_counts_and_speeds():
     assert facts["clicks"]["All targets"] == [[302, 1581], [502, 1581], [452, 1581]]
     assert facts["speed"]["Original"]["n"] == 14 and facts["rescued"] == 200
     assert facts["corrections"] == [13, 15]
+    replay = facts["controller"]
+    assert replay["current"]["superseded_blue"]["proposed"] == facts["corrections"][0]
+    assert replay["timing"][0]["requested_cancelled"] == replay["current"]["requested_blue"]["cancelled"]
+    assert replay["speech"]["glint"]["closed"] == 155 and replay["speech"]["stock"]["closed"] == 254
     outcomes = list(zip(*(arm["verdicts"] for arm in facts["speed"].values()), strict=True))
     assert len(outcomes) == 14
     assert sum(set(row) == {"Pass"} for row in outcomes) == 2

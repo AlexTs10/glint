@@ -122,6 +122,10 @@ def facts(base):
         times["fast_motion"] = board["reactions_under_200_ms"]
         speed[name] = times
     correction = read(base, "interruptions")["all"]
+    control = read(base, "controller")
+    current = control["primary"]["current"]
+    if current["superseded_blue"]["proposed"] != correction["superseded_clicks"]:
+        raise ValueError("Different voice replay cohorts")
     alignment = read(base, "alignment")
     offsets = alignment["by_offset_ms"]
     if sum(r["missing"] for r in offsets.values()) != data["turns"]["started_but_not_ended"]:
@@ -166,6 +170,12 @@ def facts(base):
         "offsets": [[k, r["missing"], r["n"]] for k, r in offsets.items()],
         "replay": [replay["near_missing"], replay["near_n"], replay["middle_missing"], replay["middle_n"]],
         "corrections": [correction["superseded_clicks"], correction["corrections"]],
+        "controller": {
+            "current": current,
+            "baseline": control["primary"]["baseline"],
+            "timing": control["sensitivity"],
+            "speech": control["speech"]["hybrid"],
+        },
         "work": work,
         "desktop": {
             "n": total["n"],

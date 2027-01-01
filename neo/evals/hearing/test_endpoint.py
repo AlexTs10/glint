@@ -1,8 +1,7 @@
 import json
 import time
-from types import SimpleNamespace
 
-from neo_drive.protocol import LOOKAHEAD, STRIDE
+from neo_drive.protocol import LABELS, LOOKAHEAD, STRIDE, Signal
 
 from . import endpoint
 
@@ -33,7 +32,7 @@ def test_replay_changes_only_alignment_and_deduplicates(tmp_path, monkeypatch):
                 label = "hold"
             if self.seen == 4:
                 label = "end"
-            return SimpleNamespace(label=label)
+            return Signal(tuple(float(k == label) for k in LABELS), 0, 0, None)
 
     monkeypatch.setattr(endpoint, "Hearing", Probe)
     data = endpoint.run(None, tmp_path, time.monotonic() + 10)

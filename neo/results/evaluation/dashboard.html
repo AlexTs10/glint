@@ -12,7 +12,7 @@
 body{margin:0;color:var(--ink);font:14px/1.45 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums}
 main{max-width:820px;margin:auto}
 button,select,input{font:inherit;color:inherit;cursor:pointer}
-nav{display:flex;gap:clamp(12px,4%,32px);border-bottom:1px solid var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:clamp(12px,4%,32px);border-bottom:1px solid var(--line)}
 button{border:none;background:none;border-bottom:2px solid transparent;padding:8px 0 10px;color:var(--quiet);font-weight:550}
 button[aria-pressed=true]{border-bottom-color:var(--ink);color:inherit}
 select{max-width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--background,Canvas)}
@@ -41,6 +41,11 @@ strong{font-weight:620;font-size:16px}
 .note span{color:var(--quiet)}
 .aim{display:inline-flex;gap:5px;align-items:center}
 .aim:before{content:"";display:inline-block;background:currentColor;width:1.5px;height:12px}
+#simulationHint{margin-bottom:14px}
+#clockChoice{margin:6px 0 15px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+#clockChoice[hidden],#endLegend[hidden]{display:none}
+#pressTime{padding:10px 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#pressTime strong{display:block;font-size:21px;margin-bottom:1px;letter-spacing:-.4px}
 #money{display:flex;align-items:baseline;gap:7px;margin:12px 0}
 #money b{font-size:30px;font-weight:600;letter-spacing:-1px}
 label{display:block;margin:16px 0}
@@ -75,14 +80,29 @@ h2{font-size:15px}
 </style></head>
 <body><main>
 <nav aria-label="Measurement">
-<button data-show="points" aria-pressed="true">Grounding</button>
+<button data-show="recheck" aria-pressed="true">Replay</button>
+<button data-show="points" aria-pressed="false">Grounding</button>
 <button data-show="work" aria-pressed="false">Desktop</button>
 <button data-show="arena" aria-pressed="false">Arena</button>
 <button data-show="speed" aria-pressed="false">Voice</button>
 <button data-show="cost" aria-pressed="false">Cost</button>
 </nav>
 <div id="plots">
-<section id="points" class="active">
+<section id="recheck" class="active">
+<header><h2>Controller replay</h2><select aria-label="Replay metric" id="simulation">
+<option value="clicks">Follow-up clicks</option><option value="ends">Speech endings</option></select></header>
+<p id="simulationHint"></p>
+<label id="clockChoice">Assumed audio delay <select id="shift" aria-label="Assumed audio delay"></select></label>
+<div id="endLegend" class="keys" hidden>
+<span class="key" style="--dot:var(--a)">Within 480 ms</span>
+<span class="key" style="--dot:var(--b)">Later</span>
+<span class="key" style="--dot:var(--wash)">Missed</span>
+</div>
+<div id="controlBars"></div>
+<div id="pressTime"></div>
+<p class="note" id="controlNote" aria-live="polite"></p>
+</section>
+<section id="points">
 <header><h2>ScreenSpot-Pro · clicks on target</h2><select aria-label="ScreenSpot-Pro subset" id="subset"></select></header>
 <div class="pair"><small>One attempt per target</small><small class="aim">60% goal</small></div>
 <div id="clicks" aria-live="polite"></div><p class="note" id="turns"></p>
@@ -127,7 +147,7 @@ h2{font-size:15px}
 </section>
 </div>
 </main><script>
-const facts={"bill":{"amount":29.38050284,"resources":[["CPU",1.22940372],["H100",25.10088707],["Memory",3.05001998],["Network Egress",0.00019207]],"until":"2027-01-01T04:00:00"},"clicks":{"All targets":[[302,1581],[502,1581],[452,1581]],"Icons":[[50,604],[84,604],[86,604]],"Text labels":[[252,977],[418,977],[366,977]],"macOS":[[134,604],[217,604],[194,604]],"Tiny targets (≤8 px)":[[34,402],[49,402],[44,402]],"Larger targets (>16 px)":[[58,224],[106,224],[87,224]]},"missed":575,"rescued":200,"speed":{"Original":{"n":14,"verdicts":["Help","Fail","Pass","Pass","Pass","Fail","Pass","Fail","Fail","Fail","Pass","Pass","Pass","Fail"],"passed":7,"with_prompt":8,"avg":[507.51,423.92,752.75],"median":1695.09,"motion":{"n":10,"p50_ms":753.8,"p95_ms":1118.2},"fast_motion":0},"Repeat":{"n":14,"verdicts":["Pass","Pass","Pass","Pass","Fail","Fail","Pass","Fail","Pass","Fail","Pass","Pass","Fail","Fail"],"passed":8,"with_prompt":8,"avg":[507.51,414.28,783.09],"median":1703.12,"motion":{"n":10,"p50_ms":732.0,"p95_ms":1142.1},"fast_motion":0},"Fused audio":{"n":14,"verdicts":["Pass","Help","Pass","Help","Fail","Fail","Pass","Fail","Fail","Fail","Fail","Help","Pass","Fail"],"passed":4,"with_prompt":7,"avg":[507.51,119.48,559.02],"median":1176.0,"motion":{"n":10,"p50_ms":500.6,"p95_ms":856.7},"fast_motion":0}},"probes":["Red then blue","Hesitation","Mid-sentence pause","Self-correction","Stop","Replace blue","Add a step","Undo","Switch tasks","Insert a step","Answer and resume","Acknowledgment","Background talk","Addressed to Sam"],"offsets":[["0 to \u003c60",192,409],["60 to \u003c120",97,398],["120 to \u003c180",82,383],["180 to \u003c240",204,391]],"replay":[12,24,6,24],"corrections":[13,15],"work":[["calc",5,20.0,1],["impress",4,0.0,0]],"desktop":{"n":9,"mean":11.111,"credit":1,"timeouts":7,"active":7},"games":{"First attempt":{"rows":[["Cups",0,0],["Penguin",55,39],["That",133,0],["Chorus",0,0],["Foley",0,0],["Stop",52,0],["Studio",37,0],["Courier",null,0],["Festival",0,0],["Duet",null,0],["Desk",40,50],["Mask",null,0],["Robot",null,0]],"n":9,"above":4,"assists":1}},"variants":[["hybrid",1280,80,547.55],["hybrid",1920,109,736.3],["int4",1280,83,477.04],["int4",1920,116,650.31]]};
+const facts={"bill":{"amount":29.38050284,"resources":[["CPU",1.22940372],["H100",25.10088707],["Memory",3.05001998],["Network Egress",0.00019207]],"until":"2027-01-01T04:00:00"},"clicks":{"All targets":[[302,1581],[502,1581],[452,1581]],"Icons":[[50,604],[84,604],[86,604]],"Text labels":[[252,977],[418,977],[366,977]],"macOS":[[134,604],[217,604],[194,604]],"Tiny targets (≤8 px)":[[34,402],[49,402],[44,402]],"Larger targets (>16 px)":[[58,224],[106,224],[87,224]]},"missed":575,"rescued":200,"speed":{"Original":{"n":14,"verdicts":["Help","Fail","Pass","Pass","Pass","Fail","Pass","Fail","Fail","Fail","Pass","Pass","Pass","Fail"],"passed":7,"with_prompt":8,"avg":[507.51,423.92,752.75],"median":1695.09,"motion":{"n":10,"p50_ms":753.8,"p95_ms":1118.2},"fast_motion":0},"Repeat":{"n":14,"verdicts":["Pass","Pass","Pass","Pass","Fail","Fail","Pass","Fail","Pass","Fail","Pass","Pass","Fail","Fail"],"passed":8,"with_prompt":8,"avg":[507.51,414.28,783.09],"median":1703.12,"motion":{"n":10,"p50_ms":732.0,"p95_ms":1142.1},"fast_motion":0},"Fused audio":{"n":14,"verdicts":["Pass","Help","Pass","Help","Fail","Fail","Pass","Fail","Fail","Fail","Fail","Help","Pass","Fail"],"passed":4,"with_prompt":7,"avg":[507.51,119.48,559.02],"median":1176.0,"motion":{"n":10,"p50_ms":500.6,"p95_ms":856.7},"fast_motion":0}},"probes":["Red then blue","Hesitation","Mid-sentence pause","Self-correction","Stop","Replace blue","Add a step","Undo","Switch tasks","Insert a step","Answer and resume","Acknowledgment","Background talk","Addressed to Sam"],"offsets":[["0 to \u003c60",192,409],["60 to \u003c120",97,398],["120 to \u003c180",82,383],["180 to \u003c240",204,391]],"replay":[12,24,6,24],"corrections":[13,15],"controller":{"current":{"opening":{"proposed":42,"cancelled":0,"released":42,"added_wait_on_release_ms":{"n":42,"min":0.0,"p50":0.0,"p95":0.0,"max":0.0}},"requested_blue":{"proposed":25,"cancelled":9,"released":16,"added_wait_on_release_ms":{"n":16,"min":0.0,"p50":206.53,"p95":634.25,"max":650.38}},"superseded_blue":{"proposed":13,"cancelled":13,"released":0,"added_wait_on_release_ms":{"n":0}}},"baseline":{"opening":{"proposed":42,"cancelled":0,"released":42,"added_wait_on_release_ms":{"n":42,"min":0.0,"p50":0.0,"p95":0.0,"max":0.0}},"requested_blue":{"proposed":25,"cancelled":0,"released":25,"added_wait_on_release_ms":{"n":25,"min":0.0,"p50":0.0,"p95":0.0,"max":0.0}},"superseded_blue":{"proposed":13,"cancelled":0,"released":13,"added_wait_on_release_ms":{"n":13,"min":0.0,"p50":0.0,"p95":0.0,"max":0.0}}},"timing":[{"audio_availability_shift_ms":0,"superseded_cancelled":13,"requested_cancelled":9,"requested_release_p50_ms":206.53},{"audio_availability_shift_ms":40,"superseded_cancelled":13,"requested_cancelled":9,"requested_release_p50_ms":200.81},{"audio_availability_shift_ms":80,"superseded_cancelled":13,"requested_cancelled":9,"requested_release_p50_ms":200.81},{"audio_availability_shift_ms":120,"superseded_cancelled":11,"requested_cancelled":9,"requested_release_p50_ms":200.81},{"audio_availability_shift_ms":160,"superseded_cancelled":10,"requested_cancelled":8,"requested_release_p50_ms":198.37},{"audio_availability_shift_ms":240,"superseded_cancelled":9,"requested_cancelled":6,"requested_release_p50_ms":198.37},{"audio_availability_shift_ms":320,"superseded_cancelled":6,"requested_cancelled":3,"requested_release_p50_ms":98.91}],"speech":{"paired":256,"glint":{"closed":155,"timely":101,"under_300":0,"median_ms":450.56},"stock":{"closed":254,"timely":3,"under_300":0,"median_ms":890.47},"both":153,"glint_only":2,"stock_only":101,"median_stock_minus_glint_ms_on_both":480.0,"earliest_end_projection":{"closed":256,"timely":101,"under_300":0,"median_ms":520.84}}},"work":[["calc",5,20.0,1],["impress",4,0.0,0]],"desktop":{"n":9,"mean":11.111,"credit":1,"timeouts":7,"active":7},"games":{"First attempt":{"rows":[["Cups",0,0],["Penguin",55,39],["That",133,0],["Chorus",0,0],["Foley",0,0],["Stop",52,0],["Studio",37,0],["Courier",null,0],["Festival",0,0],["Duet",null,0],["Desk",40,50],["Mask",null,0],["Robot",null,0]],"n":9,"above":4,"assists":1}},"variants":[["hybrid",1280,80,547.55],["hybrid",1920,109,736.3],["int4",1280,83,477.04],["int4",1920,116,650.31]]};
 const id=x=>document.getElementById(x);
 const fmt=x=>x.toLocaleString("en-US");
 const ms=n=>fmt(Math.round(n))+" ms";
@@ -144,6 +164,34 @@ for(const b of document.querySelectorAll("nav button")){
   for(const item of document.querySelectorAll("nav button"))item.setAttribute("aria-pressed",String(item===b));
  };
 }
+const replay=facts.controller;
+const shift=id("shift");
+for(const [i,row] of replay.timing.entries())shift.add(new Option(ms(row.audio_availability_shift_ms),i));
+const stat=(value,caption)=>"<div><strong>"+value+"</strong><small>"+caption+"</small></div>";
+function replayChart(){
+ const speech=id("simulation").value==="ends";
+ id("clockChoice").hidden=speech;
+ id("endLegend").hidden=!speech;
+ if(speech){
+  const {glint,stock,earliest_end_projection:projection,paired:n}=replay.speech;
+  id("simulationHint").textContent="End signals from the same "+n+" recorded commands. Times show the median audio needed after speech among turns that closed.";
+  id("controlBars").innerHTML=[["Glint",glint],["Original Neo",stock],["Earliest end · projection",projection]].map(([label,v])=>
+    bar(label,ms(v.median_ms),v.closed+" / "+n,[100*v.timely/n,100*(v.closed-v.timely)/n])).join("");
+  id("pressTime").innerHTML=stat(replay.speech.stock_only,"Closed only by original Neo")+stat(replay.speech.glint_only,"Closed only by Glint");
+  id("controlNote").textContent="The projection takes the earlier recorded end. Live speech, pauses and interruptions could change it. Neither detector closed a command within 300 ms.";
+  return;
+ }
+ const row=replay.timing[shift.selectedIndex], b=replay.baseline;
+ const {opening,requested_blue:wanted,superseded_blue:obsolete}=replay.current;
+ const compare=(label,k,count,color)=>bar(label,b[k].cancelled+" before",count+" / "+b[k].proposed,[100*count/b[k].proposed],null,[color]);
+ id("simulationHint").textContent="We replayed 80 clicks the old controller sent. Before a follow-up, the new controller checks audio already received for an interruption.";
+ id("controlBars").innerHTML=compare("Obsolete clicks stopped","superseded_blue",row.superseded_cancelled,colors[0])+compare("Wanted clicks held back","requested_blue",row.requested_cancelled,colors[1]);
+ const sent=wanted.proposed-row.requested_cancelled;
+ id("pressTime").innerHTML=stat("+"+ms(opening.added_wait_on_release_ms.p50),"Median wait added to "+opening.released+" opening clicks")+stat("+"+ms(row.requested_release_p50_ms),"Median wait added to "+sent+" wanted follow-ups that went through");
+ id("controlNote").textContent="Each proposal is replayed separately. With this delay, "+(obsolete.proposed-row.superseded_cancelled)+" of "+obsolete.proposed+" obsolete clicks get through. The recordings cannot show whether a held task would resume.";
+}
+id("simulation").onchange=shift.onchange=replayChart;
+replayChart();
 const chooser=id("subset");
 for(const option of Object.keys(facts.clicks))chooser.add(new Option(option,option));
 chooser.add(new Option("Resolution & INT4","paired"));

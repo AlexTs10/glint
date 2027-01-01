@@ -2,6 +2,8 @@
 
 December 31, 2026 · English synthetic speech · generated Mac screen · no desktop events posted
 
+The later [controller replay](evaluation/controller.md) compares interruption handling on saved events. The results below describe the earlier live model and its training study.
+
 ## What worked in real time
 
 In the [WebSocket replay](hybrid-replay.json), Neo clicked inside the blue button, received a simulated green result screen and ended the task. The first click arrived **1.44 seconds** after the labeled end of speech. In a separate trial the model cancelled a pending action **1.02 seconds** after the interruption audio started. It rejected a Spotlight shortcut and missed the end of a color question, so the question timed out after ten seconds. These four trials ran on GPU loopback and exclude the Mac network path.

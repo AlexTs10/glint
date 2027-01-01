@@ -1,0 +1,158 @@
+{
+  "scope": "CPU-only synthetic replay of individual pinned feedback functions with two repeated posts. No model or GUI.",
+  "revision": "aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a",
+  "files_sha256": {
+    "live_server.py": "59d9ba9bbb909cce89d20c661968d5ba1546acd20bfaf968faa8a76ffa304583",
+    "hot_harness_policy.py": "11ce8bb5b1acb1c8e5f61edf8fc50c2adb1f0119a7fb8e589c4733fa1dbf2929"
+  },
+  "frame_size": [
+    1280,
+    800
+  ],
+  "rows": [
+    {
+      "input": "left_click",
+      "changed_pixels": 0,
+      "upstream": [
+        "unchanged",
+        "repeated"
+      ],
+      "drive": [
+        "unchanged",
+        "repeated"
+      ]
+    },
+    {
+      "input": "left_click",
+      "changed_pixels": 32,
+      "upstream": [
+        "unchanged",
+        "repeated"
+      ],
+      "drive": [
+        "unchanged",
+        "repeated"
+      ]
+    },
+    {
+      "input": "left_click",
+      "changed_pixels": 400,
+      "upstream": [
+        "none",
+        "repeated"
+      ],
+      "drive": [
+        "posted",
+        "repeated"
+      ]
+    },
+    {
+      "input": "left_click",
+      "changed_pixels": 1200,
+      "upstream": [
+        "none",
+        "none"
+      ],
+      "drive": [
+        "posted",
+        "posted"
+      ]
+    },
+    {
+      "input": "key",
+      "changed_pixels": 0,
+      "upstream": [
+        "unchanged",
+        "repeated"
+      ],
+      "drive": [
+        "unchanged",
+        "repeated"
+      ]
+    },
+    {
+      "input": "key",
+      "changed_pixels": 32,
+      "upstream": [
+        "unchanged",
+        "repeated"
+      ],
+      "drive": [
+        "unchanged",
+        "repeated"
+      ]
+    },
+    {
+      "input": "key",
+      "changed_pixels": 400,
+      "upstream": [
+        "none",
+        "repeated"
+      ],
+      "drive": [
+        "posted",
+        "repeated"
+      ]
+    },
+    {
+      "input": "key",
+      "changed_pixels": 1200,
+      "upstream": [
+        "none",
+        "none"
+      ],
+      "drive": [
+        "posted",
+        "posted"
+      ]
+    },
+    {
+      "input": "type",
+      "changed_pixels": 0,
+      "upstream": [
+        "unchanged",
+        "repeated"
+      ],
+      "drive": [
+        "unchanged",
+        "repeated"
+      ]
+    },
+    {
+      "input": "type",
+      "changed_pixels": 32,
+      "upstream": [
+        "none",
+        "repeated"
+      ],
+      "drive": [
+        "posted",
+        "repeated"
+      ]
+    },
+    {
+      "input": "type",
+      "changed_pixels": 400,
+      "upstream": [
+        "none",
+        "none"
+      ],
+      "drive": [
+        "posted",
+        "posted"
+      ]
+    },
+    {
+      "input": "type",
+      "changed_pixels": 1200,
+      "upstream": [
+        "none",
+        "none"
+      ],
+      "drive": [
+        "posted",
+        "posted"
+      ]
+    }
+  ]
+}

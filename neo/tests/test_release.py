@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 
 from neo_drive import training
+from neo_drive.backend import Request
 from neo_drive.fixtures import CASES
 from neo_drive.native import Engine
-from neo_drive.session import Request
 from neo_drive.study import matches, timing
 
 

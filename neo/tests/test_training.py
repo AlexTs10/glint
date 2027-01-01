@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from neo_drive.heads import Heads
 from neo_drive.native import Hearing, cache_hearing_experts
 from neo_drive.protocol import LOOKAHEAD, STRIDE
 from neo_drive.training import apply_keys, fit_keys, install, load, save
@@ -16,7 +17,9 @@ from neo_drive.training import apply_keys, fit_keys, install, load, save
 torch = pytest.importorskip("torch")
 
 
-def test_release_checkpoint_loads_the_native_rows_in_place():
+@pytest.mark.parametrize("speech", ["stock", "glint", "combined"])
+@pytest.mark.parametrize("keyboard", ["stock", "glint"])
+def test_release_checkpoint_loads_the_native_rows_in_place(speech, keyboard):
     checkpoint = Path(__file__).resolve().parents[1] / "checkpoints" / "joint.npz"
     values = load(checkpoint)
     head = torch.nn.Linear(512, 4)
@@ -25,11 +28,23 @@ def test_release_checkpoint_loads_the_native_rows_in_place():
         bridges=SimpleNamespace(duplex_head=SimpleNamespace(duplex_4way_head=head)),
         engine=SimpleNamespace(vocab_offset=0, lm_head_local=readout),
     )
-    install(harness, checkpoint)
-    assert torch.equal(head.weight, torch.from_numpy(values["weight"]))
-    assert torch.equal(head.bias, torch.from_numpy(values["bias"]))
-    assert torch.equal(harness.drive_busy_bias, torch.from_numpy(values["busy"]))
-    assert torch.equal(readout[values["ids"]], torch.from_numpy(values["delta"]).bfloat16())
+    original = head.weight.detach().clone(), head.bias.detach().clone()
+    install(harness, checkpoint, heads=Heads(speech, keyboard))
+    if speech == "combined":
+        assert all(torch.equal(a, b) for a, b in zip(harness.drive_endpoint, original, strict=True))
+    else:
+        assert not hasattr(harness, "drive_endpoint")
+    if speech != "stock":
+        assert torch.equal(head.weight, torch.from_numpy(values["weight"]))
+        assert torch.equal(head.bias, torch.from_numpy(values["bias"]))
+        assert torch.equal(harness.drive_busy_bias, torch.from_numpy(values["busy"]))
+    else:
+        assert torch.equal(head.weight, original[0]) and torch.equal(head.bias, original[1])
+        assert not hasattr(harness, "drive_busy_bias")
+    if keyboard == "glint":
+        assert torch.equal(readout[values["ids"]], torch.from_numpy(values["delta"]).bfloat16())
+    else:
+        assert readout.count_nonzero() == 0
     assert (readout != 0).any(dim=1).sum() <= len(values["ids"])
 
 
@@ -77,7 +92,8 @@ def test_native_shortcut_update_is_sparse_and_finite(tmp_path):
     assert w.count_nonzero() == 0
 
 
-def test_microbatch_preserves_all_frames_and_both_labels(monkeypatch):
+@pytest.mark.parametrize("combined", [False, True])
+def test_microbatch_preserves_all_frames_and_both_labels(monkeypatch, combined):
     class Stations(list):
         pass
 
@@ -93,6 +109,7 @@ def test_microbatch_preserves_all_frames_and_both_labels(monkeypatch):
         features.ac_bypass = data
         return {
             "duplex_logits": torch.tensor([[2.0, 0, 0, 0]]).repeat(n, 1),
+            "duplex_ctx": torch.ones(n, 512),
             "gate_probs": torch.zeros(n),
             "target_prob": torch.ones(n),
             "a_station_feats": features,
@@ -106,6 +123,8 @@ def test_microbatch_preserves_all_frames_and_both_labels(monkeypatch):
         _advance_omni_hearing_hear_stream=evaluate,
         drive_busy_bias=torch.tensor([0.0, 0.0, 0.0, 4.0]),
     )
+    if combined:
+        h.drive_endpoint = torch.zeros(4, 512), torch.tensor([0.0, 3.0, 0.0, 0.0])
     audio = np.repeat(np.arange(1, 74, dtype="<i2"), STRIDE)
     blocks = [
         audio[start : start + STRIDE + LOOKAHEAD].tobytes() for start in range(0, STRIDE * 72, STRIDE)
@@ -114,4 +133,7 @@ def test_microbatch_preserves_all_frames_and_both_labels(monkeypatch):
     signals = [s for index in range(0, len(blocks), 4) for s in stream.batch(blocks[index : index + 4])]
     assert [int(s.features.ac_bypass.item() * 32768) for s in signals] == list(range(1, 73))
     assert all(s.label == "hold" and np.argmax(s.busy_probabilities) == 3 for s in signals)
+    assert all(s.select(opened=False).label == "hold" for s in signals)
+    assert all(s.select(opened=True, busy=True).label == "interrupt" for s in signals)
+    assert all(s.select(opened=True).label == ("end" if combined else "hold") for s in signals)
     assert len(stream.pcm) < 64 * STRIDE * 2

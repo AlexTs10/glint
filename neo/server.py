@@ -7,6 +7,7 @@ from pathlib import Path
 
 import modal
 
+from neo_drive.heads import deployment
 from weights import REV, ROOT, volume
 
 CODE = "aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a"
@@ -70,12 +71,10 @@ image = (
 )
 
 # Only the service gets the reviewed checkpoint. An isolated study starts from stock weights.
-head = os.environ.get("NEO_DUPLEX_HEAD", str(Path(__file__).parent / "checkpoints" / "joint.npz"))
-service_image = image
-if head and head != "stock":
-    service_image = image.add_local_file(head, "/opt/drive-head.npz", copy=True).env(
-        {"NEO_DUPLEX_HEAD": "/opt/drive-head.npz"}
-    )
+head, heads = deployment(os.environ, Path(__file__).parent / "checkpoints" / "joint.npz")
+service_image = image.add_local_file(head, "/opt/drive-head.npz", copy=True).env(
+    {"NEO_DRIVE_CHECKPOINT": "/opt/drive-head.npz", **heads.environment()}
+)
 
 
 def launch(host):

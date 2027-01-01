@@ -35,9 +35,11 @@ def model_port(url):
 
 
 def files():
-    for name in ("__init__", "fixtures", "protocol", "session"):
+    for name in ("__init__", "backend", "controller", "fixtures", "protocol", "session"):
         yield Path(f"neo_drive/{name}.py")
     yield Path("evals/__init__.py")
+    yield Path("evals/hearing/__init__.py")
+    yield Path("evals/hearing/observe.py")
     for name in ("__init__", "__main__", "drive", "office", "prepare", "scoring", "relay"):
         yield Path(f"evals/osworld/{name}.py")
     bundle = ROOT / "bundle"

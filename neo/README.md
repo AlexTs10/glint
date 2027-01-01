@@ -2,7 +2,7 @@
 
 This is Glint’s model-driven desktop experiment. The [pinned Skydive-Neo OSS model](https://github.com/Skywalker-yqz/Skydive-Neo/tree/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a) runs on two H100s. One signed menu-bar app streams microphone audio and the main display to a private WebSocket. The same model decides when you’re speaking, when to interrupt, what to say and which Mac input to request. Replies appear as text. There is no voice synthesis or local speech recognizer in this client.
 
-The default combines hybrid INT4/INT8 expert weights with two small updates for turn detection and keyboard shortcuts. Read the [test report and known failures](results/README.md) before trying Drive. A spoken shortcut can still become a wrong input.
+The default combines hybrid INT4/INT8 expert weights with independently selectable updates for turn detection and keyboard shortcuts. The [controller replay](results/evaluation/controller.md) measures interruptions and the cost of waiting for hearing to catch up. Read the [live test report](results/evaluation/README.md) before trying Drive. A spoken shortcut can still become a wrong input.
 
 ## Use it
 
@@ -46,9 +46,12 @@ The build checks both the [source archive](https://github.com/Skywalker-yqz/Skyd
 
 1. The Mac converts every microphone buffer to 16 kHz mono PCM16 and sends 40 ms packets. ScreenCaptureKit captures the main display at up to 1280 pixels on the long edge roughly four times per second. It excludes Neo. Input and screen capture stay independent.
 2. The hearing worker advances the native Qwen3-Omni and CAM++ path in 240 ms steps, with 90 ms of lookahead. If the worker falls behind, it processes up to four steps already in the queue together and returns each decision in order. It publishes the four-way probabilities, end probability and target-speaker probability while the decoder is running. It rebases bounded acoustic caches with overlap to avoid keeping every sample forever.
-3. The four-way head selects hold, end, background or interrupt. An end following speech submits the accumulated encoded features. Repeated isolated ends submit nothing. A model interrupt invalidates pending work immediately. The decoder drains an in-flight computation and discards its result. Rollback uses Neo’s saved state when available. An interrupted first step can require a clean model context.
-4. During speech the server can pre-encode the screen. It reuses that work only for identical JPEG bytes in the same context. The Qwen4 decoder receives the audio features and latest image. A single validated public tool call can request mouse, keyboard, text, wait or observation. A final reply or completion ends the action loop. Only the model’s explicit continuation flag resumes a task after a reply.
-5. The client acknowledges a posted input, observation or failure. It captures a new frame **after** the acknowledgement before the next step. A posted event only proves delivery to the OS. The model inspects the image to decide what happened.
+3. The four-way head selects hold, end, background or interrupt. An end following speech submits the accumulated encoded features. Repeated isolated ends submit nothing. A model interrupt cancels pending work immediately. The controller keeps the active goal, latest instruction and last receipt in memory. An unfinished audio turn that reaches the context limit is discarded without executing its tail.
+4. During speech the server can pre-encode the screen. It reuses that work only for identical JPEG bytes in the same context. The decoder receives the audio features and latest image. Each response can request one validated input, ask a question, answer or finish. Neo retains interrupted instructions and receives a delivery status for any superseded action. A question waits for the user. An explicit continuation after a reply needs an existing task and a fresh frame. A final reply or completion ends the loop.
+5. Before dispatching an autonomous input, the controller waits for decisions on the complete audio blocks already received when decoding finished. A new interruption can invalidate that proposal. A direct response to speech, observation or release of a held key or button can go out immediately.
+6. The client acknowledges a posted input, observation or failure. It captures a new frame **after** the acknowledgement before the next step. Posting only proves delivery to the OS. Neo compares the pixels and receives a short observation when an input, including a repeated one, produces little visible change.
+
+The [backend interface](neo_drive/backend.py) keeps model-specific features opaque to the [controller](neo_drive/controller.py). Supply a factory to `neo_drive.web.application` to replace the inference backend without changing the Mac client. Each connection owns its task history. The [recorded backend](evals/controller/replay.py) exercises the same scheduling and validation path on CPU. There is no cross-session task recovery.
 
 The versioned [protocol](neo_drive/protocol.py) uses a WebSocket at `/v1/drive`. A binary audio message contains `A`, a big-endian UInt64 sequence and little-endian PCM. A frame contains `F`, its own UInt64 sequence, the UInt64 ID of the last acknowledged action, and a JPEG. An identical recapture can use a 17-byte `R` reference in the same frame sequence. An acknowledgement always invalidates this cache. Sequences start at one. Results include the action ID, frame ID, epoch and status. Cancellation advances the epoch. Invalid sequences, excessive backlog, failed capture, expired sessions and lost connections stop the stream.
 
@@ -75,4 +78,16 @@ Set `--seconds` to cap one GPU reservation including startup. Each invocation ha
 
 The [training code](neo_drive/training.py) updates the native four-way readout on frozen 512-dimensional hearing features. One learned bias vector gives it the session’s busy state. A second experiment teacher-forces correct key arrays and fits sparse changes to the corresponding existing Qwen output rows. No secondary runtime classifier or per-command substitutions are added. Training and evaluation speakers are disjoint. The data are synthetic, so a good outcome here does not establish reliability on real microphones, accents or overlapping voices.
 
-The service loads [joint.npz](checkpoints/joint.npz) by default. To use only the speech update, deploy with `NEO_DUPLEX_HEAD=checkpoints/duplex.npz uv run modal deploy server.py::app`. Use `NEO_DUPLEX_HEAD=stock` to disable both updates. A fresh study always starts with the original weights. The experimental expanded hearing cache stays off in the service because it failed a probability comparison.
+## Select speech and keyboard updates
+
+The service reads the two sets of rows independently from [joint.npz](checkpoints/joint.npz). Select each at build time. An authenticated health response reports `speech_head` and `keyboard_head`. Changing the source or a local variable leaves the deployed service untouched.
+
+| Setting | Effect |
+| --- | --- |
+| `NEO_SPEECH_HEAD=stock` | Original four-way speech baseline with the original weights and no busy bias |
+| `NEO_SPEECH_HEAD=glint` | Trained four-way readout and busy bias, the existing service default |
+| `NEO_SPEECH_HEAD=combined` | Experimental. Glint opens a turn and handles interruptions. Once open, either readout can end the turn. An interruption takes priority. Both use the same acoustic features. |
+| `NEO_KEYBOARD_HEAD=stock` | Leave all vocabulary rows at their original values |
+| `NEO_KEYBOARD_HEAD=glint` | Apply the 12 shortcut rows, the existing service default |
+
+Use `NEO_SPEECH_HEAD=stock NEO_KEYBOARD_HEAD=glint` for the speech baseline with the keyboard fix. The original speech layer missed every timely interruption in the [earlier continuous test](results/README.md). The combined readout still needs a streaming check, particularly for pauses. The legacy `NEO_DUPLEX_HEAD` file setting keeps its previous behavior and cannot be mixed with these switches. A fresh training study always starts with the original weights.

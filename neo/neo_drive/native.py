@@ -46,6 +46,14 @@ class DriveMixin:
         args = parsed.get("arguments") or {}
         reply = parsed.get("tool_name") == "reply" or not parsed.get("has_tool_call")
         resume = reply and args.get("continue_previous_task") is True
+        kind = parsed.get("action_type") or args.get("action")
+        # Preserve upstream's visual comparison, without its automatic reply nudges.
+        d_sess._last_cu_action_desc = (
+            self._format_concise_cu_call(kind, args)
+            if not reply and kind and kind not in ("terminate", "call_user", "screenshot", "wait")
+            else ""
+        )
+        d_sess._has_unfinished_gui_task = resume if reply else kind != "terminate"
         d_sess._last_tool_was_reply = reply
         d_sess._last_reply_continue = resume
         d_sess._last_autonomous_nudge = False
@@ -59,8 +67,22 @@ class DriveMixin:
     def _build_unchanged_screen_suffix(self, d_sess, curr_u8):
         if not self.outcome:
             return [], ""
-        # Report only what the executor observed. The image is the evidence of success.
-        return self._tok_dt("\nmacOS input status: " + self.outcome), ""
+        note = "\nmacOS input status: " + self.outcome
+        if self.outcome == "posted":
+            # Use Neo's pixel comparison. Only report the observation. In particular
+            # don't echo typed text, declare failure, or prescribe a replacement click.
+            _, change = super()._build_unchanged_screen_suffix(d_sess, curr_u8)
+            if change:
+                repeated = getattr(d_sess, "_cu_repeat_streak", 0) > 1
+                note += (
+                    ". Repeating this input produced no visible screen change."
+                    if repeated
+                    else ". The screen did not change visibly."
+                )
+        else:
+            d_sess._prev_cu_action_for_streak = ""
+            d_sess._cu_repeat_streak = 0
+        return self._tok_dt(note), ""
 
 
 class Hearing:
@@ -123,14 +145,20 @@ class Hearing:
             # Copy once per station and batch, so frames never pin the growing history.
             stations = [tuple(x[-count:].clone() for x in layer) for layer in full]
             bypass = full.ac_bypass[-count:].clone()
-            readings = torch.cat(
-                [normal, busy, out["gate_probs"][-count:, None], out["target_prob"][-count:, None]], dim=1
-            ).tolist()
+            scores = [normal, busy, out["gate_probs"][-count:, None], out["target_prob"][-count:, None]]
+            if hasattr(h, "drive_endpoint"):
+                stock = torch.nn.functional.linear(out["duplex_ctx"][-count:], *h.drive_endpoint)
+                scores.append(torch.softmax(stock.float(), dim=-1))
+            readings = torch.cat(scores, dim=1).tolist()
             signals = []
             for i, row in enumerate(readings):
                 features = AudioStationFeatsList([tuple(x[i : i + 1] for x in layer) for layer in stations])
                 features.ac_bypass = bypass[i : i + 1]
-                signals.append(Signal(tuple(row[:4]), row[8], row[9], features, tuple(row[4:8])))
+                signals.append(
+                    Signal(
+                        tuple(row[:4]), row[8], row[9], features, tuple(row[4:8]), tuple(row[10:]) or None
+                    )
+                )
             return signals
 
 
@@ -143,6 +171,7 @@ class Engine:
         self.decode_lock = threading.Lock()
         self.closed = False
         self.prepared = None
+        self.previous_kind = None
 
     def hear(self, blocks):
         with self.hear_lock:
@@ -182,30 +211,46 @@ class Engine:
         h = self.h
         image = frame.image()
         session = h.active_session
-        if (
-            session is not None
-            and rollback
-            and not h._rollback_unexecuted_gui_step(session, session.step_count)
-        ):
-            # The OSS engine has no snapshot before turn one.
-            h.active_session = None
+        outcome = job.outcome
+        if session is not None and rollback:
+            if self.previous_kind and job.interrupted in ("withheld", "unconfirmed") and job.task:
+                # Rolling back a voice step removes the user's instruction too.
+                # Keep that turn in context and tell Neo what actually reached the client.
+                if self.previous_kind != "action":
+                    outcome = "interrupted. The preceding response was not delivered."
+                elif job.interrupted == "unconfirmed":
+                    outcome = "interrupted after dispatch. Delivery is unknown. Check the screen."
+                else:
+                    outcome = "cancelled before dispatch. The proposed input was not executed."
+            elif not h._rollback_unexecuted_gui_step(session, session.step_count):
+                # A malformed first response has no snapshot to restore.
+                h.active_session = None
         self._ensure(image)
         cached, self.prepared = self.prepared, None
-        match = cached is not None and not rollback and not job.outcome and cached.jpeg == frame.jpeg
-        h.outcome = job.outcome
+        match = cached is not None and not rollback and not outcome and cached.jpeg == frame.jpeg
+        h.outcome = outcome
+        self.previous_kind = None
+        voice = job.voice
+        if job.interrupted == "queued":
+            # Two finished turns can arrive before a frame or in one hearing
+            # batch. Give Neo both in order in a single decode, so it never
+            # acts on the first instruction before hearing the correction.
+            voice = job.task.goal + voice
         result = h.step_live(
             session_id=self.sid,
             lang="en",
             screenshot=None if match else image,
             frame_id=str(cached.number if match else frame.number),
-            audio_wav=Encoded(job.voice) if job.voice else None,
+            audio_wav=Encoded(voice) if voice else None,
             temperature=0,
             fast_direct_tool_call=True,
             max_new_tokens=512,
             enable_reply_tool=True,
         )
         h.flush_pending_session_commit(self.sid)
-        return parse_output(result["raw_output"], image.size)
+        decision = parse_output(result["raw_output"], image.size)
+        self.previous_kind = decision.kind
+        return decision
 
     def close(self):
         self.closed = True

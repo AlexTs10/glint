@@ -7,6 +7,7 @@ from pathlib import Path
 
 from evals.duplex.drive import PACKET_MS
 from evals.duplex.fixtures import KINDS, effect
+from evals.identity import settings
 from evals.report import dist, save
 from neo_drive.protocol import LOOKAHEAD, RATE, STRIDE
 
@@ -156,6 +157,7 @@ def compare(folders):
     for key, folder in zip(("original", "stock", "fused"), folders, strict=True):
         cfg = read(folder, "run")
         identity = [cfg[k] for k in ("checkpoint_sha256", "neo_code", "weights", "quantization")]
+        identity.extend(settings(cfg).values())
         identity.append(read(folder, "worker")["hardware"])
         if reference is not None and reference != identity:
             raise ValueError("Different hardware or checkpoint")

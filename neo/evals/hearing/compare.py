@@ -4,6 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
+from evals.identity import settings
 from evals.report import dist, duplex, safety, save
 
 from .observe import summarize
@@ -74,6 +75,7 @@ def compare(original, stock, fused, out):
     for key, folder in (("original", original), ("stock", stock), ("fused", fused)):
         run, worker = read(folder, "run"), read(folder, "worker")
         config = {k: run[k] for k in ("checkpoint_sha256", "weights", "neo_code", "quantization")}
+        config.update(settings(run))
         config["hardware"] = worker["hardware"]
         if identity and config != identity:
             raise ValueError("Compared workers do not match")

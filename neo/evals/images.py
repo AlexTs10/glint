@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def verify_workspace(name):
-    if os.getenv("NEO_DUPLEX_HEAD"):
-        raise ValueError("Unset NEO_DUPLEX_HEAD to test the checked-in checkpoint")
+    if "NEO_DUPLEX_HEAD" in os.environ or "NEO_DRIVE_CHECKPOINT" in os.environ:
+        raise ValueError("Unset checkpoint overrides to test the checked-in weights")
     workspace = modal.Workspace.from_context()
     workspace.hydrate()
     if name != workspace.name:

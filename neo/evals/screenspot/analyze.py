@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from evals.hearing import readouts
+from evals.identity import settings
 
 from .paired import EDGES, N
 from .prepare import annotations
@@ -168,6 +169,7 @@ def load_run(folder):
     return {
         "hardware": worker["hardware"],
         "media_sha256": status["media_sha256"],
+        **settings(run),
         **{k: run[k] for k in ("checkpoint_sha256", "weights", "neo_code", "quantization")},
     }, status
 

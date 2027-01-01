@@ -51,6 +51,10 @@ def compare(root):
             sys.modules.pop(Path(name).stem, None)
         with patch.object(sys, "path", [str(server), *sys.path]):
             native = importlib.import_module("live_server").LiveHarness
+
+            class Drive(DriveMixin, native):
+                pass
+
             for kind in ("left_click", "key", "type"):
                 for changed in (0, 32, 400, 1200):
                     rows.append(
@@ -58,7 +62,7 @@ def compare(root):
                             "input": kind,
                             "changed_pixels": changed,
                             "upstream": probe(object.__new__(native), kind, changed),
-                            "drive": probe(DriveMixin(), kind, changed),
+                            "drive": probe(object.__new__(Drive), kind, changed),
                         }
                     )
         if any(stub.mock_calls for stub in stubs.values()):
@@ -100,12 +104,12 @@ def probe(instance, kind, changes):
         note, _ = instance._build_unchanged_screen_suffix(state, after)
         if not note:
             signals.append("none")
-        elif "input status: posted" in note:
-            signals.append("posted")
         elif "Repeating" in note:
             signals.append("repeated")
         elif "screen did not change" in note:
             signals.append("unchanged")
+        elif "input status: posted" in note:
+            signals.append("posted")
         else:
             raise ValueError("Unexpected feedback")
         before = after
@@ -115,6 +119,6 @@ def probe(instance, kind, changes):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("upstream", type=Path)
-    parser.add_argument("--out", type=Path, default=Path("results/evaluation/feedback.json"))
+    parser.add_argument("--out", type=Path, default=Path("results/evaluation/controller-feedback.json"))
     args = parser.parse_args()
     save(args.out, compare(args.upstream))

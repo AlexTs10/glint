@@ -11,9 +11,11 @@ from pathlib import Path
 import modal
 
 import server
+from neo_drive.heads import Heads
 from weights import REV, ROOT, volume
 
 from .arena import TASKS as GAMES
+from .identity import controller_digest
 from .images import PYTHON, apps_image, cpu_image, extra_image, files, suites, verify_workspace
 
 RESULTS = "glint-neo-eval-results"
@@ -105,6 +107,12 @@ def collect(folder, reports):
         print("Collected", name, len(data), flush=True)
 
 
+def active_heads(names):
+    # The paired study measures stock on the same features immediately before
+    # applying the original joint checkpoint. Keep it independent of live defaults.
+    return Heads("glint", "glint") if "paired" in names else server.heads
+
+
 def image_for(names, hearing="stock"):
     image = server.service_image
     if set(names) & {"extra", "extra-controls", "apps", "apps-controls", "apps-smoke"}:
@@ -150,7 +158,7 @@ def image_for(names, hearing="stock"):
         image = image.run_commands(PYTHON + " -m evals.screenspot.native --install")
     if hearing == "fused":
         image = image.run_commands(PYTHON + " -m evals.hearing.live --install")
-    return image
+    return image.env(active_heads(names).environment())
 
 
 def run(args):
@@ -191,11 +199,15 @@ def run(args):
     out = HERE / folder
     out.mkdir(parents=True)
     started = time.time()
+    heads = active_heads(names)
     run_info = {
         "suites": names,
         "limit_s": seconds,
         "quantization": args.quant,
         "hearing": args.hearing,
+        "speech_head": heads.speech,
+        "keyboard_head": heads.keyboard,
+        "drive_sha256": controller_digest(),
         "checkpoint_sha256": hashlib.sha256(Path(server.head).read_bytes()).hexdigest(),
         "neo_code": server.CODE,
         "weights": REV,

@@ -69,6 +69,9 @@ def test_resume_rejects_changed_model_and_mismatched_budget(monkeypatch, tmp_pat
     meta = recover.read(b, "run")
     with pytest.raises(ValueError, match="identity"):
         recover.todo(a, dict(meta, quantization="other"))
+    for changed in ({"speech_head": "stock"}, {"keyboard_head": "stock"}, {"drive_sha256": "new"}):
+        with pytest.raises(ValueError, match="identity"):
+            recover.todo(a, {**meta, **changed})
     with pytest.raises(ValueError, match="H100"):
         recover.todo(a, dict(meta, exact_h100=False))
     raw = recover.read(a, "office")

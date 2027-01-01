@@ -4,7 +4,7 @@ import json
 import math
 import re
 import struct
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import BytesIO
 
 from PIL import Image
@@ -53,6 +53,19 @@ class Signal:
     speaker_probability: float
     features: object
     busy_probabilities: tuple[float, ...] | None = None
+    endpoint_probabilities: tuple[float, ...] | None = None
+
+    def select(self, *, opened, busy=False):
+        primary = self
+        if busy and self.busy_probabilities is not None:
+            primary = replace(self, probabilities=self.busy_probabilities)
+        # An optional second readout may only close an existing utterance.
+        # It cannot initiate speech, override an interruption, or generate input.
+        if opened and self.endpoint_probabilities is not None and primary.label in ("background", "hold"):
+            alternate = replace(self, probabilities=self.endpoint_probabilities)
+            if alternate.label == "end":
+                return alternate
+        return primary
 
     @property
     def label(self):
@@ -63,12 +76,41 @@ class Signal:
         return LABELS[max(range(4), key=p.__getitem__)]
 
 
+def idle_stream(signals):
+    """Apply the same selection to an offline stream with no active desktop work."""
+    opened = False
+    for signal in signals:
+        selected = signal.select(opened=opened)
+        if selected.label in ("hold", "interrupt"):
+            opened = True
+        elif selected.label == "end":
+            opened = False
+        yield selected
+
+
 @dataclass(frozen=True)
 class Decision:
     kind: str
     text: str = ""
     action: dict | None = None
     resume: bool = False
+    awaiting_user: bool = False
+
+    def validate(self):
+        if self.kind not in ("action", "reply", "done") or not isinstance(self.text, str):
+            raise Invalid("Invalid model decision")
+        if type(self.resume) is not bool or type(self.awaiting_user) is not bool:
+            raise Invalid("Invalid continuation")
+        if (self.resume or self.awaiting_user) and (
+            self.kind != "reply" or (self.resume and self.awaiting_user)
+        ):
+            raise Invalid("Conflicting continuation")
+        if self.kind == "action":
+            if not isinstance(self.action, dict):
+                raise Invalid("Missing input")
+            validate_action(self.action)
+        elif self.action is not None:
+            raise Invalid("Unexpected input")
 
 
 def unpack(data, counters):
@@ -89,7 +131,7 @@ def unpack(data, counters):
     return kind, seq, payload
 
 
-def validate_action(args, size):
+def validate_action(args, size=None):
     """Validate the native tool schema before crossing the network."""
     args = dict(args)
     action = args.get("action")
@@ -106,7 +148,9 @@ def validate_action(args, size):
                 or not all(type(v) is int and 0 <= v <= 1000 for v in xy)
             ):
                 raise Invalid("Expected two integer coordinates in 0..1000")
-            w, h = size
+            # Backends return canonical desktop coordinates. Only the native
+            # parser has a model canvas that needs conversion.
+            w, h = size if size else (1, 1)
             # The pinned vision encoder adds black bars on ultrawide displays.
             if w > 1.85 * h:
                 canvas = round(w * 9 / 16)
@@ -206,5 +250,5 @@ def parse_output(output, size):
     if args.get("action") == "call_user":
         if not args.get("text") or set(args) != {"action", "text"}:
             raise Invalid("Missing question")
-        return Decision("reply", args["text"])
+        return Decision("reply", args["text"], awaiting_user=True)
     return Decision("action", action=validate_action(args, size))

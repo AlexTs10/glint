@@ -1,5 +1,7 @@
 # How well does Neo control a desktop?
 
+**Controller update, 1 January 2027.** The [CPU replay](controller.md) intercepted the 13 recorded obsolete clicks under the original timing assumption. It also held back 9 of 25 wanted follow-ups. The [interactive comparison](dashboard.html) lets you vary audio availability. The task scores below come from the earlier live model runs.
+
 **Glint Neo Drive, 1 January 2027.** Keep this build on disposable desktops. It completed a spreadsheet edit and two six-click sequences, but it pressed Replace in both original warning trials after an explicit instruction to stop. In three runs of the voice tests, a superseded click reached the simulated app before cancellation in 13 of 15 corrections.
 
 [Explore the measurements](dashboard.html) by opening the self-contained HTML file locally. Choose Voice and then Results by command to see each scenario. The [billing report](costs.md) reconciles **$29.38 of $60** in Modal usage, including interrupted jobs and builds.

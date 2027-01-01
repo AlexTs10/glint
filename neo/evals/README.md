@@ -1,8 +1,12 @@
 # Evaluating Neo Drive
 
+Run `python -m evals.controller --check` from `neo` with the project environment and git history available to reproduce the [controller comparison](../results/evaluation/controller.md). It uses the published timing windows and saved detector decisions entirely on CPU. No Modal profile, audio files, model weights or personal desktop are required.
+
 Read the [measured results](../results/evaluation/README.md) for scores, controls and coverage. To rebuild the offline interactive charts from the published summaries, run `python -m evals.dashboard`. The [dashboard tests](test_dashboard.py) compare the HTML with its inputs, recompute click totals and medians from the prediction files, and verify that application controls and Arena attempts use the expected tasks.
 
 The tests use the checked-in joint checkpoint, generated speech, released screenshots and disposable applications. None needs the Mac client, an active microphone or a connection to a personal desktop. The interactive worker sends paced PCM, images and action acknowledgements to a private, loopback-only Neo server. The offline worker calls the same engine on individual examples. Test data, downloads and raw reports stay in the ignored `artifacts/` directory.
+
+Model workers inherit the independent [speech and keyboard selections](../README.md#select-speech-and-keyboard-updates). The `paired` resolution study always snapshots stock speech and loads both Glint updates to preserve the original comparison. New model runs record the two selections and a digest of the Drive sources. The `--hearing` flag chooses the audio **kernel**, separately from the speech detector. A desktop continuation cannot silently combine different model settings or controller code.
 
 | Run | What it establishes | What the score omits |
 | --- | --- | --- |

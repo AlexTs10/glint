@@ -15,7 +15,7 @@ def prepare(harness, host):
     if (
         host != "127.0.0.1"
         or not os.getenv("EVAL_OUT")
-        or not os.getenv("NEO_DUPLEX_HEAD")
+        or not os.getenv("NEO_DRIVE_CHECKPOINT")
         or os.getenv("NEO_STUDY_DIR")
         or os.getenv("NEO_EVALUATE_OFFLINE")
     ):

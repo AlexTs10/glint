@@ -243,3 +243,138 @@ async def test_exact_repeat_can_never_substitute_for_post_action_capture():
         await ws.receive(timeout=2)
         assert ws.closed
         assert len(engine.calls) == 1
+
+
+def result(event, status="posted"):
+    return {"type": "result", "status": status, **{k: event[k] for k in ("epoch", "id", "frame")}}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("resume", [False, True])
+async def test_interruption_has_priority_over_an_autonomous_click_and_only_the_model_resumes(resume):
+    class Overlap(Fake):
+        def __init__(self):
+            super().__init__(["hold", "end", "interrupt", "end", "background", "background"], block=True)
+            self.late_audio = threading.Event()
+            self.proposal = threading.Event()
+
+        def _hear(self, block):
+            if len(self.blocks) == 2:
+                self.late_audio.set()
+                if not self.release.wait(timeout=4):
+                    raise TimeoutError("audio fixture")
+            return super()._hear(block)
+
+        def decode(self, frame, job, rollback):
+            self.calls.append((frame.number, job, rollback))
+            n = len(self.calls)
+            if n == 1:
+                return Decision("action", action={"action": "left_click", "coordinate": [200, 300]})
+            if n == 2:
+                self.proposal.set()
+                return Decision("action", action={"action": "left_click", "coordinate": [700, 300]})
+            if n == 3:
+                return Decision("reply", "Answer" if resume else "Stopped", resume=resume)
+            return Decision("done", "Complete")
+
+    engine = Overlap()
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await samples(ws, 3)
+        opening = await until(ws, "action")
+        await samples(ws, 1, 4)
+        assert await asyncio.to_thread(engine.late_audio.wait, 1)
+        await ws.send_json(result(opening))
+        await frame(ws, 2, opening["id"])
+        await until(ws, "working")
+        assert await asyncio.to_thread(engine.proposal.wait, 1)
+        engine.release.set()
+        assert (await ws.receive_json(timeout=3))["type"] == "cancel"
+        await until(ws, "signal")
+        await samples(ws, 1, 5)
+        reply = await until(ws, "reply")
+        assert reply["resume"] == resume and reply["epoch"] == 1
+        assert engine.calls[2][1].outcome == "posted"
+        assert engine.calls[2][1].task.goal == (1, 2) and engine.calls[2][2]
+        await samples(ws, 1, 6)
+        assert (await ws.receive_json(timeout=3))["type"] == "signal"
+        assert len(engine.calls) == 3
+        await frame(ws, 3, opening["id"])
+        if resume:
+            await until(ws, "done")
+            number, job, rollback = engine.calls[-1]
+            assert number == 3 and not job.voice and not rollback
+            assert job.task.last_action == opening["action"] and job.task.steps == 1
+        await samples(ws, 1, 7)
+        assert (await ws.receive_json(timeout=3))["type"] == "signal"
+        assert len(engine.calls) == (4 if resume else 3)
+
+
+@pytest.mark.asyncio
+async def test_receipt_crossing_new_decode_reobserves_without_replaying_input():
+    class Crossed(Fake):
+        def decode(self, frame, job, rollback):
+            self.calls.append((frame.number, job, rollback))
+            if len(self.calls) == 2:
+                self.entered.set()
+                assert self.release.wait(timeout=5)
+            if len(self.calls) == 3:
+                return Decision("done", "Corrected")
+            return Decision("action", action={"action": "screenshot"})
+
+    engine = Crossed(["hold", "end", "interrupt", "end"], block=True)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await samples(ws, 3)
+        action = await until(ws, "action")
+        await samples(ws, 2, 4)
+        assert (await until(ws, "cancel"))["epoch"] == 1
+        await frame(ws, 2)
+        await until(ws, "working")
+        assert await asyncio.to_thread(engine.entered.wait, 1)
+        await ws.send_json(result(action))
+        assert (await until(ws, "cancel"))["epoch"] == 2
+        engine.release.set()
+        await frame(ws, 3, 1)
+        assert (await ws.receive_json(timeout=3))["type"] == "working"
+        assert (await ws.receive_json(timeout=3))["type"] == "done"
+        assert [idx for idx, _, _ in engine.calls] == [1, 2, 3]
+        assert engine.calls[-1][1].voice == engine.calls[1][1].voice == (3, 4)
+        assert engine.calls[-1][1].outcome == "posted" and engine.calls[-1][2]
+
+
+@pytest.mark.asyncio
+async def test_alternate_backend_invalid_step_is_rejected_before_it_crosses_the_wire():
+    class Foreign(Fake):
+        def decode(self, *_):
+            return Decision("action", action={"action": "key", "keys": ["cmd"]})
+
+    engine = Foreign(["hold", "end"])
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await samples(ws, 3)
+        await until(ws, "working")
+        assert (await ws.receive_json(timeout=3))["type"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_missed_interruption_end_drops_only_the_fragment_and_keeps_a_paused_task():
+    labels = ["hold", "end", "interrupt"] + ["hold"] * 256 + ["end", "hold", "end"]
+    engine = Fake(labels)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await frame(ws)
+        await samples(ws, 3)
+        opening = await until(ws, "action")
+        await samples(ws, 1, 4)
+        await until(ws, "cancel")
+        await until(ws, "signal")
+        await ws.send_json(result(opening))
+        await frame(ws, 2, 1)
+        for index in range(4, len(labels) + 1):
+            await samples(ws, 1, index + 1)
+            assert (await until(ws, "signal"))["index"] == index
+        done = await until(ws, "done")
+        assert done["epoch"] == 2 and len(engine.calls) == 2
+        newer = engine.calls[-1][1]
+        assert newer.voice == (261, 262)
+        assert newer.task.goal == (1, 2) and newer.task.status == "posted"

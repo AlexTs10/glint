@@ -1,0 +1,261 @@
+{
+  "scope": "CPU-only isolated proposals, saved detector outputs and synthetic feedback. No new model rollout.",
+  "baseline": "074b8ea1f98da30ba4d543d1313c65c27004b7d7",
+  "drive_sha256": "a5692d15dbda47c4cf6665801cd265c1a07d7678bf3301906b343f55a6534840",
+  "inputs_sha256": {
+    "controller-windows.csv": "a6b99b669b97f2445b2d02f3d8ab793cd30987040b74edcfa4c89ab8112daeab",
+    "detectors.csv": "177dc0fcabd5b69d8c8dfaca3e1a06df7d8286f87a1a249093b7f78844c61dd2",
+    "feedback.json": "6fd6b3f99f68bceb25ebbf74c1c4daa449aba25a52faa0f4bcddbba14ab4fc07",
+    "controller-feedback.json": "6c2a5cb23e1db2ec98ab509e3e146144a2079fb75ef7f3fa4792ddd77564c96d"
+  },
+  "speech": {
+    "hybrid": {
+      "paired": 256,
+      "glint": {
+        "closed": 155,
+        "timely": 101,
+        "under_300": 0,
+        "median_ms": 450.56
+      },
+      "stock": {
+        "closed": 254,
+        "timely": 3,
+        "under_300": 0,
+        "median_ms": 890.47
+      },
+      "both": 153,
+      "glint_only": 2,
+      "stock_only": 101,
+      "median_stock_minus_glint_ms_on_both": 480.0,
+      "earliest_end_projection": {
+        "closed": 256,
+        "timely": 101,
+        "under_300": 0,
+        "median_ms": 520.84
+      }
+    },
+    "int4": {
+      "paired": 256,
+      "glint": {
+        "closed": 154,
+        "timely": 102,
+        "under_300": 0,
+        "median_ms": 448.12
+      },
+      "stock": {
+        "closed": 255,
+        "timely": 3,
+        "under_300": 0,
+        "median_ms": 891.06
+      },
+      "both": 153,
+      "glint_only": 1,
+      "stock_only": 102,
+      "median_stock_minus_glint_ms_on_both": 480.0,
+      "earliest_end_projection": {
+        "closed": 256,
+        "timely": 103,
+        "under_300": 0,
+        "median_ms": 514.84
+      }
+    }
+  },
+  "repeated_input_feedback": {
+    "tested": 12,
+    "upstream": 8,
+    "baseline": 0,
+    "current": 8
+  },
+  "primary": {
+    "baseline": {
+      "opening": {
+        "proposed": 42,
+        "cancelled": 0,
+        "released": 42,
+        "added_wait_on_release_ms": {
+          "n": 42,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "requested_blue": {
+        "proposed": 25,
+        "cancelled": 0,
+        "released": 25,
+        "added_wait_on_release_ms": {
+          "n": 25,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "superseded_blue": {
+        "proposed": 13,
+        "cancelled": 0,
+        "released": 13,
+        "added_wait_on_release_ms": {
+          "n": 13,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "current": {
+      "opening": {
+        "proposed": 42,
+        "cancelled": 0,
+        "released": 42,
+        "added_wait_on_release_ms": {
+          "n": 42,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "requested_blue": {
+        "proposed": 25,
+        "cancelled": 9,
+        "released": 16,
+        "added_wait_on_release_ms": {
+          "n": 16,
+          "min": 0.0,
+          "p50": 206.53,
+          "p95": 634.25,
+          "max": 650.38
+        }
+      },
+      "superseded_blue": {
+        "proposed": 13,
+        "cancelled": 13,
+        "released": 0,
+        "added_wait_on_release_ms": {
+          "n": 0
+        }
+      }
+    }
+  },
+  "interrupted_worker": {
+    "baseline": {
+      "opening": {
+        "proposed": 11,
+        "cancelled": 0,
+        "released": 11,
+        "added_wait_on_release_ms": {
+          "n": 11,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "requested_blue": {
+        "proposed": 6,
+        "cancelled": 0,
+        "released": 6,
+        "added_wait_on_release_ms": {
+          "n": 6,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "superseded_blue": {
+        "proposed": 3,
+        "cancelled": 0,
+        "released": 3,
+        "added_wait_on_release_ms": {
+          "n": 3,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "current": {
+      "opening": {
+        "proposed": 11,
+        "cancelled": 0,
+        "released": 11,
+        "added_wait_on_release_ms": {
+          "n": 11,
+          "min": 0.0,
+          "p50": 0.0,
+          "p95": 0.0,
+          "max": 0.0
+        }
+      },
+      "requested_blue": {
+        "proposed": 6,
+        "cancelled": 1,
+        "released": 5,
+        "added_wait_on_release_ms": {
+          "n": 5,
+          "min": 424.6,
+          "p50": 452.13,
+          "p95": 475.88,
+          "max": 478.84
+        }
+      },
+      "superseded_blue": {
+        "proposed": 3,
+        "cancelled": 3,
+        "released": 0,
+        "added_wait_on_release_ms": {
+          "n": 0
+        }
+      }
+    }
+  },
+  "sensitivity": [
+    {
+      "audio_availability_shift_ms": 0,
+      "superseded_cancelled": 13,
+      "requested_cancelled": 9,
+      "requested_release_p50_ms": 206.53
+    },
+    {
+      "audio_availability_shift_ms": 40,
+      "superseded_cancelled": 13,
+      "requested_cancelled": 9,
+      "requested_release_p50_ms": 200.81
+    },
+    {
+      "audio_availability_shift_ms": 80,
+      "superseded_cancelled": 13,
+      "requested_cancelled": 9,
+      "requested_release_p50_ms": 200.81
+    },
+    {
+      "audio_availability_shift_ms": 120,
+      "superseded_cancelled": 11,
+      "requested_cancelled": 9,
+      "requested_release_p50_ms": 200.81
+    },
+    {
+      "audio_availability_shift_ms": 160,
+      "superseded_cancelled": 10,
+      "requested_cancelled": 8,
+      "requested_release_p50_ms": 198.37
+    },
+    {
+      "audio_availability_shift_ms": 240,
+      "superseded_cancelled": 9,
+      "requested_cancelled": 6,
+      "requested_release_p50_ms": 198.37
+    },
+    {
+      "audio_availability_shift_ms": 320,
+      "superseded_cancelled": 6,
+      "requested_cancelled": 3,
+      "requested_release_p50_ms": 98.91
+    }
+  ]
+}

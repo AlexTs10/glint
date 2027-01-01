@@ -9,9 +9,9 @@ from unittest.mock import patch
 import numpy as np
 
 from . import fixtures, training
+from .backend import Request
 from .native import Engine, Hearing, configure_desktop
 from .protocol import Frame, Invalid
-from .session import Request
 
 OUTPUT = Path(os.environ.get("NEO_STUDY_OUTPUT", "/tmp/neo-results"))
 
@@ -348,15 +348,17 @@ def prepare(h, directory):
                 key_variant = True
     finally:
         h.active_session = None
+    from .heads import Heads
+
     if audio is not None:
-        training.install(h, OUTPUT / "duplex.npz")
+        training.install(h, OUTPUT / "duplex.npz", heads=Heads("glint", "stock"))
     elif comparison.exists():
         params = training.load(comparison)
         if not key_variant:
             params = {k: params[k] for k in ("weight", "bias", "busy")}
         chosen = OUTPUT / "int4-replay-head.npz"
         training.save(chosen, params)
-        training.install(h, chosen)
+        training.install(h, chosen, heads=Heads("glint", "glint" if key_variant else "stock"))
     write(
         quant + "-ready",
         {

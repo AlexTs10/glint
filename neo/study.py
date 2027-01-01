@@ -32,8 +32,11 @@ def main():
         parser.error("Use --gpu for INT4 and a budget of 120 to 1140 seconds")
     workspace = modal.Workspace.from_context()
     workspace.hydrate()
-    if workspace.name != args.workspace or os.environ.get("NEO_DUPLEX_HEAD"):
-        raise ValueError("Check billing workspace and unset NEO_DUPLEX_HEAD")
+    if workspace.name != args.workspace or any(
+        name in os.environ
+        for name in ("NEO_DUPLEX_HEAD", "NEO_DRIVE_CHECKPOINT", "NEO_SPEECH_HEAD", "NEO_KEYBOARD_HEAD")
+    ):
+        raise ValueError("Check billing workspace and unset all Neo head settings")
     rows = load(DATA)
     approved = {"manifest.json", "screen.jpg", "result.jpg", "train.jsonl", "test.jsonl"}
     approved.update(row["wav"] for row in rows)

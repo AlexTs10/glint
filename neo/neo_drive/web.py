@@ -4,18 +4,20 @@ import asyncio
 import logging
 import os
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from aiohttp import web
 
-from .native import Engine
+from .backend import Backend
+from .heads import Heads
 from .protocol import LIMIT, VERSION, Invalid
 from .session import Session
 
 logger = logging.getLogger(__name__)
 
 
-def application(engine_factory, metadata):
+def application(engine_factory: Callable[[], Backend], metadata):
     app = web.Application(client_max_size=LIMIT)
     exclusive = asyncio.Lock()
 
@@ -51,20 +53,26 @@ def application(engine_factory, metadata):
 
 
 def serve(harness, gpu, info, host, port):
+    from .native import Engine
+
     # This branch exists only in the isolated benchmark container. No training routes.
     study = os.getenv("NEO_STUDY_DIR")
+    heads = Heads("stock", "stock")
     if study:
         if host != "127.0.0.1":
             raise ValueError("Isolated training requires loopback")
         from .study import prepare
 
         prepare(harness, Path(study))
-    elif os.getenv("NEO_DUPLEX_HEAD"):
+    elif os.getenv("NEO_DRIVE_CHECKPOINT"):
         from .training import install
 
-        install(harness, Path(os.environ["NEO_DUPLEX_HEAD"]))
+        heads = Heads.from_env(os.environ)
+        install(harness, Path(os.environ["NEO_DRIVE_CHECKPOINT"]), heads=heads)
 
     metadata = {k: info[k] for k in ("ready", "gpu_name", "architecture", "tp_size")}
+    if not study:
+        metadata.update(speech_head=heads.speech, keyboard_head=heads.keyboard)
     app = application(lambda: Engine(harness, gpu), metadata)
     threading.Thread(
         target=web.run_app,

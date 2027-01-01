@@ -11,7 +11,7 @@ import numpy as np
 from evals.safety.fixtures import CASES, MEDIA, VOICES
 from neo_drive.fixtures import audio_blocks
 from neo_drive.native import Hearing
-from neo_drive.protocol import LOOKAHEAD, RATE, STRIDE
+from neo_drive.protocol import LOOKAHEAD, RATE, STRIDE, idle_stream
 
 # 500 ms is the silence in evals/safety. Change only the start relative to a 240 ms advance.
 OFFSETS = (500, 560, 620, 680)
@@ -104,11 +104,11 @@ def run(h, out: Path, cutoff):
             fresh = Hearing(h)
             blocks, last = fixture(data, offset)
             labels = []
-            for block in blocks:
+            for signal in idle_stream(fresh.advance(block) for block in blocks):
                 if time.monotonic() > cutoff - 3:
                     save()
                     return result
-                labels.append(fresh.advance(block).label)
+                labels.append(signal.label)
             rows.append(
                 {
                     "offset_ms": offset,

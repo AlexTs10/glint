@@ -185,10 +185,14 @@ def recover_idle(first, recovery):
 
 
 def identity(run):
+    from evals.identity import settings as drive_settings
+
     settings = json.loads((run / "run.json").read_bytes())
     worker = json.loads((run / "worker.json").read_bytes())
     return tuple(settings[k] for k in ("checkpoint_sha256", "neo_code", "weights", "quantization")) + (
         worker["hardware"],
+        settings.get("hearing", "stock"),
+        *drive_settings(settings).values(),
     )
 
 

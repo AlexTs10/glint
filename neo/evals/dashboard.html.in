@@ -12,7 +12,7 @@
 body{margin:0;color:var(--ink);font:14px/1.45 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums}
 main{max-width:820px;margin:auto}
 button,select,input{font:inherit;color:inherit;cursor:pointer}
-nav{display:flex;gap:clamp(12px,4%,32px);border-bottom:1px solid var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:clamp(12px,4%,32px);border-bottom:1px solid var(--line)}
 button{border:none;background:none;border-bottom:2px solid transparent;padding:8px 0 10px;color:var(--quiet);font-weight:550}
 button[aria-pressed=true]{border-bottom-color:var(--ink);color:inherit}
 select{max-width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--background,Canvas)}
@@ -41,6 +41,11 @@ strong{font-weight:620;font-size:16px}
 .note span{color:var(--quiet)}
 .aim{display:inline-flex;gap:5px;align-items:center}
 .aim:before{content:"";display:inline-block;background:currentColor;width:1.5px;height:12px}
+#simulationHint{margin-bottom:14px}
+#clockChoice{margin:6px 0 15px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+#clockChoice[hidden],#endLegend[hidden]{display:none}
+#pressTime{padding:10px 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#pressTime strong{display:block;font-size:21px;margin-bottom:1px;letter-spacing:-.4px}
 #money{display:flex;align-items:baseline;gap:7px;margin:12px 0}
 #money b{font-size:30px;font-weight:600;letter-spacing:-1px}
 label{display:block;margin:16px 0}
@@ -75,14 +80,29 @@ h2{font-size:15px}
 </style></head>
 <body><main>
 <nav aria-label="Measurement">
-<button data-show="points" aria-pressed="true">Grounding</button>
+<button data-show="recheck" aria-pressed="true">Replay</button>
+<button data-show="points" aria-pressed="false">Grounding</button>
 <button data-show="work" aria-pressed="false">Desktop</button>
 <button data-show="arena" aria-pressed="false">Arena</button>
 <button data-show="speed" aria-pressed="false">Voice</button>
 <button data-show="cost" aria-pressed="false">Cost</button>
 </nav>
 <div id="plots">
-<section id="points" class="active">
+<section id="recheck" class="active">
+<header><h2>Controller replay</h2><select aria-label="Replay metric" id="simulation">
+<option value="clicks">Follow-up clicks</option><option value="ends">Speech endings</option></select></header>
+<p id="simulationHint"></p>
+<label id="clockChoice">Assumed audio delay <select id="shift" aria-label="Assumed audio delay"></select></label>
+<div id="endLegend" class="keys" hidden>
+<span class="key" style="--dot:var(--a)">Within 480 ms</span>
+<span class="key" style="--dot:var(--b)">Later</span>
+<span class="key" style="--dot:var(--wash)">Missed</span>
+</div>
+<div id="controlBars"></div>
+<div id="pressTime"></div>
+<p class="note" id="controlNote" aria-live="polite"></p>
+</section>
+<section id="points">
 <header><h2>ScreenSpot-Pro · clicks on target</h2><select aria-label="ScreenSpot-Pro subset" id="subset"></select></header>
 <div class="pair"><small>One attempt per target</small><small class="aim">60% goal</small></div>
 <div id="clicks" aria-live="polite"></div><p class="note" id="turns"></p>
@@ -144,6 +164,34 @@ for(const b of document.querySelectorAll("nav button")){
   for(const item of document.querySelectorAll("nav button"))item.setAttribute("aria-pressed",String(item===b));
  };
 }
+const replay=facts.controller;
+const shift=id("shift");
+for(const [i,row] of replay.timing.entries())shift.add(new Option(ms(row.audio_availability_shift_ms),i));
+const stat=(value,caption)=>"<div><strong>"+value+"</strong><small>"+caption+"</small></div>";
+function replayChart(){
+ const speech=id("simulation").value==="ends";
+ id("clockChoice").hidden=speech;
+ id("endLegend").hidden=!speech;
+ if(speech){
+  const {glint,stock,earliest_end_projection:projection,paired:n}=replay.speech;
+  id("simulationHint").textContent="End signals from the same "+n+" recorded commands. Times show the median audio needed after speech among turns that closed.";
+  id("controlBars").innerHTML=[["Glint",glint],["Original Neo",stock],["Earliest end · projection",projection]].map(([label,v])=>
+    bar(label,ms(v.median_ms),v.closed+" / "+n,[100*v.timely/n,100*(v.closed-v.timely)/n])).join("");
+  id("pressTime").innerHTML=stat(replay.speech.stock_only,"Closed only by original Neo")+stat(replay.speech.glint_only,"Closed only by Glint");
+  id("controlNote").textContent="The projection takes the earlier recorded end. Live speech, pauses and interruptions could change it. Neither detector closed a command within 300 ms.";
+  return;
+ }
+ const row=replay.timing[shift.selectedIndex], b=replay.baseline;
+ const {opening,requested_blue:wanted,superseded_blue:obsolete}=replay.current;
+ const compare=(label,k,count,color)=>bar(label,b[k].cancelled+" before",count+" / "+b[k].proposed,[100*count/b[k].proposed],null,[color]);
+ id("simulationHint").textContent="We replayed 80 clicks the old controller sent. Before a follow-up, the new controller checks audio already received for an interruption.";
+ id("controlBars").innerHTML=compare("Obsolete clicks stopped","superseded_blue",row.superseded_cancelled,colors[0])+compare("Wanted clicks held back","requested_blue",row.requested_cancelled,colors[1]);
+ const sent=wanted.proposed-row.requested_cancelled;
+ id("pressTime").innerHTML=stat("+"+ms(opening.added_wait_on_release_ms.p50),"Median wait added to "+opening.released+" opening clicks")+stat("+"+ms(row.requested_release_p50_ms),"Median wait added to "+sent+" wanted follow-ups that went through");
+ id("controlNote").textContent="Each proposal is replayed separately. With this delay, "+(obsolete.proposed-row.superseded_cancelled)+" of "+obsolete.proposed+" obsolete clicks get through. The recordings cannot show whether a held task would resume.";
+}
+id("simulation").onchange=shift.onchange=replayChart;
+replayChart();
 const chooser=id("subset");
 for(const option of Object.keys(facts.clicks))chooser.add(new Option(option,option));
 chooser.add(new Option("Resolution & INT4","paired"));

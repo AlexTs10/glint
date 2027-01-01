@@ -6,6 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
 
+from evals.identity import settings
+
 from .prepare import FILES, HISTORICAL, VERIFIED
 from .summary import SIZE, check
 
@@ -19,7 +21,7 @@ def read(path, name):
 
 
 def identity(run):
-    return tuple(run[k] for k in IDENTITY) + (run.get("hearing", "stock"),)
+    return tuple(run[k] for k in IDENTITY) + (run.get("hearing", "stock"), *settings(run).values())
 
 
 def remaining(name, control, result):

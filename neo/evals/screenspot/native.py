@@ -11,10 +11,10 @@ from pathlib import Path
 
 import numpy as np
 
+from neo_drive.backend import Request
 from neo_drive.fixtures import audio_blocks
 from neo_drive.native import Engine, Hearing
-from neo_drive.protocol import LOOKAHEAD, STRIDE, Frame, Invalid, parse_output
-from neo_drive.session import Request
+from neo_drive.protocol import LOOKAHEAD, STRIDE, Frame, Invalid, idle_stream, parse_output
 
 from .prepare import INPUT
 
@@ -87,7 +87,7 @@ def extract(h, data, *, observer=None):
     signals = hearing.batch(list(audio_blocks(padded)))
     if observer:
         observer(h, hearing.state, signals, data)
-    return signals, (0, end + 1)
+    return list(idle_stream(signals)), (0, end + 1)
 
 
 def decode(h, frame, signals, span):
@@ -245,7 +245,7 @@ def start(h, host):
 
 def instrument(src):
     old = "    metadata = {k: info[k]"
-    checkpoint = '        install(harness, Path(os.environ["NEO_DUPLEX_HEAD"]))'
+    checkpoint = '        install(harness, Path(os.environ["NEO_DRIVE_CHECKPOINT"]), heads=heads)'
     if src.count(old) != 1 or src.count(checkpoint) != 1:
         raise ValueError("Unexpected Neo Drive integration")
     src = src.replace(

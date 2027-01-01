@@ -135,16 +135,23 @@ def load(path):
     return values
 
 
-def install(harness, path):
+def install(harness, path, *, heads):
     import torch
 
+    if heads.speech == heads.keyboard == "stock":
+        return
     params = load(path)
+    if heads.keyboard == "glint" and "delta" not in params:
+        raise ValueError("Selected checkpoint has no keyboard update")
     with torch.no_grad():
-        head = harness.bridges.duplex_head.duplex_4way_head
-        head.weight.copy_(torch.from_numpy(params["weight"]))
-        head.bias.copy_(torch.from_numpy(params["bias"]))
-        harness.drive_busy_bias = torch.as_tensor(params["busy"], device=head.weight.device)
-        if "delta" in params:
+        if heads.speech != "stock":
+            head = harness.bridges.duplex_head.duplex_4way_head
+            if heads.speech == "combined":
+                harness.drive_endpoint = head.weight.detach().clone(), head.bias.detach().clone()
+            head.weight.copy_(torch.from_numpy(params["weight"]))
+            head.bias.copy_(torch.from_numpy(params["bias"]))
+            harness.drive_busy_bias = torch.as_tensor(params["busy"], device=head.weight.device)
+        if heads.keyboard == "glint":
             apply_keys(harness, params)
 
 
