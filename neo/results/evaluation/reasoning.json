@@ -1,0 +1,176 @@
+{
+  "scope": "Upper bounds using observed task outcomes and answer keys. No implemented router.",
+  "release_revision": "6dd8fb5b407a11cb9561ce9065ff4ad05b64d587",
+  "cohort": "Isolated OSS 64-task releases and the same IDs in OSS 361",
+  "runs": {
+    "short": {
+      "n": 64,
+      "mean_reward_pct": 44.1588,
+      "numbered_calls": 1826,
+      "sum_call_s": 1137.31,
+      "call_s_on_zero_reward": 744.09,
+      "median_task_call_s": 14.265,
+      "call_seconds_per_reward": 40.242
+    },
+    "standard": {
+      "n": 64,
+      "mean_reward_pct": 43.1508,
+      "numbered_calls": 2386,
+      "sum_call_s": 1710.757,
+      "call_s_on_zero_reward": 1303.497,
+      "median_task_call_s": 15.327,
+      "call_seconds_per_reward": 61.947
+    },
+    "extended": {
+      "n": 64,
+      "mean_reward_pct": 54.0048,
+      "numbered_calls": 2349,
+      "sum_call_s": 27975.594,
+      "call_s_on_zero_reward": 18707.695,
+      "median_task_call_s": 112.608,
+      "call_seconds_per_reward": 809.407
+    }
+  },
+  "matched": [
+    {
+      "runs": [
+        "standard",
+        "extended"
+      ],
+      "first_higher": 4,
+      "second_higher": 10,
+      "equal": 50,
+      "second_minus_first_pp": 10.854,
+      "omit_one_domain_pp_range": [
+        8.529,
+        13.941
+      ],
+      "both_zero": 26,
+      "both_full": 24,
+      "second_recorded_s": {
+        "higher": 2932.475,
+        "equal": 20903.791,
+        "lower": 4139.328
+      },
+      "best_recorded": {
+        "n": 64,
+        "mean_reward_pct": 58.7758,
+        "numbered_calls": 2202,
+        "sum_call_s": 4395.017,
+        "call_s_on_zero_reward": 1056.313,
+        "median_task_call_s": 18.983,
+        "call_seconds_per_reward": 116.838
+      },
+      "second_only_for_strict_wins": {
+        "n": 64,
+        "mean_reward_pct": 58.7758,
+        "numbered_calls": 2258,
+        "sum_call_s": 4397.696,
+        "call_s_on_zero_reward": 1057.96,
+        "median_task_call_s": 18.983,
+        "call_seconds_per_reward": 116.909
+      },
+      "run_both_s": 29686.351
+    },
+    {
+      "runs": [
+        "standard",
+        "short"
+      ],
+      "first_higher": 7,
+      "second_higher": 7,
+      "equal": 50,
+      "second_minus_first_pp": 1.008,
+      "omit_one_domain_pp_range": [
+        -2.377,
+        4.561
+      ],
+      "both_zero": 29,
+      "both_full": 21,
+      "second_recorded_s": {
+        "higher": 81.712,
+        "equal": 910.422,
+        "lower": 145.176
+      },
+      "best_recorded": {
+        "n": 64,
+        "mean_reward_pct": 54.0883,
+        "numbered_calls": 1688,
+        "sum_call_s": 895.967,
+        "call_s_on_zero_reward": 527.606,
+        "median_task_call_s": 11.365,
+        "call_seconds_per_reward": 25.883
+      },
+      "second_only_for_strict_wins": {
+        "n": 64,
+        "mean_reward_pct": 54.0883,
+        "numbered_calls": 2180,
+        "sum_call_s": 1497.585,
+        "call_s_on_zero_reward": 1008.613,
+        "median_task_call_s": 14.599,
+        "call_seconds_per_reward": 43.262
+      },
+      "run_both_s": 2848.067
+    }
+  ],
+  "grounding": {
+    "voice_text": {
+      "variants": [
+        "neo-voice",
+        "neo-text"
+      ],
+      "any_hit": 569,
+      "n": 1581,
+      "percent": 35.99
+    },
+    "all": {
+      "variants": [
+        "neo-voice",
+        "neo-voice-boundary",
+        "neo-text"
+      ],
+      "any_hit": 635,
+      "n": 1581,
+      "percent": 40.16
+    }
+  },
+  "paired": {
+    "fixed": {
+      "variants": [
+        "hybrid-fixed-1280",
+        "hybrid-fixed-1920",
+        "int4-fixed-1280",
+        "int4-fixed-1920"
+      ],
+      "any_hit": 134,
+      "n": 256,
+      "percent": 52.34
+    },
+    "written": {
+      "variants": [
+        "hybrid-text-1280",
+        "hybrid-text-1920",
+        "int4-text-1280",
+        "int4-text-1920"
+      ],
+      "any_hit": 142,
+      "n": 256,
+      "percent": 55.47
+    },
+    "all": {
+      "variants": [
+        "hybrid-fixed-1280",
+        "hybrid-fixed-1920",
+        "int4-fixed-1280",
+        "int4-fixed-1920",
+        "hybrid-text-1280",
+        "hybrid-text-1920",
+        "int4-text-1280",
+        "int4-text-1920"
+      ],
+      "any_hit": 164,
+      "n": 256,
+      "percent": 64.06
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "methods_sha256": "7142ecfbca7c81044cee382ea604fe159a5c0efe1b2b610f165574e410f2994b",
+  "desktop_events_posted": 0,
+  "n": 500,
+  "second_escape_enqueued_to_last_intercepted_release": {
+    "maximum_ms": 0.067667,
+    "over_50ms": 0,
+    "p50_ms": 0.00775,
+    "p95_ms": 0.009416
+  },
+  "second_escape_handler_to_last_intercepted_release": {
+    "maximum_ms": 0.024459,
+    "over_50ms": 0,
+    "p50_ms": 0.003167,
+    "p95_ms": 0.003958
+  },
+  "source": "synthetic NSEvents with no OS hook, no microphone, no server and no active session tasks",
+  "synthetic_key_spacing_ms": 120,
+  "warmup": 10
+}

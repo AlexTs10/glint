@@ -1,0 +1,9 @@
+# Can a persistent capture stream deliver fresher frames?
+
+**Measurement plan, 1 January 2027.** Historical request-to-disposal logs put the existing one-shot ScreenCaptureKit lifetime near 57 ms. A generated 1,280 × 832 image took about 7 ms to encode in a separate CPU test. These clocks do not show when a new frame reaches the app.
+
+Run a headless Mac test using only a synthetic window owned by the probe, located completely outside the displays. Preflight permission without requesting it. Use [the current process's own window list](https://developer.apple.com/documentation/screencapturekit/scshareablecontent/getcurrentprocessshareablecontent%28completionhandler%3A%29) and a single-window filter. Do not capture the desktop, cursor, microphone or system audio. Keep no image data. If content cannot be validated, reject that measurement.
+
+Compare the app's one-shot screenshot API and a continuous ScreenCaptureKit stream. Use the same 1,280 × 832 output size. Draw numbered markers so stale frames can be detected. Time from flushing a change in the generating app to receiving that exact frame, and separately to completing JPEG compression at the app's quality. Report the first request separately from the warmed data. Record stale, missing and completed observations, medians, p95 and count under 16 ms. Use two balanced blocks per method with the order reversed in the second pair. Allow 5 warmups and 50 scored frames per block.
+
+This measures capture and delivery of an isolated window on this Mac. The production whole-display filter, UI scheduling, background load, network and model could behave differently. A lower median with all changes observed, no increase in p95 and no worse JPEG completion time would justify a live comparison on a dedicated test desktop. No app or permissions change is part of this test.

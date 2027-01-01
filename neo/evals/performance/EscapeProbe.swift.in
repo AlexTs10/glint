@@ -1,0 +1,106 @@
+// Generated as a standalone executable by escape.py. No app, key hook or network connection.
+import AppKit
+import Carbon.HIToolbox
+
+@MainActor
+final class Inert {
+    func orderOut(_ sender: Any?) {}
+    func stop() {}
+    func close() {}
+}
+
+@MainActor
+final class Trial: NSObject {
+    private var escape: TimeInterval = -1
+    private var drive: Trial? { self }
+    private let pill = Inert(), mic = Inert(), credentials = Inert()
+    private var transport: Inert?
+    private var action: Task<Void, Never>?
+    private var session, screen, audio, watchdog: Task<Void, Never>?
+    private var audioChanged: NSObjectProtocol?
+    private var stopped = false, working = true
+    private let packets = AsyncStream<Data>.makeStream(bufferingPolicy: .bufferingOldest(12))
+    private var posted: [CGEventType] = []
+    private var lastRelease: UInt64 = 0
+    private lazy var executor = Executor(allowed: { true }, emit: { [unowned self] event in
+        precondition(event.getIntegerValueField(.eventSourceUserData) == Executor.eventTag)
+        posted.append(event.type)
+        if posted.count == 4 { lastRelease = DispatchTime.now().uptimeNanoseconds }
+    })
+    private func finish(_ message: String) {}
+
+// APP_KEY
+// APP_CLOSE
+// DRIVE_STOP
+// DRIVE_CANCEL
+
+    private func syntheticKey(_ timestamp: UInt64, repeatKey: Bool = false, tag: Int64 = 0, code: CGKeyCode = 53) -> NSEvent {
+        let cg = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)!
+        cg.timestamp = timestamp
+        cg.setIntegerValueField(.keyboardEventAutorepeat, value: repeatKey ? 1 : 0)
+        cg.setIntegerValueField(.eventSourceUserData, value: tag)
+        return NSEvent(cgEvent: cg)!
+    }
+
+    func run(_ hold: Action) async throws -> (UInt64, UInt64) {
+        let bounds = CGRect(x: 0, y: 0, width: 1280, height: 720)
+        let active = Task { @MainActor in
+            do {
+                _ = try await executor.execute(hold, in: bounds)
+                preconditionFailure("Held key was not cancelled")
+            } catch is CancellationError {} catch { preconditionFailure("Unexpected executor failure") }
+        }
+        action = active
+        while posted.count < 2 { await Task.yield() }
+        let now = DispatchTime.now().uptimeNanoseconds
+        // Single press, expired pairing, repeat, self-generated press, and unrelated key.
+        onKey(syntheticKey(now - 800_000_000))
+        onKey(syntheticKey(now - 120_000_000))
+        onKey(syntheticKey(now - 95_000_000, repeatKey: true))
+        onKey(syntheticKey(now - 75_000_000, tag: Executor.eventTag))
+        onKey(syntheticKey(now - 45_000_000, code: 0))
+        precondition(!stopped && working && posted.count == 2)
+        let key = syntheticKey(now)
+        let (enqueued, entered): (UInt64, UInt64) = await withCheckedContinuation { resume in
+            let queued = DispatchTime.now().uptimeNanoseconds
+            DispatchQueue.main.async {
+                let started = DispatchTime.now().uptimeNanoseconds
+                self.onKey(key)
+                resume.resume(returning: (queued, started))
+            }
+        }
+        await active.value
+        precondition(stopped && !working && action == nil && posted.count == 4)
+        precondition(posted[1] == .keyDown && posted[2] == .keyUp)
+        stop()
+        precondition(posted.count == 4)
+        return (lastRelease - enqueued, lastRelease - entered)
+    }
+}
+
+@main
+enum EscapeProbe {
+    static func stats(_ data: [UInt64]) -> [String: Double] {
+        let a = data.sorted().map { Double($0) / 1e6 }
+        return ["p50_ms": a[(a.count - 1)/2], "p95_ms": a[Int(ceil(0.95 * Double(a.count))) - 1],
+                "maximum_ms": a.last!, "over_50ms": Double(a.filter { $0 >= 50 }.count)]
+    }
+
+    @MainActor static func main() async throws {
+        let json = #"{"action":"hold_key","keys":["cmd","a"],"time":5}"#
+        let hold = try JSONDecoder().decode(Action.self, from: Data(json.utf8))
+        var scheduled: [UInt64] = [], entered: [UInt64] = []
+        for i in 0..<510 {
+            let (total, handler) = try await Trial().run(hold)
+            if i >= 10 { scheduled.append(total); entered.append(handler) }
+        }
+        let result: [String: Any] = [
+            "n": scheduled.count, "warmup": 10, "synthetic_key_spacing_ms": 120,
+            "second_escape_enqueued_to_last_intercepted_release":stats(scheduled),
+            "second_escape_handler_to_last_intercepted_release":stats(entered),
+            "desktop_events_posted": 0, "source":"synthetic NSEvents with no OS hook, no microphone, no server and no active session tasks"
+        ]
+        let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
+    }
+}
