@@ -106,11 +106,41 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(two.first, 21)
         XCTAssertEqual(two.last, 24)
         let result = try SpeechResult(candidate: two, scores: [0, 0, 0, 0, 1, 0])
-        XCTAssertTrue(stream.accept(result))
+        XCTAssertFalse(stream.accept(result))
+        guard case .reviewed(let accepted) = try stream.receive(packet, scores: quiet)
+        else { return XCTFail("Missing complete request") }
+        XCTAssertEqual(accepted.decision, .request)
         XCTAssertFalse(stream.accept(result))
         XCTAssertNil(stream.first)
-        guard case .began(25) = try stream.receive(packet, scores: speech)
+        guard case .began(26) = try stream.receive(packet, scores: speech)
         else { return XCTFail("Lost speech after close") }
+    }
+
+    func testFastRequestCannotCutOffAResumptionAtTheDeadline() throws {
+        var stream = SpeechStream()
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let one) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Missing initial candidate") }
+        let ask = try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0])
+        XCTAssertFalse(stream.accept(ask))
+        for _ in 1...2 { _ = try stream.receive(packet, scores: [0, 0.2, 0.8]) }
+        guard case .none = try stream.receive(packet, scores: speech),
+              case .consider(let next) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Request released over a correction") }
+        XCTAssertFalse(stream.accept(ask))
+        XCTAssertEqual(next.sampleCount, 6 * 640)
+        XCTAssertTrue(stream.accept(try SpeechResult(candidate: next, scores: [1, 0, 0, 0, 0, 0])))
+    }
+
+    func testScoringAfterTheQuietPacketDoesNotAddAnotherWait() throws {
+        var stream = SpeechStream()
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let one) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Missing initial candidate") }
+        _ = try stream.receive(packet, scores: quiet)
+        let ask = try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0])
+        XCTAssertTrue(stream.accept(ask))
+        XCTAssertNil(stream.first)
     }
 
     func testBadProbabilitiesFailClosedAndEvenConfidentResumesNeedContext() throws {
@@ -190,6 +220,118 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(stream.first, 2)
     }
 
+    func testOverlappingWindowsCoverEverySampleAndFeatureExactlyOnce() throws {
+        var stream = SpeechStream()
+        var committed = 0
+        var windows = 0
+        for i in 1...1500 {
+            let samples = [Float](repeating: Float(i), count: 640)
+            let edge = try stream.receive(samples, scores: i == 1500 ? end : speech)
+            let segment: SpeechCandidate
+            let final: Bool
+            switch edge {
+            case .began(1), .none: continue
+            case .encode(let c): segment = c; final = false
+            case .consider(let c): segment = c; final = true
+            default: return XCTFail("Unexpected event during continuous speech")
+            }
+            XCTAssertEqual(segment.first, 1)
+            XCTAssertEqual(segment.sampleCount, i * 640)
+            XCTAssertEqual(segment.samples.first, Float(segment.offset / 640 + 1))
+            XCTAssertEqual(segment.samples.last, Float(i))
+            XCTAssertLessThanOrEqual(segment.samples.count, SpeechWindow.size)
+            XCTAssertEqual(segment.offset % SpeechWindow.stride, 0)
+            let skip = segment.offset == 0 ? 0 : SpeechWindow.margin / SpeechWindow.stride
+            XCTAssertEqual(segment.offset / SpeechWindow.stride + skip, committed)
+            if final {
+                committed += SpeechWindow.frames(segment.samples.count) - skip
+            } else {
+                windows += 1
+                committed += (segment.samples.count - SpeechWindow.margin) / SpeechWindow.stride - skip
+            }
+        }
+        XCTAssertEqual(windows, 5)
+        XCTAssertEqual(committed, SpeechWindow.frames(60 * 16_000))
+    }
+
+    func testIndependentEndingStartsAfterTheShortWindowBeforeAnyCachedAudio() throws {
+        let ask: [Float] = [0, 0, 0, 0, 1, 0]
+        var short = SpeechStream()
+        for _ in 1..<168 { _ = try short.receive(packet, scores: speech) }
+        guard case .consider(let one) = try short.receive(packet, scores: end)
+        else { return XCTFail("Missing short candidate") }
+        XCTAssertEqual(one.sampleCount, SpeechWindow.short)
+        XCTAssertEqual(try SpeechResult(candidate: one, scores: ask).decision, .request)
+        XCTAssertThrowsError(try SpeechResult(candidate: one, scores: ask, recentScores: ask))
+
+        var longer = SpeechStream()
+        for _ in 1...168 { _ = try longer.receive(packet, scores: speech) }
+        guard case .consider(let two) = try longer.receive(packet, scores: end)
+        else { return XCTFail("Missing long candidate") }
+        XCTAssertEqual(two.offset, 0)
+        XCTAssertThrowsError(try SpeechResult(candidate: two, scores: ask))
+        let result = try SpeechResult(candidate: two, scores: ask, recentScores: ask)
+        XCTAssertFalse(longer.accept(result))
+        for _ in 1...4 {
+            guard case .none = try longer.receive(packet, scores: quiet)
+            else { return XCTFail("Released a long request too soon") }
+        }
+        guard case .reviewed(let accepted) = try longer.receive(packet, scores: quiet)
+        else { return XCTFail("Long request did not settle") }
+        XCTAssertEqual(accepted.last, 169)
+        XCTAssertEqual(accepted.decision, .request)
+    }
+
+    func testStreamingAgreementCannotReleaseConflictingOrStaleSpeech() throws {
+        var stream = SpeechStream()
+        for _ in 1...420 { _ = try stream.receive(packet, scores: speech) }
+        guard case .consider(let first) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Missing streamed candidate") }
+        let ask: [Float] = [0, 0, 0, 0, 1, 0]
+        let stop: [Float] = [1, 0, 0, 0, 0, 0]
+        XCTAssertThrowsError(try SpeechResult(candidate: first, scores: ask))
+        XCTAssertThrowsError(try SpeechResult(candidate: first, scores: ask, recentScores: [.nan]))
+        XCTAssertEqual(try SpeechResult(candidate: first, scores: ask, recentScores: stop).decision, .context)
+        XCTAssertEqual(try SpeechResult(candidate: first, scores: stop, recentScores: ask).decision, .stop)
+        let previous = try SpeechResult(candidate: first, scores: ask, recentScores: ask)
+        XCTAssertFalse(stream.accept(previous))
+        for _ in 1...4 { _ = try stream.receive(packet, scores: quiet) }
+        guard case .none = try stream.receive(packet, scores: speech),
+              case .consider(let correction) = try stream.receive(packet, scores: end)
+        else { return XCTFail("A pause triggered an early request") }
+        XCTAssertFalse(stream.accept(previous))
+        XCTAssertEqual(correction.first, 1)
+        XCTAssertEqual(correction.sampleCount, 427 * 640)
+        let check = try SpeechResult(candidate: correction, scores: ask, recentScores: stop)
+        XCTAssertFalse(stream.accept(check))
+        for _ in 1...4 { _ = try stream.receive(packet, scores: quiet) }
+        guard case .reviewed(let result) = try stream.receive(packet, scores: quiet)
+        else { return XCTFail("Missing contextual turn") }
+        XCTAssertEqual(result.decision, .context)
+        XCTAssertNil(stream.first)
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let fresh) = try stream.receive(packet, scores: end)
+        else { return XCTFail("New request lost") }
+        XCTAssertEqual(fresh.offset, 0)
+        XCTAssertEqual(fresh.sampleCount, 1280)
+    }
+
+    func testEndOnBoundaryRetainsTheCorrectionWithoutDroppingAPacket() throws {
+        var stream = SpeechStream()
+        for _ in 1..<420 { _ = try stream.receive(packet, scores: speech) }
+        guard case .consider(let first) = try stream.receive(packet, scores: end),
+              case .encode(let segment) = try stream.receive(packet, scores: speech),
+              case .consider(let second) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Lost speech on a window boundary") }
+        XCTAssertEqual(first.offset, 0)
+        XCTAssertEqual(segment.last, 420)
+        XCTAssertEqual(segment.samples, first.samples)
+        XCTAssertEqual(second.sampleCount, 422 * 640)
+        XCTAssertEqual(second.samples.count, SpeechWindow.overlap + 1280)
+        let ask: [Float] = [0, 0, 0, 0, 1, 0]
+        XCTAssertFalse(stream.accept(try SpeechResult(candidate: first, scores: ask, recentScores: ask)))
+    }
+
     func testLimitDiscardsTheEntireTailUntilQuiet() throws {
         var stream = SpeechStream()
         for _ in 0..<1500 { _ = try stream.receive(packet, scores: speech) }
@@ -204,6 +346,30 @@ final class DecisionTests: XCTestCase {
     }
 
     #if NEO_LOCAL_DECISION
+    func testNativePrefixRequiresTheSameTurnAndAnExactJoin() throws {
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../artifacts/decision/release").standardizedFileURL
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: directory.path), "Stage the local model files")
+        let models = try SpeechModels(directory: directory)
+        let wave = (0..<SpeechWindow.size).map { Float(sin(Double($0) / 39) * 0.1) }
+        let block = SpeechCandidate(first: 1, last: 420, samples: wave)
+        let prefix = try models.encode(block, after: nil)
+        XCTAssertEqual(prefix.features.count, 550 * SpeechWindow.width)
+        XCTAssertThrowsError(try models.encode(block, after: prefix))
+        let samples = Array(wave.suffix(SpeechWindow.overlap + 640))
+        let offset = wave.count - SpeechWindow.overlap
+        let next = SpeechCandidate(first: 1, last: 421, samples: samples, offset: offset)
+        XCTAssertThrowsError(try models.evaluate(next))
+        let other = SpeechCandidate(first: 2, last: 421, samples: samples, offset: offset)
+        XCTAssertThrowsError(try models.evaluate(other, after: prefix))
+        let gap = SpeechCandidate(first: 1, last: 421, samples: samples, offset: offset + SpeechWindow.stride)
+        XCTAssertThrowsError(try models.evaluate(gap, after: prefix))
+        let result = try models.evaluate(next, after: prefix)
+        XCTAssertNotNil(result.recent)
+        XCTAssertEqual(result.scores.reduce(0, +), 1, accuracy: 0.001)
+        XCTAssertEqual(result.scores, try models.evaluate(next, after: prefix).scores)
+    }
+
     func testMissingModelsStopDrive() throws {
         XCTAssertThrowsError(
             try SpeechModels(

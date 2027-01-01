@@ -22,11 +22,7 @@ final class Drive {
     private var working = false
     private var link = DecisionLink()
     #if NEO_LOCAL_DECISION
-    private var models: SpeechModels?
-    private let scorer = SpeechScorer()
-    private var scoring: Task<Void, Never>?
-    private var speech = SpeechStream()
-    private var state = [Float](repeating: 0, count: 48)
+    private var listener: SpeechListener?
     #endif
 
     private let update: (String, String) -> Void
@@ -46,10 +42,13 @@ final class Drive {
                 try Task.checkCancellation()
                 #if NEO_LOCAL_DECISION
                 guard let resources = Bundle.main.resourceURL else { throw DriveError.speechModel }
-                models = try await Task.detached {
+                let models = try await Task.detached {
                     try SpeechModels(directory: resources.appendingPathComponent("Decision"))
                 }.value
                 try Task.checkCancellation()
+                listener = SpeechListener(
+                    models: models, emit: { [weak self] in try self?.handleSpeech($0) },
+                    fail: { [weak self] in self?.fail($0) })
                 #endif
                 update("Starting Neo", "Warming up the private GPU server")
                 let request = try await credentials.request()
@@ -75,7 +74,8 @@ final class Drive {
         packets.continuation.finish()
         audio?.cancel()
         #if NEO_LOCAL_DECISION
-        scoring?.cancel()
+        listener?.stop()
+        listener = nil
         #endif
         watchdog?.cancel()
         if let audioChanged { NotificationCenter.default.removeObserver(audioChanged) }
@@ -113,7 +113,8 @@ final class Drive {
                 do {
                     try transport?.send(.data(wire.audio(packet)))
                     #if NEO_LOCAL_DECISION
-                    try listen(packet)
+                    guard let listener else { throw DriveError.speechModel }
+                    try listener.receive(packet)
                     #endif
                 }
                 catch { fail(error); return }
@@ -145,31 +146,17 @@ final class Drive {
     }
 
     #if NEO_LOCAL_DECISION
-    private func listen(_ packet: Data) throws {
-        guard let models else { throw DriveError.speechModel }
-        switch try models.advance(packet, state: &state, stream: &speech) {
+    private func handleSpeech(_ event: SpeechListener.Event) throws {
+        switch event {
         case .began(let first):
             cancelAction()
             try transport?.send(.string(link.begin(first)))
             update("Listening", "Main display · Esc twice to stop")
-        case .consider(let candidate):
-            scoring?.cancel()
-            scoring = Task { [weak self, scorer] in
-                do {
-                    let result = try await scorer.score(candidate, using: models)
-                    guard let self, !stopped, !Task.isCancelled, speech.accept(result) else { return }
-                    try sendTurn(result.decision, first: result.first, last: result.last)
-                } catch {
-                    if !Task.isCancelled { self?.fail(error) }
-                }
-            }
-        case .reviewed(let result):
+        case .finished(let result):
             try sendTurn(result.decision, first: result.first, last: result.last)
-        case .discard(let first, let last):
-            scoring?.cancel()
+        case .discarded(let first, let last):
             try sendTurn(.pause, first: first, last: last)
             update("Paused", "Instruction too long. Try a shorter request.")
-        case .none: break
         }
     }
 

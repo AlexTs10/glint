@@ -21,6 +21,7 @@ def percentile(values):
 def describe(output, lead, end):
     """Use only the model's real, accepted boundaries. No forced end or oracle cropping."""
     events = output["events"]
+    windows = output.get("windows", [])
     onsets = [v for v in events if v["event"] == "begin"]
     closed = [v for v in events if v.get("accepted")]
     raw_delay = [v["packet"] * 40 - end / 16 for v in closed]
@@ -43,6 +44,16 @@ def describe(output, lead, end):
         combined = available(target)
         full = available(max(1, (last * PACKET - LOOKAHEAD + STRIDE - 1) // STRIDE))
     return {
+        "windows": len(windows),
+        "tail_check": any(e.get("recent") for e in closed),
+        "scoring_ms": (sum(w["ns"] for w in windows) + sum(e.get("ns", 0) for e in events)) / 1e6,
+        "tail_disagreement": any(
+            e.get("recent")
+            and e["event"] == "request"
+            and e["recent"] != "request"
+            and e.get("scores", [0] * 6)[4] >= 0.9
+            for e in closed
+        ),
         "start": start,
         "end": duration,
         "ready": ready,
@@ -75,6 +86,8 @@ def counts(rows):
         "no_end": sum(r["no_end"] for r in rows),
         "discarded": sum(r["discarded"] for r in rows),
         "readout_under_300": sum(r["ready"] < 300 for r in exact),
+        "readout_by_480": sum(r["ready"] <= 480 for r in timely),
+        "samples_by_480": sum(r["combined"] <= 480 for r in timely),
         "request_on_time": sum(r["decisions"] == ["request"] and r["ready"] <= 480 for r in timely),
         "review_on_time": sum(r["decisions"] == ["context"] and r["ready"] <= 480 for r in timely),
         "onset_ms": percentile([r["start"] for r in rows if r["start"] is not None]),
@@ -83,6 +96,10 @@ def counts(rows):
         "with_native_samples_ms": percentile([r["combined"] for r in exact]),
         "unadjusted_native_ms": percentile([r["full"] for r in exact]),
         "short_stride_on_clean": sum(r["short"] for r in exact),
+        "streamed": sum(r["windows"] > 0 for r in rows),
+        "tail_checks": sum(r["tail_check"] for r in rows),
+        "tail_disagreements": sum(r["tail_disagreement"] for r in rows),
+        "total_scoring_ms": round(sum(r["scoring_ms"] for r in rows), 3),
     }
 
 
@@ -149,12 +166,16 @@ class Measure:
         self.process = process
         self.clocks = []
         self.intents = []
+        self.windows = []
+        self.queues = []
         self.startup = None
 
     def evaluate(self, audio):
         output = self.process(audio)
         self.clocks.extend(output["packet_ns"])
         self.intents.extend(v["ns"] for v in output["events"] if "ns" in v)
+        self.windows.extend(v["ns"] for v in output.get("windows", ()))
+        self.queues.extend(v["queued_ns"] for v in output["events"] if "queued_ns" in v)
         self.startup = output["startup_us"]
         return output
 
@@ -174,4 +195,6 @@ class Measure:
             "session_load_ms": self.startup / 1000,
             "packet_ms": percentile([t / 1e6 for t in self.clocks]),
             "intent_ms": percentile([t / 1e6 for t in self.intents]),
+            "window_ms": percentile([t / 1e6 for t in self.windows]),
+            "queue_ms": percentile([t / 1e6 for t in self.queues]),
         }

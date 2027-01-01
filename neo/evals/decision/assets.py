@@ -16,6 +16,13 @@ VERSION = "1.24.4"
 ORT_NAME = f"libonnxruntime.{VERSION}.dylib"
 WEIGHTS = Path("checkpoints/decision")
 MODEL_FILES = ("timing.onnx", "intent.onnx", "encoder_model_int8.onnx")
+SOURCES = (
+    "DriveCore/Decisions.swift",
+    "DecisionRuntime/DecisionRuntime.cpp",
+    "DecisionRuntime/include/DecisionRuntime.h",
+    "DecisionProbe/main.swift",
+    "SkydiveNeo/Drive.swift",
+)
 TRAIN_SHA = "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58"
 TEST_SHA = "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df"
 SPEECH = ROOT / "speech_commands_v0.02.tar.gz"
@@ -31,14 +38,7 @@ def inference_identity(directory):
     sources = Path("mac/Sources")
     return {
         "weights": {name: sha(directory / name) for name in MODEL_FILES},
-        "mac_sha256": {
-            name: sha(sources / name)
-            for name in (
-                "DriveCore/Decisions.swift",
-                "DecisionRuntime/DecisionRuntime.cpp",
-                "DecisionProbe/main.swift",
-            )
-        },
+        "mac_sha256": {name: sha(sources / name) for name in SOURCES},
     }
 
 

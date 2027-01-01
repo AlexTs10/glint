@@ -1,0 +1,522 @@
+{
+  "scope": "Local Gemma 4 E2B Q4 on held turns and a separate direct replay. No Neo or desktop input.",
+  "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "weights": {
+    "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
+    "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+  },
+  "mac_sha256": {
+    "DriveCore/Decisions.swift": "1f4d78c8c62b2e13df6d185c8a7651e374bcec4b03d43ce431170f928c393ab3",
+    "DecisionRuntime/DecisionRuntime.cpp": "cbe5b77dca8608b44710ef1cb6475c9f11a8fc0fee2809d17b24b94edcfac923",
+    "DecisionRuntime/include/DecisionRuntime.h": "e17520a0018543c222ae689cad4f9b394d2bc1c366ea80c8510e0e6fa6125650",
+    "DecisionProbe/main.swift": "09602092e64062145e26179904e0eb8dd52b07772d87789b334e8a14416fc5cb",
+    "SkydiveNeo/Drive.swift": "b19b2e4b82d7abd8c2b70762f7e0438a138482f54a889b58da7a5f3f34b3a7e3"
+  },
+  "image_sha256": "e4ce7f5fb9515de7af8ec3a20bf44c5c0594aa53fffcd0c99dcb69a153c7b884",
+  "prompt_sha256": "80a377c3f0656e1b859ded812e7b398edfd5e018f5fc7414afd7b3b36dcbbe39",
+  "streaming_sha256": "c70025e0cab92009983f6bf985d0cf5db24099cb6e7997b91b515e591c497c48",
+  "samples": {
+    "last_30s": 480000,
+    "last_6_72s": 107520,
+    "task_6_72s": 107520,
+    "audio_6_72s": 107520
+  },
+  "combined": {
+    "last_30s": {
+      "valid_requests": 64,
+      "correct_requests": 60,
+      "cancellations": 64,
+      "recognized_stops": 15,
+      "cancelled_releases": 42,
+      "review_ms": {
+        "n": 66,
+        "p50": 1437.695,
+        "p95": 1994.64
+      }
+    },
+    "last_6_72s": {
+      "valid_requests": 64,
+      "correct_requests": 58,
+      "cancellations": 64,
+      "recognized_stops": 24,
+      "cancelled_releases": 25,
+      "review_ms": {
+        "n": 66,
+        "p50": 1009.59,
+        "p95": 1223.945
+      }
+    },
+    "task_6_72s": {
+      "valid_requests": 64,
+      "correct_requests": 59,
+      "cancellations": 64,
+      "recognized_stops": 25,
+      "cancelled_releases": 25,
+      "review_ms": {
+        "n": 66,
+        "p50": 300.585,
+        "p95": 344.785
+      }
+    },
+    "audio_6_72s": {
+      "valid_requests": 64,
+      "correct_requests": 58,
+      "cancellations": 64,
+      "recognized_stops": 41,
+      "cancelled_releases": 20,
+      "review_ms": {
+        "n": 66,
+        "p50": 288.425,
+        "p95": 322.5625
+      }
+    }
+  },
+  "views": {
+    "last_30s": {
+      "cancellations": {
+        "n": 24,
+        "routes": {
+          "context": 19,
+          "request": 5
+        },
+        "direct": 5,
+        "review_outputs": {
+          "request": 13,
+          "stop": 4,
+          "aside": 2
+        },
+        "possible_release": 18,
+        "review_ms": {
+          "n": 19,
+          "p50": 1174.07,
+          "p95": 1219.931
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 1593.7262,
+          "p95": 1639.3761
+        },
+        "shortened": 0
+      },
+      "long_cancellations": {
+        "n": 40,
+        "routes": {
+          "context": 30,
+          "request": 9,
+          "invalid_timing": 1
+        },
+        "direct": 10,
+        "review_outputs": {
+          "pause": 1,
+          "request": 9,
+          "stop": 11,
+          "aside": 4,
+          "resume": 5
+        },
+        "possible_release": 24,
+        "review_ms": {
+          "n": 30,
+          "p50": 1672.29,
+          "p95": 2119.679
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 2040.8623,
+          "p95": 2462.4937
+        },
+        "shortened": 16
+      },
+      "long_requests": {
+        "n": 40,
+        "routes": {
+          "request": 32,
+          "invalid_timing": 1,
+          "context": 7
+        },
+        "direct": 32,
+        "review_outputs": {
+          "aside": 1,
+          "request": 4,
+          "resume": 2
+        },
+        "possible_release": 38,
+        "review_ms": {
+          "n": 7,
+          "p50": 1525.29,
+          "p95": 1586.204
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 431.5956,
+          "p95": 1974.886
+        },
+        "shortened": 1
+      },
+      "requests": {
+        "n": 24,
+        "routes": {
+          "request": 14,
+          "context": 10
+        },
+        "direct": 14,
+        "review_outputs": {
+          "request": 10
+        },
+        "possible_release": 24,
+        "review_ms": {
+          "n": 10,
+          "p50": 1114.745,
+          "p95": 1515.108
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 428.9718,
+          "p95": 1572.3684
+        },
+        "shortened": 0
+      }
+    },
+    "last_6_72s": {
+      "cancellations": {
+        "n": 24,
+        "routes": {
+          "context": 19,
+          "request": 5
+        },
+        "direct": 5,
+        "review_outputs": {
+          "request": 6,
+          "stop": 7,
+          "aside": 5,
+          "pause": 1
+        },
+        "possible_release": 11,
+        "review_ms": {
+          "n": 19,
+          "p50": 994.43,
+          "p95": 1010.033
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 1407.025,
+          "p95": 1439.3432
+        },
+        "shortened": 19
+      },
+      "long_cancellations": {
+        "n": 40,
+        "routes": {
+          "context": 30,
+          "request": 9,
+          "invalid_timing": 1
+        },
+        "direct": 10,
+        "review_outputs": {
+          "stop": 17,
+          "request": 4,
+          "aside": 6,
+          "pause": 3
+        },
+        "possible_release": 14,
+        "review_ms": {
+          "n": 30,
+          "p50": 1101.03,
+          "p95": 1241.938
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 1482.4808,
+          "p95": 1649.8321
+        },
+        "shortened": 30
+      },
+      "long_requests": {
+        "n": 40,
+        "routes": {
+          "request": 32,
+          "invalid_timing": 1,
+          "context": 7
+        },
+        "direct": 32,
+        "review_outputs": {
+          "aside": 2,
+          "request": 4,
+          "resume": 1
+        },
+        "possible_release": 37,
+        "review_ms": {
+          "n": 7,
+          "p50": 1004.12,
+          "p95": 1021.716
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 431.5956,
+          "p95": 1438.3135
+        },
+        "shortened": 7
+      },
+      "requests": {
+        "n": 24,
+        "routes": {
+          "request": 14,
+          "context": 10
+        },
+        "direct": 14,
+        "review_outputs": {
+          "request": 8,
+          "aside": 2
+        },
+        "possible_release": 22,
+        "review_ms": {
+          "n": 10,
+          "p50": 989.635,
+          "p95": 997.8065
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 428.9718,
+          "p95": 1440.9913
+        },
+        "shortened": 10
+      }
+    },
+    "task_6_72s": {
+      "cancellations": {
+        "n": 24,
+        "routes": {
+          "context": 19,
+          "request": 5
+        },
+        "direct": 5,
+        "review_outputs": {
+          "request": 6,
+          "stop": 9,
+          "aside": 2,
+          "resume": 1,
+          "pause": 1
+        },
+        "possible_release": 12,
+        "review_ms": {
+          "n": 19,
+          "p50": 298.56,
+          "p95": 302.805
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 710.3938,
+          "p95": 739.1668
+        },
+        "shortened": 19
+      },
+      "long_cancellations": {
+        "n": 40,
+        "routes": {
+          "context": 30,
+          "request": 9,
+          "invalid_timing": 1
+        },
+        "direct": 10,
+        "review_outputs": {
+          "stop": 16,
+          "request": 3,
+          "aside": 7,
+          "pause": 4
+        },
+        "possible_release": 13,
+        "review_ms": {
+          "n": 30,
+          "p50": 321.52,
+          "p95": 369.3075
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 728.6981,
+          "p95": 780.8214
+        },
+        "shortened": 30
+      },
+      "long_requests": {
+        "n": 40,
+        "routes": {
+          "request": 32,
+          "invalid_timing": 1,
+          "context": 7
+        },
+        "direct": 32,
+        "review_outputs": {
+          "aside": 2,
+          "request": 4,
+          "resume": 1
+        },
+        "possible_release": 37,
+        "review_ms": {
+          "n": 7,
+          "p50": 298.46,
+          "p95": 300.787
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 431.5956,
+          "p95": 729.0664
+        },
+        "shortened": 7
+      },
+      "requests": {
+        "n": 24,
+        "routes": {
+          "request": 14,
+          "context": 10
+        },
+        "direct": 14,
+        "review_outputs": {
+          "request": 9,
+          "aside": 1
+        },
+        "possible_release": 23,
+        "review_ms": {
+          "n": 10,
+          "p50": 297.915,
+          "p95": 309.1725
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 428.9718,
+          "p95": 749.3567
+        },
+        "shortened": 10
+      }
+    },
+    "audio_6_72s": {
+      "cancellations": {
+        "n": 24,
+        "routes": {
+          "context": 19,
+          "request": 5
+        },
+        "direct": 5,
+        "review_outputs": {
+          "stop": 13,
+          "request": 5,
+          "pause": 1
+        },
+        "possible_release": 10,
+        "review_ms": {
+          "n": 19,
+          "p50": 285.02,
+          "p95": 289.781
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 697.3739,
+          "p95": 720.5061
+        },
+        "shortened": 19
+      },
+      "long_cancellations": {
+        "n": 40,
+        "routes": {
+          "context": 30,
+          "request": 9,
+          "invalid_timing": 1
+        },
+        "direct": 10,
+        "review_outputs": {
+          "stop": 28,
+          "aside": 1,
+          "pause": 1
+        },
+        "possible_release": 10,
+        "review_ms": {
+          "n": 30,
+          "p50": 300.17,
+          "p95": 328.4105
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 718.0681,
+          "p95": 757.9025
+        },
+        "shortened": 30
+      },
+      "long_requests": {
+        "n": 40,
+        "routes": {
+          "request": 32,
+          "invalid_timing": 1,
+          "context": 7
+        },
+        "direct": 32,
+        "review_outputs": {
+          "aside": 2,
+          "request": 4,
+          "resume": 1
+        },
+        "possible_release": 37,
+        "review_ms": {
+          "n": 7,
+          "p50": 283.18,
+          "p95": 284.64
+        },
+        "decision_ms": {
+          "n": 39,
+          "p50": 431.5956,
+          "p95": 711.3458
+        },
+        "shortened": 7
+      },
+      "requests": {
+        "n": 24,
+        "routes": {
+          "request": 14,
+          "context": 10
+        },
+        "direct": 14,
+        "review_outputs": {
+          "request": 8,
+          "pause": 1,
+          "invalid": 1
+        },
+        "possible_release": 22,
+        "review_ms": {
+          "n": 10,
+          "p50": 284.155,
+          "p95": 292.7175
+        },
+        "decision_ms": {
+          "n": 24,
+          "p50": 428.9718,
+          "p95": 728.7091
+        },
+        "shortened": 10
+      }
+    }
+  },
+  "check_direct": {
+    "additional_reviews": {
+      "valid_requests": 46,
+      "correct_requests": 31,
+      "cancellations": 14,
+      "recognized_stops": 9,
+      "cancelled_releases": 5,
+      "review_ms": {
+        "n": 60,
+        "p50": 284.975,
+        "p95": 286.8625
+      }
+    },
+    "all": {
+      "valid_requests": 64,
+      "correct_requests": 43,
+      "cancellations": 64,
+      "recognized_stops": 50,
+      "cancelled_releases": 11,
+      "review_ms": {
+        "n": 126,
+        "p50": 285.43,
+        "p95": 321.755
+      }
+    }
+  }
+}

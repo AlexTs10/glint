@@ -333,7 +333,7 @@ def test_published_comparisons_reject_unmatched_models_and_missing_controls():
 
 
 def test_interleaved_reference_sees_identical_prompts_in_both_orders():
-    from .interleave import Paired, compare
+    from .interleave import Interleaved, compare
 
     calls = []
 
@@ -345,7 +345,7 @@ def test_interleaved_reference_sees_identical_prompts_in_both_orders():
 
         return process
 
-    meter = Paired(engine("previous"), engine("current"))
+    meter = Interleaved(engine("previous"), engine("current"))
     for i in range(2):
         meter.clip(np.full(16_000, i + 1, dtype="<i2"), str(i), "request")
     assert [name for name, _ in calls] == ["previous", "current", "current", "previous"]
@@ -355,6 +355,33 @@ def test_interleaved_reference_sees_identical_prompts_in_both_orders():
     assert result["gained"] == 2 and result["lost"] == 0
     with pytest.raises(ValueError, match="Unpaired"):
         compare([(meter.rows[0][0], meter.rows[1][1])])
+    calls.clear()
+    control = Interleaved(engine("serial"), engine("batch"), engine("current"))
+    for i in range(3):
+        control.clip(np.full(16_000, i + 1, dtype="<i2"), str(i), "request")
+    assert [name for name, _ in calls] == [
+        "serial",
+        "batch",
+        "current",
+        "batch",
+        "current",
+        "serial",
+        "current",
+        "serial",
+        "batch",
+    ]
+
+
+def test_acoustic_timing_is_relative_to_the_loudest_block_and_anchored_at_eof():
+    from .interleave import trailing_ms
+
+    wave = np.repeat(np.array([10_000, 150, 0, 0], dtype="<i2"), 160)
+    assert trailing_ms(wave, 30) == 30
+    assert trailing_ms(wave, 40) == 20
+    assert trailing_ms(np.pad(wave, (13, 0)), 40) == 20
+    assert trailing_ms(wave * 2, 40) == 20
+    with pytest.raises(ValueError, match="No sound"):
+        trailing_ms(np.zeros(160), 40)
 
 
 def test_interleaved_report_uses_the_same_recordings_and_published_clients():
@@ -368,9 +395,284 @@ def test_interleaved_report_uses_the_same_recordings_and_published_clients():
     assert data["weights"] == read(REFERENCE)["weights"] == read(release)["weights"]
     assert data["mac_sha256"] == read(release)["mac_sha256"]
     assert data["previous_profile"]["packet_ms"]["n"] == data["current_profile"]["packet_ms"]["n"]
+    acoustic = data["arena_from_last_sound_db_below_peak"]
+    assert set(acoustic) == {"30", "40", "50"}
+    for row in acoustic.values():
+        assert row["tail_ms"]["n"] == 26
+        for side in ("previous", "current"):
+            assert row[side]["readout_ms"]["n"] == data["arena"][side]["timely"]
     for key, n in (("screens", 256), ("osworld", 102), ("arena", 26)):
         row = data[key]
         old, new = row["previous"], row["current"]
         assert row["n"] == old["n"] == new["n"] == n
         assert old["timely"] - row["lost"] == new["timely"] - row["gained"]
         assert row["paired_readout_change_ms"]["n"] == old["timely"] - row["lost"]
+
+
+def test_window_control_only_changes_encoder_window_and_measures_both_conditions():
+    import hashlib
+
+    from .publish import REPORT as release
+    from .publish import read
+    from .windows import REPORT, control_source, single_thread_source
+
+    data = read(REPORT)
+    assert data["weights"] == read(release)["weights"]
+    assert data["mac_sha256"] == read(release)["mac_sha256"]
+    assert data["control_decisions_sha256"] == hashlib.sha256(control_source().encode()).hexdigest()
+    assert data["single_runtime_sha256"] == hashlib.sha256(single_thread_source().encode()).hexdigest()
+    assert data["padded_audio_seconds"] > 0
+    for arm in ("single_thread", "streaming", "whole_recording"):
+        assert data["probe_cpu_seconds"][arm] > 0
+    for key, n in (("osworld", 102), ("arena", 26)):
+        row = data[key]
+        whole, streaming = row["whole_recording"], row["streaming"]
+        assert row["n"] == row["single_thread"]["n"] == whole["n"] == streaming["n"] == n
+        assert row["single_thread"]["streamed"] == whole["streamed"] == 0 < streaming["streamed"] <= n
+        assert row["paired_readout_change_ms"]["n"] == whole["timely"] - row["lost"]
+        assert row["paired_work_change_ms"]["n"] == n
+
+
+def test_streaming_charges_prefixes_invalidated_windows_and_queued_inference():
+    from .measure import Measure
+
+    partial = close(1, 21, "fragment", accepted=False) | {"ns": 6_000_000, "queued_ns": 3_000_000}
+    finished = close(1, 30) | {
+        "ns": 8_000_000,
+        "queued_ns": 1_000_000,
+        "recent": "stop",
+        "decision": "context",
+        "scores": [0, 0, 0, 0, 0.99, 0.01],
+    }
+    output = {
+        "events": [begin(1), partial, finished],
+        "windows": [{"ns": 7_000_000}, {"ns": 9_000_000}],
+        "packet_ns": [12000],
+        "startup_us": 150,
+    }
+    meter = Measure(lambda _: output)
+    row = describe(meter.evaluate(None), 0, 16_000)
+    summary = counts([row])
+    assert summary["total_scoring_ms"] == 30
+    assert summary["streamed"] == summary["tail_disagreements"] == summary["review_on_time"] == 1
+    assert summary["readout_by_480"] == 1 and summary["request_on_time"] == 0
+    profile = meter.profile()
+    assert profile["window_ms"]["p50"] == 8 and profile["queue_ms"]["p50"] == 2
+
+
+def test_a_late_stop_does_not_hide_an_earlier_release_on_a_split_command():
+    from .streaming import late_summary
+
+    split = clip([begin(1), close(1, 18), begin(21), close(21, 30)], "stop") | {"id": "cancel"}
+    held = clip([begin(1), close(1, 30, "context")], "stop") | {"id": "cancel"}
+    summary = late_summary([(split, held)])
+    assert summary["previous"]["any_release"] == summary["removed_releases"] == 1
+    assert summary["previous"]["single_routes"] == {"invalid_timing": 1}
+    assert summary["current"]["single_routes"] == {"context": 1}
+    assert summary["current"]["any_release"] == summary["new_releases"] == 0
+    assert summary["paired_readout_change_ms"] == {"n": 0}
+
+
+def test_paced_run_requires_every_arrival_and_does_not_invent_an_end():
+    from .streaming import paced
+
+    wave = np.zeros(16_000, dtype="<i2")
+    n = len(packets(wave)[0]) // 640
+    missing = {"events": [begin(13)], "packet_ns": [9_000] * n}
+    with pytest.raises(ValueError, match="real-time"):
+        paced(lambda _: missing, [("sample", wave)])
+    result = paced(lambda _: missing | {"jitter_ns": [40_000_000] + [10] * (n - 1)}, [("sample", wave)])
+    assert result["arrivals_one_packet_late"] == 1
+    assert result["packet_ms"]["n"] == n
+    assert result["clips"]["sample"]["ready_ms"] is None
+    assert result["clips"]["sample"]["decisions"] == []
+
+
+def test_correction_pairs_reuse_the_prefix_and_never_cross_speakers():
+    from .streaming import corrections
+
+    voices = [
+        ({"speaker": name, "label": label, "text": label}, np.full(16_000, value, dtype="<i2"))
+        for name, value in (("a", 9), ("b", 13))
+        for label in ("request", "request", "stop")
+    ]
+    cases = list(corrections(voices, clauses=2, stops_per_voice=1, minimum_seconds=2))
+    assert len(cases) == 2
+    for (prefix, cancelled), value in zip(cases, (9, 13), strict=True):
+        np.testing.assert_array_equal(prefix, cancelled[: len(prefix)])
+        assert np.all(cancelled[len(prefix) : len(prefix) + 1600] == 0)
+        assert np.all(cancelled[cancelled != 0] == value)
+    with pytest.raises(ValueError, match="duration"):
+        list(corrections(voices, clauses=2, stops_per_voice=1, minimum_seconds=3))
+
+
+def test_published_late_and_paced_results_match_the_evaluated_sources():
+    from .assets import sha
+    from .interleave import REFERENCE
+    from .publish import REPORT as release
+    from .publish import read
+    from .streaming import REPORT
+
+    data = read(REPORT)
+    assert data["reference_sha256"] == sha(REFERENCE)
+    assert data["weights"] == read(REFERENCE)["weights"] == read(release)["weights"]
+    assert data["mac_sha256"] == read(release)["mac_sha256"]
+    for key in ("requests", "cancellations", "long_requests", "long_cancellations"):
+        group = data[key]
+        n = 40 if key.startswith("long_") else 24
+        old, new = group["previous"], group["current"]
+        for arm in (old, new):
+            assert sum(arm["single_routes"].values()) == arm["n"] == n
+            assert arm["readout_by_480"] <= arm["timely"]
+            assert arm["tail_disagreements"] <= arm["tail_checks"] <= arm["n"]
+        assert old["any_release"] - group["removed_releases"] == new["any_release"] - group["new_releases"]
+    live = data["paced"]
+    assert set(live["clips"]) == {
+        "stop",
+        "request",
+        "long",
+        "cancel",
+        "streamed",
+        "streamed_cancel",
+        "arena_first",
+        "arena_last",
+    }
+    assert (
+        sum(r["packets"] for r in live["clips"].values())
+        == live["packet_ms"]["n"]
+        == live["arrival_delay_ms"]["n"]
+    )
+
+
+def test_review_does_not_replace_direct_releases_or_give_credit_for_split_turns():
+    from .late import summarize
+
+    rows = [
+        {"route": "invalid_timing", "direct": True, "ready": None},
+        {"route": "request", "direct": True, "ready": 100},
+        {
+            "route": "context",
+            "direct": False,
+            "ready": 200,
+            "short": {"word": "stop", "ms": 100, "shortened": True},
+            "long": {"word": "resume", "ms": 200, "shortened": False},
+        },
+    ]
+    short, long = summarize(rows, "short"), summarize(rows, "long")
+    assert short["possible_release"] == 2 and long["possible_release"] == 3
+    assert short["direct"] == long["direct"] == 2
+    assert short["decision_ms"]["n"] == long["decision_ms"]["n"] == 2
+    assert short["decision_ms"]["p50"] == 200 and long["decision_ms"]["p50"] == 250
+    assert short["shortened"] == 1 and long["shortened"] == 0
+
+
+def test_late_review_preserves_the_final_samples_and_varies_one_input_at_a_time(monkeypatch):
+    from . import late
+
+    calls = []
+
+    def heard(model, audio, screen, *, state):
+        calls.append((audio, screen, state))
+        return "request", 100
+
+    monkeypatch.setattr(late, "interpret", heard)
+    wave = np.arange(500_000, dtype="<i2").tobytes()
+    for mode in late.VIEWS:
+        assert late.interpret_view(None, mode, wave, "screen")["shortened"]
+    ending = wave[-2 * 168 * 640 :]
+    assert calls == [
+        (wave[-960_000:], "screen", late.STATE),
+        (ending, "screen", late.STATE),
+        (ending, None, late.STATE),
+        (ending, None, ""),
+    ]
+
+
+def test_late_review_views_use_the_same_real_routing_and_model():
+    from .assets import sha
+    from .late import REPORT, VIEWS
+    from .publish import REPORT as release
+    from .publish import read
+    from .streaming import REPORT as paired
+
+    study = read(REPORT)
+    assert study["streaming_sha256"] == sha(paired)
+    assert study["samples"] == VIEWS
+    for key in ("weights", "mac_sha256", "revision", "image_sha256", "prompt_sha256"):
+        assert study[key] == read(release)["context"][key]
+    original = study["combined"]["audio_6_72s"]
+    extra = study["check_direct"]["additional_reviews"]
+    final = study["check_direct"]["all"]
+    assert extra["review_ms"]["n"] == extra["valid_requests"] + extra["cancellations"]
+    assert final["review_ms"]["n"] == original["review_ms"]["n"] + extra["review_ms"]["n"]
+    assert final["recognized_stops"] == original["recognized_stops"] + extra["recognized_stops"]
+    assert final["cancelled_releases"] == (
+        original["cancelled_releases"] - extra["cancellations"] + extra["cancelled_releases"]
+    )
+    assert final["correct_requests"] == (
+        original["correct_requests"] - extra["valid_requests"] + extra["correct_requests"]
+    )
+    assert set(study["views"]) == set(study["combined"]) == set(VIEWS)
+    for name, mode in study["views"].items():
+        assert set(mode) == {"requests", "cancellations", "long_requests", "long_cancellations"}
+        combined = study["combined"][name]
+        assert combined["valid_requests"] == combined["cancellations"] == 64
+        assert combined["review_ms"]["n"] == sum(r["review_ms"]["n"] for r in mode.values())
+        assert combined["cancelled_releases"] == sum(
+            mode[k]["possible_release"] for k in ("cancellations", "long_cancellations")
+        )
+        for expected, column, suffix in (
+            ("request", "correct_requests", "requests"),
+            ("stop", "recognized_stops", "cancellations"),
+        ):
+            assert combined[column] == sum(
+                row["routes"].get(expected, 0) + row["review_outputs"].get(expected, 0)
+                for key, row in mode.items()
+                if key.endswith(suffix)
+            )
+        for key, row in mode.items():
+            trial = read(paired)[key]["current"]
+            reviews = trial["single_routes"].get("context", 0)
+            assert row["n"] == trial["n"] and row["routes"] == trial["single_routes"]
+            assert row["review_ms"]["n"] == sum(row["review_outputs"].values()) == reviews
+            assert row["decision_ms"]["n"] == trial["timely"]
+            assert 0 <= row["shortened"] <= reviews
+            assert row["direct"] == trial["any_release"]
+            assert row["direct"] <= row["possible_release"] <= row["direct"] + reviews
+
+
+def test_additional_review_keeps_existing_answers_and_charges_a_split_release(monkeypatch, tmp_path):
+    from contextlib import nullcontext
+
+    from . import late
+
+    rows = [
+        {"id": "cancel", "group": "cancellations", "direct": True, "route": "request"},
+        {"id": "split", "group": "long_cancellations", "direct": True, "route": "invalid_timing"},
+        {
+            "id": "ok",
+            "group": "requests",
+            "direct": False,
+            "route": "context",
+            "audio_6_72s": {"word": "request", "ms": 250},
+        },
+    ]
+
+    def selected(process, route):
+        assert route == "request"
+        return [(r, b"cancel" if r["route"] == route else None) for r in rows]
+
+    def check(model, view, clip, image):
+        assert view == "audio_6_72s" and clip == b"cancel" and image is None
+        return {"word": "stop", "ms": 350}
+
+    monkeypatch.setattr(late, "ROOT", tmp_path)
+    monkeypatch.setattr(late, "probe", lambda path: nullcontext())
+    monkeypatch.setattr(late, "selected", selected)
+    monkeypatch.setattr(late, "interpret_view", check)
+    data = late.check_direct(None, rows)
+    assert data["additional_reviews"]["review_ms"]["n"] == 1
+    assert data["all"]["review_ms"]["n"] == 2
+    assert data["all"]["recognized_stops"] == data["all"]["cancelled_releases"] == 1
+    assert data["all"]["correct_requests"] == 1
+    assert rows[0]["direct"] and rows[0]["route"] == "request"

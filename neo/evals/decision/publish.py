@@ -11,7 +11,7 @@ from neo_drive.native import INTENT_GUIDE
 from neo_drive.protocol import RESOLUTIONS
 
 from .__main__ import save, test_gate
-from .assets import ROOT, WEIGHTS, inference_identity, verify
+from .assets import ROOT, SOURCES, WEIGHTS, inference_identity, verify
 from .context import STATE
 from .replay import BASE
 
@@ -42,11 +42,7 @@ def check(result):
         raise ValueError("Evaluation did not use the published weights")
     for name in ("decision-clock.csv", "controller-windows.csv", "detectors.csv"):
         verify(BASE / name, result["input_sha256"][name])
-    for name in (
-        "DriveCore/Decisions.swift",
-        "DecisionRuntime/DecisionRuntime.cpp",
-        "DecisionProbe/main.swift",
-    ):
+    for name in SOURCES:
         verify(Path("mac/Sources") / name, result["mac_sha256"][name])
 
     def expect(value, expected):

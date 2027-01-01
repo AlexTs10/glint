@@ -13,8 +13,10 @@ struct DecisionEngine {
         options.SetIntraOpNumThreads(1).SetInterOpNumThreads(1);
         options.AddConfigEntry("session.intra_op.allow_spinning", "0");
         timing = Ort::Session(env, clock, options);
-        encoder = Ort::Session(env, audio, options);
         intent = Ort::Session(env, head, options);
+        // Only parallelize the encoder. The per-packet clock must stay cheap.
+        options.SetIntraOpNumThreads(4);
+        encoder = Ort::Session(env, audio, options);
     }
 
     Ort::Value tensor(const float *data, size_t size, std::initializer_list<int64_t> shape) {
@@ -47,13 +49,23 @@ int decisionPacket(DecisionEngine *e, const float *pcm, float *state, float *sco
     } catch (...) { return 0; }
 }
 
-int decisionIntent(DecisionEngine *e, const float *pcm, size_t count, float *scores) {
+int decisionEncode(DecisionEngine *e, const float *pcm, size_t count, float *features, size_t frames) {
     try {
         auto audio = e->tensor(pcm, count, {1, static_cast<int64_t>(count)});
         const char *input[] = {"input_values"}, *encoded[] = {"last_hidden_state"};
-        const char *features[] = {"features"}, *output[] = {"probabilities"};
         auto states = e->encoder.Run(Ort::RunOptions{nullptr}, input, &audio, 1, encoded, 1);
-        auto result = e->intent.Run(Ort::RunOptions{nullptr}, features, states.data(), 1, output, 1);
+        auto dims = states[0].GetTensorTypeAndShapeInfo().GetShape();
+        if (dims.size() != 3 || dims[0] != 1 || dims[1] != static_cast<int64_t>(frames) || dims[2] != 288)
+            return 0;
+        return readFloats(states[0], features, frames * 288);
+    } catch (...) { return 0; }
+}
+
+int decisionIntent(DecisionEngine *e, const float *features, size_t frames, float *scores) {
+    try {
+        auto states = e->tensor(features, frames * 288, {1, static_cast<int64_t>(frames), 288});
+        const char *input[] = {"features"}, *output[] = {"probabilities"};
+        auto result = e->intent.Run(Ort::RunOptions{nullptr}, input, &states, 1, output, 1);
         return readFloats(result[0], scores, 6);
     } catch (...) { return 0; }
 }

@@ -20,4 +20,4 @@ The first comparison changed both the task and the image. Over all 120 recording
 
 Also re-run every isolated public stop and background control with an unfinished task. Evaluate the local proxy on every contextual review produced by the real client. Count a request or resume as a potential release even when there is later speech, even if a later decision cancels the goal, and even though the executor is absent. Count missed onsets separately. This conservatively captures potential errors that local-only release counts would miss.
 
-The [results](../../neo/results/evaluation/decision.md) separate local timing, proposal availability, model interpretation and simulated desktop actions. The live Neo deployment is unchanged.
+The [results](https://github.com/AlexTs10/glint/blob/5efba5472871388eacf13c4e07029fb5439a5431/neo/results/evaluation/decision.md) separate local timing, proposal availability, model interpretation and simulated desktop actions. The live Neo deployment is unchanged.

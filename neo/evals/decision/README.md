@@ -1,12 +1,20 @@
 # Local speech decisions for Drive
 
-[Results and limitations](../../results/evaluation/decision.md) · [Speech test plan](../../../docs/research/2027-01-01-drive-decision.md) · [Context test plan](../../../docs/research/2027-01-01-drive-context.md) · [Model sources](../../checkpoints/decision/NOTICE.md)
+[Results and limitations](../../results/evaluation/decision.md) · [Streaming test plan](../../../docs/research/2027-01-01-drive-streaming.md) · [Speech test plan](../../../docs/research/2027-01-01-drive-decision.md) · [Context test plan](../../../docs/research/2027-01-01-drive-context.md) · [Model sources](../../checkpoints/decision/NOTICE.md)
 
 ## Interruption and interpretation
 
 The Mac processes every 40 ms packet. A small recurrent network estimates quiet, speech and a possible end. Speech immediately cancels the local executor, releases held inputs and invalidates the previous speech turn. Only then does the remote service learn that a new turn began. A click that has already reached macOS cannot be undone.
 
-At a possible end, an English Moonshine Tiny encoder and a trained attention classifier process up to 60 seconds of sound, including up to 400 ms of audio preceding the onset. The buffer only holds samples from after the previous completed turn. The encoder runs separately from the capture path. Audio keeps flowing while it works. A candidate loses authority if speech continues before scoring finishes. A fragment waits for more audio. Overlong clips are dropped through the next quiet interval. No speech decoder, keyword matcher, transcript or secondary voice-activity detector is used.
+A Moonshine Tiny encoder supplies speech features to the trained intent classifier. The 60-second limit includes up to 400 ms of history before the detected onset. The audio in that history always follows the last completed turn. The encoder runs separately from the capture path. Speech can invalidate a pending end before the classifier finishes. A fragment waits for more audio. Overlong clips are dropped through the next quiet interval. No transcript or keyword matcher is used.
+
+### Streaming long instructions
+
+The Moonshine encoder runs on up to four CPU threads. The timing network and the intent classifier each use one. The encoder processes short requests in one pass. After 420 packets (16.8 seconds) of buffered audio it processes overlapping windows in the background. Every 240 packets (9.6 seconds) it advances by one window. Neighbors share 180 packets, with 3.6 seconds of acoustic context on either side of the join. The sample offset advances on both the 640-sample packet grid and the 384-sample feature grid. This preserves the position and count of every frame. Attention looks both ways within a window, so the feature values can differ from a single pass through the whole recording.
+
+A background job produces an immutable sequence of speech features bound to the turn that opened it. The model checks the turn and the exact frame count at every join. At a tentative end, the classifier sees the combined feature sequence. No partial result can move the mouse or issue a request. Raw microphone packets continue to reach the remote service in their original order in live mode.
+
+The model can miss a change of mind at the end of a long instruction. After 6.72 seconds of buffered audio the same model independently encodes the final 3.36 seconds and classifies its last 60 frames (1.44 seconds). If this second view disagrees with a confident request, the Mac sends the turn for interpretation. The additional check cannot turn an uncertain result into a request. It can miss a cancellation or add a review to an ordinary request.
 
 The [Swift client](../../mac/Sources/DriveCore/Decisions.swift) routes the accepted audio as follows. A classifier score is a model output and may be overconfident.
 
@@ -14,11 +22,11 @@ The [Swift client](../../mac/Sources/DriveCore/Decisions.swift) routes the accep
 | --- | --- |
 | Stop at 0.60 or higher | Forget the goal. Clear the desktop conversation before the next request. |
 | Pause or aside at 0.90 or higher | Keep the goal and hold input until another instruction. |
-| Request at 0.90 or higher | Ask Neo for the next desktop decision immediately. |
+| Request at 0.90 or higher, with agreement from the ending for turns over 6.72 seconds | Ask Neo for the next desktop decision. |
 | Any resume or remaining complete speech | Keep input on hold. Ask Neo what the user meant. |
 | Fragment | Keep collecting sound. |
 
-For a contextual check, the Mac lets three more packets arrive after the tentative end. That 120 ms overlaps scoring. If speech resumes during that window, the opening and correction stay in one utterance. This delay never affects the first interruption.
+The Mac acts on a recognized stop as soon as the scorer returns. For other decisions it allows three packets (120 ms) after the tentative end, or five packets (200 ms) for turns over 6.72 seconds. A short confident request can finish after one additional packet if the timing network gives ongoing speech a probability at or below 0.005. These intervals overlap scoring. Speech that resumes during the interval invalidates the tentative decision, including speech in the last packet. The original boundary and all original samples remain available to Neo. New speech still interrupts input immediately.
 
 The [native adapter](../../neo_drive/native.py) presents the latest speech, a newly observed screen, retained task history and input status. Neo may use its existing public `reply` tool with one of five choices and `continue_previous_task=false`. A malformed reply or an attempt to operate the computer during this check leaves the Mac paused. The model never gets to replay a withheld action. A request or a resume of an existing task schedules a separate proposal on another screen observation. That adds one inference to a recovered request. A stop forgets the goal. A pause or aside retains the goal and schedules nothing.
 
@@ -88,20 +96,46 @@ The local model returns a single word for scoring. The live Neo adapter also req
 
 The same MLX command separately tests 411 public stops, 408 background clips and 32 longer environmental recordings with an unfinished task on the virtual color pad. A potential release counts once per recording if any accepted turn is a request or resume, including checks superseded later. The probe makes no call for an unambiguous local hold. It counts missed onsets independently.
 
-The publish command validates the local measurements against the same model files and writes the aggregate report. The final check also works from a checkout without downloaded assets. The [full reference](../../results/evaluation/decision-reference.json) comes from an isolated copy of [94154d7](https://github.com/AlexTs10/glint/tree/94154d7a9214504d68b86dc7fee9e989b2245ab3/neo) using the same fixtures, weights and full commands from that revision.
+The publish command validates the local measurements against the same model files and writes the aggregate report. The final check also works from a checkout without downloaded assets. The [full reference](../../results/evaluation/decision-reference.json) is the published report from [5efba54](https://github.com/AlexTs10/glint/tree/5efba5472871388eacf13c4e07029fb5439a5431/neo). It uses the same model weights. Use the paired run below for timing conclusions.
 
 ### Compare both clients under the same load
 
-The original full runs happened at different times on battery. A slower classifier can leave a turn open until the speaker resumes. The [interleaved check](interleave.py) alternates which compiled Swift client sees a recording first. Both read identical audio and the same model files. It reports end timing and the change in routing delay on prompts where both clients closed cleanly within 480 ms. It uses no MLX model, microphone or network. Run after the other measurements have finished.
+Use an idle machine after any concurrent training and inference have stopped. The [paired run](interleave.py) alternates which release client goes first, using the same recordings and weights. Paired changes in routing time and native audio availability use only the clips with one timely ending on both builds. Work includes every attempted readout and every background window across all clips. Work is the sum of measured execution times in the offline probe. The old encoder used one thread and the new one can use four. This measure cannot establish CPU consumption, power savings or cost.
 
 ```sh
 export NEO_ORT_ROOT="$PWD/artifacts/decision/ort"
-ref="$PWD/artifacts/decision/reference"
+ref="$PWD/artifacts/decision/reference-5efba54"
 mkdir -p "$ref"
-git -C .. archive 94154d7a9214504d68b86dc7fee9e989b2245ab3 neo/mac | tar -xf - -C "$ref"
+git -C .. archive 5efba5472871388eacf13c4e07029fb5439a5431 neo/mac | tar -xf - -C "$ref"
 swift build --package-path "$ref/neo/mac" --scratch-path "$ref/neo/artifacts/decision/swift" -c release --product DecisionProbe
 python -m evals.decision.interleave "$ref/neo"
+python -m evals.decision.streaming "$ref/neo"
+python -m evals.decision.windows
 ```
+
+Arena recordings contain quiet audio at the end. As a sensitivity check, [the paired run](interleave.py) measures time since the last 10 ms block within 30, 40 or 50 dB of that file’s peak block power. Blocks are aligned to the end of the file. The same accepted predictions are reused at all three thresholds. The runtime never sees a trimmed waveform.
+
+The [window comparison](windows.py) separates encoder parallelism from the effect of working ahead. It compiles two temporary probes with the first window placed beyond the 60-second limit. One uses a single encoder thread and the other uses four. The third probe is the unmodified client, which streams on four threads. All three have the same model files, endpoint timing and check for a change of mind. Rotate which client goes first on each recording. No switch is added to the app.
+
+Each child process contributes its user and kernel CPU time on exit. This includes startup and teardown but excludes the build and parent process. Use a consistent power mode across each comparison. Exact timings depend on processor speed, machine load and scheduling.
+
+The [streaming check](streaming.py) pairs each sequence of instructions with the same sequence followed by a spoken cancellation. All parts come from the same synthetic speaker with 100 ms gaps. The 24 three-clause pairs exercise the ending check. The separate 40 ten-clause pairs in two other voices exceed the first encoder window. Record how often the client actually reached that window. A direct request on any part of a cancellation trial counts as a potential release, even if the client ultimately stops. A review earns no stop or action credit. Each recording is a constructed stress test. It cannot establish how real users speak.
+
+The final eight replays run at microphone speed. The probe passes one packet every 40 ms to the same asynchronous listener used in Drive and measures delivery time, callback cost and scheduling jitter. It uses no microphone or screen recording. The two Arena examples are the first and last filenames in sorted order. The other six are the first challenge stop, the first challenge request and the first matched pair from each set. No prediction is executed.
+
+### Resolve the held corrections locally
+
+After the paired runs, use the same local Gemma environment to check how many held requests would be allowed to continue.
+
+```sh
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 artifacts/local/.venv/bin/python -m evals.decision.late
+```
+
+The [review probe](late.py) checks identities, reconstructs the same audio and replays the client on complete turns that reached review. It rejects changed routes. For the first comparison, Gemma receives the same synthetic screen and unfinished task with either the last 30 seconds or the last 6.72 seconds of the accepted recording. The local feature extractor takes up to 480,000 samples at 16 kHz, so selecting from the end protects late corrections from truncation. For the second comparison, keep the same 6.72 seconds, remove the screen, then remove the task text. Rotate presentation order across clips.
+
+No transcript or known clause boundary is supplied. Every direct request still counts, including one on a split recording. A reviewed request or resume counts as a possible release. Split or missing decisions never earn completion credit.
+
+The separate `check_direct` experiment retains those audio-only answers and applies the same model to the complete direct requests. A split remains a timing failure and retains any original release. This comparison shows what a second interpretation of every long request might cost and recover. It never changes the app’s policy.
 
 ## Train and package
 
