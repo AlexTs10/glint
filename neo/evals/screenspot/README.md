@@ -1,0 +1,55 @@
+# One-click grounding
+
+[ScreenSpot-Pro](https://huggingface.co/datasets/likaixin/ScreenSpot-Pro/tree/210e78d3844251110bff86c95835ebd37a6930fa) contains 1,581 English targets across professional applications. Use the same images for each candidate. There are no system actions. The model predicts one point and scoring happens locally against the original bounding box.
+
+## Build the inputs on macOS
+
+Run from `neo` using the project’s Python environment. Allow several GB of temporary storage. The downloader validates the pinned revision and per-file digests, including already present files. Repeating the commands reuses completed media.
+
+```sh
+python -m evals.screenspot.download
+python -m evals.screenspot.prepare
+python -m evals.screenspot.stage
+```
+
+The preparation order uses seed 794. The JPEG’s long edge is capped at 1280 pixels with Lanczos resampling and quality 78. Moira speaks each English instruction after “Click the target to” at 175 words per minute. Audio is mono 16 kHz PCM16. The sealed worker receives identifiers, instructions and media. It receives no boxes or original-resolution images. The voice path passes only the image and audio to the model. The archive is checked against the manifest and media digest before upload.
+
+## Neo variants
+
+Run `voice text` via the [isolated worker](../README.md). It starts neither a public API nor a Mac client. Each task gets new conversational state. The loop tests voice first, then text. The default head, image scaling, hardware, quantization and protocol parser stay fixed.
+
+* **Voice** uses a single packed forward pass for each recording. Two strides of silence precede the command and six follow it. The model’s first hold or interruption opens the span with two preceding strides. The first end signal closes it. Missing turns count as misses. The decoder sees only the corresponding acoustic features and image.
+* **Voice with known boundary** reuses those features, including the full command and one trailing stride. This diagnostic uses the fixture timing. It shows the sensitivity to segmentation on these clips. Giving the model a known boundary does not guarantee a better action.
+* **Text** uses the upstream stateless GUI adapter with reasoning off and up to 160 generated tokens. It sees the written instruction and image. Its prompt and adapter differ from Drive. Text versus voice therefore measures a combined input and adapter difference.
+
+A speed measured with packed media omits speech duration, live batching, remote network, capture and execution. Do not use it to predict end-of-speech latency. Replaying a packed clip can change the hearing logits. See the [streaming hearing test](../hearing/README.md) for a separate experiment.
+
+## Local MLX comparison
+
+The Mac comparison runs [GUI-Owl 1.5 2B in four bits](https://huggingface.co/clinan/GUI-Owl-1.5-2B-Instruct-MLX-4bit/tree/b5abdb63226e41d72763fcac1d7ae76e12d1f132). It uses the two-action system prompt from the [vendor’s grounding script](https://github.com/X-PLUG/MobileAgent/blob/89f32f36745ec3cb2d5b9ad85d617060d4343c41/Mobile-Agent-v3.5/grounding_and_kb/eval_grounding_benchmarks.py), the original written instruction, temperature zero and at most 112 generated tokens. The script extracts the pinned prompt literal and never runs downloaded Python code.
+
+```sh
+python -m evals.screenspot.local_weights
+python -c 'from evals.screenspot.local import vendor_prompt; vendor_prompt()'
+uv venv --python 3.12 artifacts/local/.venv
+uv pip install --python artifacts/local/.venv/bin/python \
+  mlx-vlm==0.8.6 torch==2.16.0 torchvision==0.29.2 transformers==5.27.1
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+  artifacts/local/.venv/bin/python -u -m evals.screenspot.local
+```
+
+The JSONL writer flushes each result and supports resuming by ID. `--available` limits work to already rendered files during preparation. Run without it to score every remaining task. Timings start before prompt rendering and end after device synchronization. They include image processing and exclude model loading. Different memory pressure and thermal conditions can affect the measurements.
+
+## Score
+
+```sh
+root="artifacts/evaluation/$RUN_UUID"
+python -m evals.screenspot.score "$root/voice.jsonl" "$root/voice-boundary.jsonl" \
+  --out "$root/endpoints.json"
+python -m evals.screenspot.score "$root/voice.jsonl" "$root/text.jsonl" \
+  --out "$root/inputs.json"
+python -m evals.screenspot.score "$root/text.jsonl" artifacts/local/grounding.jsonl \
+  --out "$root/models.json"
+```
+
+The scorer projects normalized coordinates into the annotated image and includes the box edges. For Neo only a parsed click with a point qualifies. For GUI-Owl it requires one parsed left click in the documented format. A reply, wait, malformed action or missing point counts as a miss. Each cohort lists attempts and missing IDs separately. Two cohorts also produce a paired table over the intersection. The optional Wilson intervals describe a hypothetical sample of similar items and cannot account for shared screenshots or annotation errors. These are product-resolution measurements. A model’s published score at another resolution or with another prompt is a different experiment.

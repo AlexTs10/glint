@@ -1,0 +1,14 @@
+# Minimal imports for Neo v1, Xvfb capture and the unmodified OSWorld file metrics.
+aiohttp==3.13.3
+numpy~=1.26.0
+pandas~=2.2.3
+Pillow~=11.0.0
+lxml
+cssselect
+xmltodict
+openpyxl
+python-pptx
+rapidfuzz
+formulas
+tldextract
+mss>=10,<11

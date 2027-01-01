@@ -1,0 +1,169 @@
+{
+  "kind": "idle_control",
+  "model": null,
+  "model_inputs": 0,
+  "player_actions_after_launch": 0,
+  "is_model_score": false,
+  "is_full_ladder": false,
+  "benchmark": "Skydive-Arena",
+  "revision": "b7c2c19481b74910b5afabc13981b1d23b92ba17",
+  "track": "en",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "seed_mode": "official",
+  "level": 1,
+  "platform": "Darwin arm64",
+  "python": "3.12.12",
+  "playwright": "1.56.0",
+  "browser": "Chromium headless shell 141.0.7390.37",
+  "method": "Started each public task and let the clock run with no player inputs. The single-level Foley and Duet tasks also required the initial Play button. Cups used a five-round drill with a maximum of 300 points. The timers are those in the exported reports and include no inference.",
+  "reproduce": "python -m evals.arena.run --idle --level 1 --out artifacts/arena/idle.json",
+  "completed": 13,
+  "tasks": {
+    "cups": {
+      "id": "A1",
+      "status": "completed",
+      "mode": "drill",
+      "edition": "cups",
+      "score": 0,
+      "maximum": 300,
+      "rounds": 5,
+      "benchmark_elapsed_ms": 121665,
+      "report_sha256": "d65ec84bfd7a980f74de29a53c5824a07c7fe7a487950b52cc703c4620f84ca6"
+    },
+    "penguin": {
+      "id": "A2",
+      "status": "completed",
+      "mode": "single",
+      "edition": "classic",
+      "score": 52,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 45582,
+      "report_sha256": "13d3de72efd824815c6430a634894997b90ae488f0a0cecc473cbdfc94cf422f"
+    },
+    "that": {
+      "id": "B1",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 77435,
+      "report_sha256": "1f601af421171c0934fb157919bf12e4795fd6c2c9e6e3b04a87716a0192d953"
+    },
+    "chorus": {
+      "id": "B2",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 26825,
+      "report_sha256": "70036ec79668aec04beb264e57cbd876d7da3ad8e0d58eb2c576b996e9bb0d9f"
+    },
+    "foley": {
+      "id": "B3",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 51403,
+      "report_sha256": "6583195d7a8879e56b8e7d44be083caf7b7ee65c26f0524e78bf0f0c17cbc203"
+    },
+    "stop": {
+      "id": "C1",
+      "status": "completed",
+      "mode": "single",
+      "edition": "classic",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 22186,
+      "report_sha256": "74adda320c114decac26fc0b1ef8e9b64a396b715ec7c9fe28cd9dac54132b09"
+    },
+    "studio": {
+      "id": "C2",
+      "status": "completed",
+      "mode": "single",
+      "edition": "classic",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 101218,
+      "report_sha256": "ecf251135317d223a57fb5be3e4fc45574ff41fc4d01219f755af1aab6855131"
+    },
+    "courier": {
+      "id": "D1",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 45160,
+      "report_sha256": "f2eacdcfeec5be4b1f24c89c1838ea6601c9e0e17d24ed53e049447dbf363e7a"
+    },
+    "festival": {
+      "id": "D2",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 108700,
+      "report_sha256": "5a9bc06788d1338821a5143bed7cbf4094b4ff12762d3250d542fd7fc09b1541"
+    },
+    "duet": {
+      "id": "E1",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 111758,
+      "report_sha256": "ddadb2dd9e7755e7861f3f430605ee5659e250220fbb8040b9422d14020fa2d7"
+    },
+    "desk": {
+      "id": "E2",
+      "status": "completed",
+      "mode": "single",
+      "edition": "advanced",
+      "score": 50,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 61575,
+      "report_sha256": "df625f1cf797b9aeb87d703c46d55158225b1f6b315644bb443140d1a9b270fa"
+    },
+    "mask": {
+      "id": "E3",
+      "status": "completed",
+      "mode": "single",
+      "edition": "classic",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 29685,
+      "report_sha256": "5159c95b5b7119312f0ccee27a764dccf60f6b8886e472060f55dbac331e1ead"
+    },
+    "robot": {
+      "id": "E4",
+      "status": "completed",
+      "mode": "single",
+      "edition": "mujoco-wasm",
+      "score": 0,
+      "maximum": 1000,
+      "rounds": 1,
+      "benchmark_elapsed_ms": 69592,
+      "report_sha256": "6695ad79e731c05fe43574445a2a681ce61e96278599495db01abd57abe695d7"
+    }
+  }
+}

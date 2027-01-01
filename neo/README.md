@@ -54,6 +54,8 @@ The versioned [protocol](neo_drive/protocol.py) uses a WebSocket at `/v1/drive`.
 
 ## Reproduce the checks and training
 
+The [evaluation guide](evals/README.md) covers offline desktop tasks, interaction, grounding, safety probes and timing. It runs in isolation without connecting the Mac client.
+
 ```sh
 uv run --with torch python -m pytest -q
 swift test --package-path mac

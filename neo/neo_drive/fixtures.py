@@ -55,12 +55,24 @@ def screen(path, pressed=False):
     image.save(path, quality=91)
 
 
+def _render_audio(command, output):
+    # macOS occasionally stalls one speech process during long fixture builds.
+    for attempt in range(4):
+        try:
+            subprocess.run(command, check=True, timeout=30)
+            return
+        except subprocess.TimeoutExpired:
+            output.unlink(missing_ok=True)
+            if attempt == 3:
+                raise
+
+
 def synthesize(text, speaker, speed):
     with tempfile.TemporaryDirectory() as temp:
         raw = Path(temp) / "generated.aiff"
         wav = raw.with_suffix(".wav")
-        subprocess.run(["say", "-v", speaker, "-r", str(speed), "-o", raw, text], check=True)
-        subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", raw, wav], check=True)
+        _render_audio(["say", "-v", speaker, "-r", str(speed), "-o", raw, text], raw)
+        _render_audio(["afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", raw, wav], wav)
         samples = read_wave(wav)
         # Align the known synthetic utterance in the training fixture only.
         active = np.flatnonzero(np.abs(samples.astype(np.int32)) > 100)
