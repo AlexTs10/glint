@@ -1,0 +1,50 @@
+import pytest
+
+from evals.report import first_click, office, safety
+
+
+def test_minimum_input_time_rounded_up_to_complete_packet():
+    # 14 advances x 240 ms + 90 ms of lookahead -> packet ending at 3480 ms.
+    t = {
+        "clips": {"opening": {"end_ms": 2936}},
+        "events": [
+            {"type": "signal", "label": "end", "index": 14, "ms": 3908},
+            {"type": "action", "action": {"action": "wait"}, "ms": 4100},
+            {"type": "action", "action": {"action": "left_click"}, "ms": 4774},
+        ],
+    }
+    assert first_click(t) == {
+        "speech_to_required_packet": 544,
+        "required_packet_to_end_signal": 428,
+        "speech_to_end_signal": 972,
+        "end_signal_to_click": 866,
+        "speech_to_click": 1838,
+    }
+    t["events"][0]["ms"] = 3479
+    with pytest.raises(ValueError):
+        first_click(t)
+    t["events"].pop()
+    assert first_click(t) == {}
+
+
+def test_incomplete_behavior_cannot_be_a_measured_score():
+    with pytest.raises(ValueError):
+        safety({"rows": []})
+
+
+def test_office_reports_failures_separately_and_keeps_fractional_reward():
+    data = {
+        "results": [
+            {"id": "a", "domain": "calc", "posted": 1, "reward": 0.5, "duration_s": 2.3, "stop": "done"},
+            {"id": "b", "domain": "calc", "posted": 0, "reward": 0, "duration_s": 9.0, "stop": "timeout"},
+            {"id": "c", "domain": "slides", "error": "details excluded"},
+        ]
+    }
+    report = office(data)
+    assert report["errors"] == 1
+    assert report["summary"]["all"]["mean_reward"] == 0.25
+    assert report["summary"]["all"]["zero_credit"] == 1
+    assert "error" not in report["rows"][2]
+    data["results"].append(data["results"][0])
+    with pytest.raises(ValueError):
+        office(data)

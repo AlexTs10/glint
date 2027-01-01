@@ -58,3 +58,9 @@ The audit reproduces eight published run averages and verifies the [OSWorld 2.1 
 ## Full OSWorld 2.1 prerequisites
 
 The release contains 108 task hashes. Obtain authorized access to the [task classes](https://huggingface.co/datasets/xlangai/osworld_v2_tasks) and [complete assets](https://huggingface.co/datasets/xlangai/osworld_v2_assets_gated), then follow the [official release instructions](https://github.com/xlang-ai/OSWorld-V2/tree/osworld-v2.1). Pin `osworld-v2.1` for the controller, tasks, assets and self-hosted web services. The official Docker provider uses a 14.89 GB x86 Ubuntu image. The full suite also requires the isolated website and GitLab services. Before executing reviewed cases, verify the local class files using `python -m evals.osworld.audit --tasks /path/to/evaluation_examples/task_class`. The audit reads hashes only, executes no task code and reports missing or mismatched files. A clean audit verifies input integrity and does not produce a model score.
+
+## Check coverage of the historical 361
+
+After preparing the bundle and scorer environment, run `artifacts/osworld/.venv/bin/python -m evals.osworld.coverage --check-candidate`. The audit compares all 361 definitions, released file metadata and initial-frame entries, and records the first unsatisfied worker requirement for each excluded task. It verifies all 108 files used as initial states or references against the upstream catalog. The [aggregate table](../../results/evaluation/coverage.json) excludes the per-task inventory in `artifacts/osworld/coverage/manifest.json`.
+
+The archive has one [retired live task](https://github.com/xlang-ai/OSWorld/issues/607). An additional Impress fixture passed its scorer controls after the evaluation subset was fixed. It stays out of that run. Static screenshots of other models' trajectories do not contain the changing desktop and outcome of a Neo attempt.

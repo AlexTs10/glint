@@ -1,0 +1,71 @@
+{
+  "kind": "historical_input_coverage_only",
+  "sources": {
+    "historical": "befe99dfe8a1e070e073daa3b83bca4cb0f851da",
+    "definitions": "d8fa07996d58e6d0b88932502716d91b6feb3f6a",
+    "logs": "6dd8fb5b407a11cb9561ce9065ff4ad05b64d587",
+    "cache": "e28460ae734cb1b33901d232cef8747c20ccd677",
+    "trajectory_archive": "https://huggingface.co/datasets/xlangai/ubuntu_osworld_verified_trajs/resolve/5473c39e42a538a187a9b2c2b499db59d560fd8c/results_opus4p5_single_agent.zip",
+    "explorer": "https://osworld-v1.xlang.ai/static/data"
+  },
+  "historical_tasks": 361,
+  "active_tasks": 360,
+  "domains": {
+    "chrome": 46,
+    "gimp": 26,
+    "libreoffice_calc": 47,
+    "libreoffice_impress": 47,
+    "libreoffice_writer": 23,
+    "multi_apps": 93,
+    "os": 24,
+    "thunderbird": 15,
+    "vlc": 17,
+    "vs_code": 23
+  },
+  "first_unmet_requirement_or_reviewed": {
+    "unsupported_domain": 266,
+    "retired_live_appointment": 1,
+    "different_reference": 2,
+    "reviewed_office": 54,
+    "different_or_multiple_metrics": 21,
+    "different_output_or_save": 6,
+    "different_setup": 10,
+    "layout_match_outside_allowlist": 1
+  },
+  "reviewed_office": 54,
+  "reviewed_in_matched64": 8,
+  "office_files_verified_against_upstream": 108,
+  "additional_scorer_controls": [
+    {
+      "id": "358aa0a7-6677-453f-ae35-e440f004c31e",
+      "unchanged": 0.0,
+      "reference": 1.0
+    }
+  ],
+  "catalog": {
+    "url_occurrences": 643,
+    "distinct_paths": 583,
+    "listed_bytes_by_path": 852566779,
+    "tasks_with_files": 255,
+    "tasks_with_other_url_values": 57,
+    "tasks_flagged_proxy": 50,
+    "scope": "Explicit URL values in config and evaluator. Other URLs may be examples or rules."
+  },
+  "step_zero": {
+    "members": 361,
+    "compressed_bytes": 194828748,
+    "scope": "ZIP directory only. Another model's frames have no verified alignment to Neo."
+  },
+  "explorer": {
+    "recordings_with_actions": 50,
+    "exact_instructions": 36,
+    "in_matched64": 7,
+    "scope": "Matched by domain and ID. Action examples lack success labels and timestamps."
+  },
+  "split": {
+    "matched_ids": 64,
+    "clean40_membership": "unavailable",
+    "subsets_consistent_with_internal_pass_at_1_alone": 11043804400629000,
+    "requires": "The original audit of the 24 prompts with dropped words and the original waveforms"
+  }
+}
