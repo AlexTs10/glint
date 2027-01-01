@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from . import experiment as study
-from .routing import destinations, expand, offsets, projection, variant, verify
+from .routing import destinations, expand, offsets, pack_projection, projection, variant, verify
 
 torch = pytest.importorskip("torch")
 
@@ -45,6 +45,18 @@ class Thinker(torch.nn.Module):
 
     def _run_moe(self, layer, x):
         return projection(self, layer, x, torch.arange(1, 129), None)
+
+
+def test_fused_kernel_transpose_roundtrip():
+    w = weights()
+    for data, scales in ((w.gu_fp8, w.gu_scale), (w.dn_fp8, w.dn_scale)):
+        packed, scale = pack_projection(data, scales)
+        assert packed.is_contiguous() and scale.is_contiguous()
+        assert scale.dtype == torch.float32 and packed.dtype == torch.float8_e4m3fn
+        assert torch.equal(packed.view(torch.uint8).transpose(1, 2), data.view(torch.uint8))
+        assert torch.equal(scale.transpose(1, 2), scales.float())
+    with pytest.raises(ValueError):
+        pack_projection(w.gu_fp8, w.dn_scale[:, :, :1])
 
 
 @pytest.mark.parametrize("tokens", [3, 7, 12, 55])

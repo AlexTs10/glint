@@ -17,6 +17,7 @@ wait for samples, network traffic, screen encoding, action generation and macOS 
 | `repeat` | Same code and media again to reveal run-to-run variation |
 | `offsets` | Find the end of each sorted expert group with integer lower bounds |
 | `routed` | Use those offsets and expand FP8 weights for routed rows only |
+| `fused` | Use the upstream CUDA top-eight projection with a second layout of the same quantized weights |
 
 The pinned [MoE code](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/oss/engine/omni_hearing.py#L1110-L1150)
 uses [CUDA bincount](https://github.com/pytorch/pytorch/blob/v2.9.1/aten/src/ATen/native/cuda/SummaryOps.cu#L264-L277),
@@ -34,6 +35,27 @@ the uncompressed decoder inputs. [CUDA index addition](https://docs.pytorch.org/
 can vary when several experts contribute to one token. A final one-clip diagnostic requests
 deterministic algorithms with warnings allowed, so it cannot establish bit-level determinism.
 A successful sample provides no proof of equivalence on other utterances or desktops.
+
+The [fused CUDA path](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/oss/engine/fast_qwen4_kernels.py#L8031-L8205)
+consumes transposed FP8 weights and FP32 scales. Packing happens outside the measured interval.
+The benchmark preserves the original scales and routing weights at BF16 precision before widening
+to FP32. Multiplication and accumulation order change. The probe checks the input sizes of the
+fixed-size kernel and skips this arm if space for the alternate layout is unavailable. It is
+included in the ordinary runtime group only.
+
+## End-of-turn alignment
+
+The separate `endpoints` option replays the synthetic [behavior test](../safety/README.md)
+recordings. It deduplicates identical PCM by SHA-256, runs an empty hearing stream per clip,
+and advances by one 240 ms block at a time. Four leading silence durations (500, 560, 620,
+680 ms) move the same waveform across the window while leaving its contents unchanged.
+After the final partial block, a further ten blocks of silence test for a late boundary.
+
+A complete result requires a speech opening followed by an end signal that had access to
+the whole waveform, including the 90 ms lookahead. The lower bound in the report is the
+sample availability time relative to the waveform end. It excludes inference and delivery.
+A status change under this replay can reflect window placement or numerical variation.
+This diagnostic uses no app, screen, action decoder, busy-session bias or live queue.
 
 Run the CPU tests with `python -m pytest -q evals/hearing` in an environment with PyTorch.
 The Mac client has no additional runtime dependency.

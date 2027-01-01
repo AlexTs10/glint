@@ -83,12 +83,84 @@ def projection(thinker, layer, x, boundaries, spill):
     return torch.zeros_like(x).index_add_(0, tokens, weighted)
 
 
+def pack_projection(weight, scale):
+    """Make a second view in the pinned fused kernel's [E,N,K] layout."""
+    import torch
+
+    e, _, n = weight.shape
+    if weight.dtype != torch.float8_e4m3fn or scale.shape != (e, 1, n):
+        raise ValueError("Unexpected hearing expert format")
+    packed = weight.view(torch.uint8).transpose(1, 2).contiguous().view(weight.dtype)
+    return packed, scale.transpose(1, 2).float().contiguous()
+
+
+def fused_projection(thinker):
+    """Exercise the upstream CUDA extension. Round-off and reduction order differ."""
+    import torch
+    import torch.nn.functional as F
+    from fast_qwen4_kernels import get_qwen4_fast_ext
+
+    ext = get_qwen4_fast_ext()
+    fused = getattr(ext, "q3_thinker_moe_top8_fp8_bf16", None)
+    if not fused or thinker.dtype != torch.bfloat16 or thinker.top_k != 8:
+        raise ValueError("Expected the pinned BF16/FP8 top-8 CUDA extension")
+    sizes = {}
+    for layer in thinker.layer_weights:
+        device = layer.gu_fp8.device
+        if (
+            device.type != "cuda"
+            or layer.gu_fp8.shape != (128, 2048, 1536)
+            or layer.dn_fp8.shape != (128, 768, 2048)
+            or layer.router_w.shape != (128, 2048)
+            or any(
+                t.device != device for t in (layer.dn_fp8, layer.dn_scale, layer.gu_scale, layer.router_w)
+            )
+        ):
+            raise ValueError("Unexpected shape or device for the fixed-size fused kernel")
+        sizes[device] = sizes.get(device, 0) + layer.gu_fp8.numel() + layer.dn_fp8.numel()
+    # This is an offline job with no concurrent clients. Keep the originals for A/A.
+    torch.cuda.empty_cache()
+    if any(torch.cuda.mem_get_info(d)[0] < n + 3 * 2**30 for d, n in sizes.items()):
+        raise MemoryError("Insufficient room for the second FP8 layout")
+    packed = {
+        id(layer): (
+            *pack_projection(layer.gu_fp8, layer.gu_scale),
+            *pack_projection(layer.dn_fp8, layer.dn_scale),
+        )
+        for layer in thinker.layer_weights
+    }
+    for device in sizes:
+        torch.cuda.synchronize(device)
+
+    def replacement(self, layer, x):
+        if (
+            x.ndim != 2
+            or x.shape[1] != 2048
+            or x.dtype != torch.bfloat16
+            or x.device != layer.gu_fp8.device
+        ):
+            raise ValueError("Unexpected fixed-size kernel input")
+        probs = F.softmax(F.linear(x, layer.router_w), dim=-1, dtype=torch.float32)
+        weights, choices = torch.topk(probs, self.top_k, dim=-1)
+        weights = (weights / weights.sum(dim=-1, keepdim=True)).to(self.dtype)
+        return fused(
+            x.contiguous(), choices.int().contiguous(), weights.float().contiguous(), *packed[id(layer)]
+        )
+
+    return replacement
+
+
 @contextmanager
 def variant(thinker, name):
     import torch
 
     if name in {"stock", "repeat"}:
         yield
+        return
+    if name == "fused":
+        replacement = fused_projection(thinker)
+        with patch.object(thinker, "_run_moe", MethodType(replacement, thinker)):
+            yield
         return
     if name not in {"offsets", "routed"}:
         raise ValueError("Unknown hearing comparison")

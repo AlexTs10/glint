@@ -134,7 +134,13 @@ def write(path, payload):
 
 
 def run(h, folder, requested, cutoff):
-    doc = json.loads((INPUT / "tasks.json").read_bytes())
+    endpoints = "endpoints" in requested
+    requested = [mode for mode in requested if mode != "endpoints"]
+    doc = (
+        json.loads((INPUT / "tasks.json").read_bytes())
+        if requested
+        else {"tasks": [], "media_sha256": None}
+    )
     tasks = doc["tasks"]
     status = {"returncode": 0, "total": len(tasks), "counts": {}, "media_sha256": doc["media_sha256"]}
     print("Offline scoring", requested, "tasks", len(tasks), flush=True)
@@ -198,6 +204,19 @@ def run(h, folder, requested, cutoff):
         except Exception as exc:  # noqa: BLE001 - optional after the scored model run.
             traceback.print_exc()
             status["profile_error"] = type(exc).__name__
+    if endpoints:
+        from evals.hearing.endpoint import run as replay
+
+        if time.monotonic() + 10 < cutoff:
+            try:
+                status["endpoints"] = replay(h, folder, min(cutoff - 5, time.monotonic() + 450))["status"]
+            except Exception as exc:  # noqa: BLE001 - keep the completed grounding measurements.
+                traceback.print_exc()
+                status["endpoints"] = type(exc).__name__
+        else:
+            status["endpoints"] = "skipped"
+        if status["endpoints"] != "complete" and not status["returncode"]:
+            status["returncode"] = 1
     return status
 
 

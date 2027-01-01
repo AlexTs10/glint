@@ -109,7 +109,7 @@ def main():
     for path in Path("/cached").glob("qwen4_*"):
         shutil.copytree(path, Path("/kernels") / path.name, dirs_exist_ok=True)
     info["cache_s"] = round(time.monotonic() - start, 2)
-    offline = bool({"text", "voice"} & set(args.suites))
+    offline = bool({"text", "voice", "endpoints"} & set(args.suites))
     env = dict(os.environ, OSWORLD_VIS_LRU_CAP="32")
     if offline:
         env["NEO_EVALUATE_OFFLINE"] = ",".join(args.suites)

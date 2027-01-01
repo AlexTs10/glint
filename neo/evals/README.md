@@ -44,12 +44,14 @@ The preflight is CPU only. It tests a real Chromium lobby, loads synthetic voice
 python -m evals.cloud --workspace "$WORKSPACE" --gpu --seconds 12900 \
   --max-compute-usd 36 duplex safety operator office
 python -m evals.cloud --workspace "$WORKSPACE" --gpu --seconds 6900 \
-  --max-compute-usd 19.20 voice text
+  --max-compute-usd 19.20 voice text endpoints
 ```
 
 `arena` uses only model-initiated starts. `operator` waits until 20 seconds after the final spoken prompt sample and supplies a missing Start click, logging it separately. The Office worker runs Ubuntu 24.04 with Xvfb, Openbox and LibreOffice. Each Office attempt has a 95 second or 100 step limit. The `voice text` worker also tries the short hearing replay if enough time remains.
 
 The GPU function uses one container, two GPUs, eight CPU cores and 128 GiB of RAM. It has a hard runtime limit, a shorter internal cutoff, zero idle pool and no automatic retries. The default regional list price used in the launcher is an estimate. It excludes setup, storage, billing adjustments and transfer costs. This limit applies to a single invocation. Check aggregate spend separately. The detached job continues if the local terminal exits. To end a run early, stop only its printed evaluation app ID using `modal app stop`.
+
+The optional `endpoints` test replays the generated safety clips at four different offsets. It also runs independently of ScreenSpot. The [method](hearing/README.md#end-of-turn-alignment) defines a complete end signal.
 
 Checkpoints live under the run UUID on the private `glint-neo-eval-results` volume. The launcher fetches the reports into `artifacts/evaluation/<uuid>` after shutdown. To retrieve an interrupted client’s results, run the following command.
 

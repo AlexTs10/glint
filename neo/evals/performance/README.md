@@ -1,5 +1,7 @@
 # Mac timing checks
 
+The [frame processing probe](frames.md) compares JPEG encoding on every frame with checking for identical pixels first. It uses generated bitmaps.
+
 Run the production Swift executor with a callback that intercepts every event.
 
 ```sh

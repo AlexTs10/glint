@@ -110,7 +110,7 @@ def describe(measured, reference):
 
 def summarize(trials):
     summary = {}
-    for mode in ARMS:
+    for mode in (*ARMS, "fused"):
         rows = [t["arms"][mode] for t in trials if mode in t["arms"]]
         if not rows:
             continue
@@ -194,15 +194,25 @@ def run(harness, out: Path, cutoff: float):
                 for uid, blocks in selected:
                     trials.append(trial := {"id": uid, "arms": {}})
                     reference = None
-                    for name in ARMS:
+                    arms = (*ARMS, "fused") if free and not deterministic else ARMS
+                    for name in arms:
                         ensure_time(deadline)
                         if name == "routed" and free and min(free.values()) < 2:
                             data["skipped_routed"] = "Insufficient workspace headroom"
                             continue
-                        with variant(thinker, name):
-                            if len(trials) == 1:
-                                measure(harness, blocks[:2], deadline)
-                            result = measure(harness, blocks, deadline)
+                        if name == "fused" and "skipped_fused" in data:
+                            continue
+                        try:
+                            with variant(thinker, name):
+                                if len(trials) == 1:
+                                    measure(harness, blocks[:2], deadline)
+                                result = measure(harness, blocks, deadline)
+                        except (MemoryError, ValueError, ImportError) as exc:
+                            if name != "fused":
+                                raise
+                            data["skipped_fused"] = str(exc)
+                            save()
+                            continue
                         if name == "stock":
                             reference = result
                         trial["arms"][name] = describe(result, reference)

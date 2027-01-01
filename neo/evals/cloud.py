@@ -17,7 +17,8 @@ from .images import PYTHON, cpu_image, files, suites, verify_workspace
 
 RESULTS = "glint-neo-eval-results"
 HERE = Path("artifacts/evaluation")
-SUITES = ("preflight", "duplex", "safety", "arena", "office", "operator", "text", "voice")
+SUITES = ("preflight", "duplex", "safety", "arena", "office", "operator", "text", "voice", "endpoints")
+OFFLINE = {"text", "voice", "endpoints"}
 # Fixed limits for wall time. One call, no pool of idle warm containers.
 GPU_HOURLY = (2 * 0.001192 + 8 * 0.0000131 + 128 * 0.00000222) * 3600
 
@@ -82,16 +83,16 @@ def image_for(names):
     image = server.service_image
     if set(names) & {"preflight", "duplex", "safety", "arena", "office", "operator"}:
         image = cpu_image()
-    if "safety" in names:
+    if "safety" in names or "endpoints" in names:
         image = files(
             image,
             "artifacts/safety/media",
             "/opt/neo/artifacts/safety/media",
-            lambda p: p.suffix in {".jpg", ".pcm", ".json"},
+            lambda p: p.suffix in ({".jpg", ".pcm", ".json"} if "safety" in names else {".pcm"}),
         )
+    if set(names) & OFFLINE and set(names) - OFFLINE:
+        raise ValueError("Use a separate, single-tenant job for offline grounding")
     if set(names) & {"text", "voice"}:
-        if set(names) - {"text", "voice"}:
-            raise ValueError("Use a separate, single-tenant job for offline grounding")
         from .screenspot.stage import pack
 
         bundle = pack()
@@ -99,7 +100,7 @@ def image_for(names):
             "mkdir -p /opt/neo/artifacts/screenspot/input && tar xf /opt/screenspot.tar -C /opt/neo/artifacts/screenspot/input && rm /opt/screenspot.tar"
         )
     image = suites(image)
-    if set(names) & {"text", "voice"}:
+    if set(names) & OFFLINE:
         # Install an evaluation-only callback before the HTTP listener. The live image is unchanged.
         image = image.run_commands(PYTHON + " -m evals.screenspot.native --install")
     return image
