@@ -65,3 +65,14 @@ The Mac client has no additional runtime dependency.
 The [frozen readout test](../../../docs/research/2027-01-01-neo-turn-readouts.md) runs alongside the paired resolution study. The disposable worker copies the original four-class weights before Glint loads its tuned speech layer. On each packed clip the test applies both output layers to identical acoustic states and verifies that the recomputed tuned decisions match the ones returned by the regular worker. The binary gate sees exactly the same acoustic path. The probe substitutes its end decision only after each four-class detector has opened a turn.
 
 A premature close occurs before the last waveform sample is available. A timely close falls between zero and 480 ms after the final sample, using sample availability alone. A clip with no opening or no end counts as a miss. Only IDs, indices, delays and labels leave the worker. Evaluation never feeds the alternative decisions to the action model. No training is involved.
+
+## Live comparison
+
+The [interactive protocol](../../../docs/research/2027-01-01-neo-live-hearing.md) compares two isolated workers. Each command incurs its own bill. Keep both result folders. The experimental worker starts only on loopback. It packs one hearing layer at a time after the checkpoint loads and writes `fused.json` before listening. The stock worker retains the upstream hearing implementation.
+
+```sh
+python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
+  --seconds 810 --max-compute-usd 2.25 --hearing stock duplex safety
+python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
+  --seconds 810 --max-compute-usd 2.25 --hearing fused duplex safety
+```

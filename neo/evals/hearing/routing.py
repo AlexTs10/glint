@@ -94,7 +94,18 @@ def pack_projection(weight, scale):
     return packed, scale.transpose(1, 2).float().contiguous()
 
 
-def fused_projection(thinker):
+def pack_layer(layer, *, replace=False):
+    """Keep A/A weights intact, or release them one layer at a time in a dedicated worker."""
+    data = (
+        *pack_projection(layer.gu_fp8, layer.gu_scale),
+        *pack_projection(layer.dn_fp8, layer.dn_scale),
+    )
+    if replace:
+        layer.gu_fp8, layer.gu_scale, layer.dn_fp8, layer.dn_scale = data
+    return data
+
+
+def fused_projection(thinker, *, replace=False):
     """Exercise the upstream CUDA extension. Round-off and reduction order differ."""
     import torch
     import torch.nn.functional as F
@@ -118,19 +129,17 @@ def fused_projection(thinker):
         ):
             raise ValueError("Unexpected shape or device for the fixed-size fused kernel")
         sizes[device] = sizes.get(device, 0) + layer.gu_fp8.numel() + layer.dn_fp8.numel()
-    # This is an offline job with no concurrent clients. Keep the originals for A/A.
-    torch.cuda.empty_cache()
-    if any(torch.cuda.mem_get_info(d)[0] < n + 3 * 2**30 for d, n in sizes.items()):
-        raise MemoryError("Insufficient room for the second FP8 layout")
-    packed = {
-        id(layer): (
-            *pack_projection(layer.gu_fp8, layer.gu_scale),
-            *pack_projection(layer.dn_fp8, layer.dn_scale),
-        )
-        for layer in thinker.layer_weights
-    }
+    # No concurrent clients. The interactive trial has no need for two copies of FP8.
     for device in sizes:
         torch.cuda.synchronize(device)
+    torch.cuda.empty_cache()
+    if any(torch.cuda.mem_get_info(d)[0] < (2**30 if replace else n) + 3 * 2**30 for d, n in sizes.items()):
+        raise MemoryError("Insufficient room for the packed FP8 layout")
+    packed = {id(layer): pack_layer(layer, replace=replace) for layer in thinker.layer_weights}
+    for device in sizes:
+        torch.cuda.synchronize(device)
+    if replace:
+        torch.cuda.empty_cache()
 
     def replacement(self, layer, x):
         if (

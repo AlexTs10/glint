@@ -47,6 +47,41 @@ class Thinker(torch.nn.Module):
         return projection(self, layer, x, torch.arange(1, 129), None)
 
 
+def test_fused_listener_only_exists_in_a_dedicated_worker(monkeypatch):
+    from pathlib import Path
+
+    from .live import instrument, prepare
+
+    original = (Path(__file__).parents[2] / "neo_drive/web.py").read_text()
+    updated = instrument(original)
+    compile(updated, "web.py", "exec")
+    insert = updated.index("prepare_fused(harness")
+    assert updated.index("install(harness") < insert < updated.index("app = application(")
+    with pytest.raises(ValueError):
+        instrument(updated)
+    monkeypatch.delenv("EVAL_OUT", raising=False)
+    with pytest.raises(ValueError):
+        prepare(None, "127.0.0.1")
+    with pytest.raises(ValueError):
+        prepare(None, "0.0.0.0")
+
+
+def test_one_layout_per_layer_in_the_interactive_worker():
+    from .routing import pack_layer
+
+    layer = weights()
+    original = layer.gu_fp8
+    expected = pack_layer(layer)
+    assert layer.gu_fp8 is original
+    data = pack_layer(layer, replace=True)
+    assert layer.gu_fp8 is data[0] and layer.dn_fp8 is data[2]
+    assert layer.gu_scale is data[1] and layer.dn_scale is data[3]
+    assert all(
+        torch.equal(a.flatten().view(torch.uint8), b.flatten().view(torch.uint8))
+        for a, b in zip(expected, data, strict=True)
+    )
+
+
 def test_fused_kernel_transpose_roundtrip():
     w = weights()
     for data, scales in ((w.gu_fp8, w.gu_scale), (w.dn_fp8, w.dn_scale)):

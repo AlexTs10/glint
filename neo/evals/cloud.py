@@ -100,7 +100,7 @@ def collect(folder, reports):
         print("Collected", name, len(data), flush=True)
 
 
-def image_for(names):
+def image_for(names, hearing="stock"):
     image = server.service_image
     if set(names) & {"extra", "extra-controls"}:
         if len(names) != 1:
@@ -143,6 +143,8 @@ def image_for(names):
     if set(names) & OFFLINE:
         # Install an evaluation-only callback before the HTTP listener. The live image is unchanged.
         image = image.run_commands(PYTHON + " -m evals.screenspot.native --install")
+    if hearing == "fused":
+        image = image.run_commands(PYTHON + " -m evals.hearing.live --install")
     return image
 
 
@@ -169,6 +171,12 @@ def run(args):
         raise ValueError("CPU tests never require GPU flags")
     if set(names) & {"paired", "sound"} and not args.exact_h100:
         raise ValueError("Run paired tests on matching GPUs with --exact-h100")
+    if args.hearing != "stock" and (
+        names != ["duplex", "safety"] or not args.exact_h100 or args.quant != "hybrid"
+    ):
+        raise ValueError(
+            "Fused hearing requires the two isolated probes on exact H100s at hybrid precision"
+        )
     hourly = GPU_HOURLY if gpu else CPU_HOURLY
     if names != ["preflight"] and (
         not math.isfinite(args.max_compute_usd) or args.max_compute_usd < hourly * seconds / 3600
@@ -182,6 +190,7 @@ def run(args):
         "suites": names,
         "limit_s": seconds,
         "quantization": args.quant,
+        "hearing": args.hearing,
         "checkpoint_sha256": hashlib.sha256(Path(server.head).read_bytes()).hexdigest(),
         "neo_code": server.CODE,
         "weights": REV,
@@ -203,7 +212,7 @@ def run(args):
             }
         )
     fn = app.function(
-        image=image_for(names),
+        image=image_for(names, args.hearing),
         serialized=True,
         include_source=False,
         max_containers=1,
@@ -241,6 +250,7 @@ def main():
     parser.add_argument("--gpu", action="store_true")
     parser.add_argument("--exact-h100", action="store_true", help="Decline automatic H200 upgrades")
     parser.add_argument("--quant", choices=["hybrid", "int4"], default="hybrid")
+    parser.add_argument("--hearing", choices=["stock", "fused"], default="stock")
     parser.add_argument("suites", nargs="*")
     run(parser.parse_args())
 
