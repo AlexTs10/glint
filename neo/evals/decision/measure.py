@@ -155,11 +155,14 @@ class Measure:
         self.startup = output["startup_us"]
         return output
 
-    def clip(self, pcm, uid, expected=None, lead=480, noisy=False):
+    def clip(self, pcm, uid, expected=None, lead=480, noisy=False, background=None):
         audio, end = packets(pcm, lead=lead)
         if noisy:
             rng = np.random.default_rng(int(uid[:8], 16))
             audio = (audio * 0.45 + rng.standard_normal(len(audio)) * 80).clip(-32768, 32767).astype("<i2")
+        if background is not None:
+            ambient = np.resize(background, len(audio))
+            audio = (audio * 0.7 + ambient * 130).clip(-32768, 32767).astype("<i2")
         data = self.evaluate(audio)
         return {"id": uid, "expected": expected, **describe(data, lead, end)}
 

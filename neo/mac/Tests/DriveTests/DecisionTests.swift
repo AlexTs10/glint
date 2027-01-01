@@ -64,7 +64,7 @@ final class DecisionTests: XCTestCase {
         guard case .began(21) = try stream.receive(packet, scores: speech),
             case .consider(let one) = try stream.receive(packet, scores: end)
         else { return XCTFail("Expected turn") }
-        XCTAssertEqual(one.samples.count, 5 * packet.count)
+        XCTAssertEqual(one.samples.count, 12 * packet.count)
         XCTAssertFalse(stream.accept(try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 0, 1])))
         _ = try stream.receive(packet, scores: speech)
         guard case .consider(let two) = try stream.receive(packet, scores: end)
@@ -93,6 +93,36 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(result.decision, .pause)
         XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 1, 0, 0, 0]).decision, .resume)
         XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0.3, 0, 0, 0.2, 0.5, 0]).decision, .pause)
+    }
+
+    func testRollingHistoryContainsOnlyAudioSinceTheLastAcceptedTurn() throws {
+        var stream = SpeechStream()
+        for i in 1...14 {
+            _ = try stream.receive([Float](repeating: Float(i), count: 640), scores: quiet)
+        }
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let one) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Missing first turn") }
+        XCTAssertEqual(one.samples.first, 5)
+        XCTAssertEqual(one.samples[9 * 640], 14)
+        XCTAssertTrue(stream.accept(try SpeechResult(candidate: one, scores: [1, 0, 0, 0, 0, 0])))
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let two) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Missing second turn") }
+        XCTAssertEqual(two.samples, packet + packet)
+    }
+
+    func testWeakSpeechCannotStartATurnButCanInvalidateAnEnd() throws {
+        var stream = SpeechStream()
+        let uncertain: [Float] = [0.05, 0.95, 0]
+        guard case .none = try stream.receive(packet, scores: uncertain),
+            case .began(2) = try stream.receive(packet, scores: speech),
+            case .consider(let candidate) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Unexpected boundary") }
+        _ = try stream.receive(packet, scores: uncertain)
+        let score = try SpeechResult(candidate: candidate, scores: [0, 0, 0, 0, 1, 0])
+        XCTAssertFalse(stream.accept(score))
+        XCTAssertEqual(stream.first, 2)
     }
 
     func testLimitDiscardsTheEntireTailUntilQuiet() throws {

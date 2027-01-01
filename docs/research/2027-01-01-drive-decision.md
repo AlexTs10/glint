@@ -32,8 +32,12 @@ Compare a small causal acoustic model with an English speech encoder for the hig
 
 ## First frozen result
 
-[Measured results](../../neo/results/evaluation/decision.md) show that the matched timing and interruption targets passed. Explicit resumes reached 75%, two synthetic cancellations were forwarded, and the noise clips frequently caused a hold. The previous warning failures remain unresolved. Keep the system experimental.
+[Measured results](../../neo/results/evaluation/decision-first.md) show that the matched timing and interruption targets passed. Explicit resumes reached 75%, two synthetic cancellations were forwarded, and the noise clips frequently caused a hold. The previous warning failures remain unresolved. Keep the system experimental.
 
 ## Follow-up plan after the first run
 
 Keep the first measurements in Git. Freeze all original tests as regression checks. Before considering a second candidate, split independent MUSAN noise clips into 128 training examples, 32 for development and 32 for one final check. Test uninterrupted backgrounds and speech mixed with background. Keep the speech classifier separate from the capture clock. Add varied longer instructions, corrections and cancellations from an independent vocabulary. Make an additional test with unseen voices and wording. Score these only after selection. Any new assessment on the first suite is a regression comparison. Do not select operating points on those examples. Report the cost in detection time and real stops. Keep automation off if an explicit safety or warning check fails.
+
+## Follow-up result
+
+[Revised measurements](../../neo/results/evaluation/decision.md) show that the extra frequency detail, noise augmentation and a 400 ms pre-roll reduced background holds on the regression files from 406 to zero. Three of the 32 new environmental recordings triggered a hold. On longer development phrases with real background audio, 56/80 decisions were correct versus 5/80 originally. On new voices with new phrases, that result did not carry over sufficiently to support promotion. Of 24 clean explicit resumes, five were recognized. One of 24 clean stop requests was forwarded. All 13 obsolete proposals were blocked, but opening eligibility fell to 37/42. The evidence supports a local reversible hold. Keep the semantic policy experimental and measure recovery in a future isolated desktop test before promotion.

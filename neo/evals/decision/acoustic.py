@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 from .assets import ROOT
+from .background import environment, noise
 from .data import human_train, synthetic
 
 PACKET = 640
@@ -27,16 +28,17 @@ class Timing(nn.Module):
         freq = torch.logspace(np.log10(65), np.log10(7640), 96)[:, None]
         angle = 2 * torch.pi * freq * t
         self.register_buffer("basis", torch.cat([angle.cos(), angle.sin()]) * torch.hann_window(320) / 16)
-        self.gru = nn.GRU(48, STATE, batch_first=True)
+        self.pre = nn.Sequential(nn.Linear(96, 112), nn.GELU(), nn.Linear(112, 64), nn.LayerNorm(64))
+        self.gru = nn.GRU(64, STATE, batch_first=True)
         self.output = nn.Linear(STATE, 3)
 
     def spectrum(self, pcm):
         real, imag = (pcm.reshape(-1, 320) @ self.basis.T).chunk(2, dim=-1)
-        power = (real.square() + imag.square()).view(-1, 24, 4).mean(-1)
-        return ((torch.log(power + 1e-10) + 12) * 0.18).reshape(pcm.shape[0], -1, 48)
+        power = (real.square() + imag.square()).view(-1, 48, 2).mean(-1)
+        return ((torch.log(power + 1e-10) + 12) * 0.18).reshape(pcm.shape[0], -1, 96)
 
     def predict(self, x, state=None):
-        out, state = self.gru(x, state)
+        out, state = self.gru(self.pre(x), state)
         return self.output(out), state
 
     def forward(self, pcm, state):
@@ -44,7 +46,7 @@ class Timing(nn.Module):
         return scores.softmax(-1), state
 
 
-def session(rng, clips, delay_ms):
+def session(rng, clips, delay_ms, backgrounds=()):
     """Place complete speech regions, natural gaps, distractor sounds and noise on a causal clock."""
     n = LENGTH * PACKET
     amp = 10 ** rng.uniform(-4.8, -2.25) if rng.random() < 0.78 else 0
@@ -57,7 +59,13 @@ def session(rng, clips, delay_ms):
             start = rng.integers(0, n - 280)
             data[start : start + 280] += rng.normal(0, 0.035, 280) * np.exp(-np.arange(280) / 60)
     labels = np.zeros(LENGTH, dtype="int64")
-    if rng.random() < 0.12:
+    if backgrounds and rng.random() < 0.62:
+        sound = environment(rng, backgrounds, n)
+        if rng.random() < 0.36:
+            data += sound * 10 ** rng.uniform(-3.2, -0.75)
+            return data.clip(-1, 1), labels
+        data += sound * 10 ** rng.uniform(-3.6, -1.92)
+    if rng.random() < 0.10:
         return data, labels
     i = int(rng.integers(100, 16000))
     while i < n:
@@ -67,7 +75,7 @@ def session(rng, clips, delay_ms):
         data[i:j] += pcm[: j - i] * (gain / 32768)
         # Multiple opportunities for a close. Never force one lucky block to
         # carry an entire turn. Keep a pause inside a command in the same span.
-        first = (i + 240) // PACKET
+        first = (i + 880) // PACKET
         end = (j + round(delay_ms * RATE / 1000)) // PACKET
         labels[first:end] = OPEN
         labels[end : end + 12] = CLOSE
@@ -75,12 +83,14 @@ def session(rng, clips, delay_ms):
     return data.clip(-1, 1), labels
 
 
-def examples(model, clips, count, seed, delay_ms):
+def examples(model, clips, count, seed, delay_ms, backgrounds):
     rng = np.random.default_rng(seed)
     xs, ys = [], []
     with torch.no_grad():
         for i in range(0, count, 32):
-            data, label = zip(*(session(rng, clips, delay_ms) for _ in range(min(count - i, 32))))
+            data, label = zip(
+                *(session(rng, clips, delay_ms, backgrounds) for _ in range(min(count - i, 32)))
+            )
             xs.append(model.spectrum(torch.from_numpy(np.stack(data))))
             ys.append(torch.from_numpy(np.stack(label)))
     return torch.cat(xs), torch.cat(ys)
@@ -94,7 +104,7 @@ def padded(audio, lead=480, tail=1400):
     return data.reshape(-1, PACKET), end
 
 
-def edges(scores, onset=0.7, close=0.72):
+def edges(scores, onset=0.995, close=0.72):
     begin = None
     for i, (_, hold, finish) in enumerate(scores):
         if begin is None:
@@ -155,22 +165,23 @@ def export(model, dest):
     np.testing.assert_allclose(hidden, state.detach().numpy(), atol=2e-5)
 
 
-def train(out, *, human=True, epochs=26, count=3072, delay_ms=200):
+def train(out, *, human=True, epochs=36, count=4096, delay_ms=200):
     torch.set_num_threads(2)
     torch.manual_seed(7019)
     model = Timing()
     clips = [a for r, a in synthetic("train")]
     if human:
-        clips = clips * 4 + [a for r, a in human_train()]
+        clips = clips * 2 + [a for _, a in human_train()]
     val = [a for r, a in synthetic("dev")]
+    backgrounds = noise("train") if human else ()
     opt = torch.optim.AdamW(model.parameters(), lr=0.004)
-    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, epochs, eta_min=0.0004)
+    # The release checkpoint was chosen on development audio along a 48-epoch schedule.
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, 48, eta_min=0.0004)
     criterion = nn.CrossEntropyLoss(weight=torch.tensor([1.0, 1.0, 2.0]))
     results = []
-    best = None
     for epoch in range(epochs):
         if epoch % 6 == 0:
-            x, y = examples(model, clips, count, 901 + epoch, delay_ms)
+            x, y = examples(model, clips, count, 901 + epoch, delay_ms, backgrounds)
         model.train()
         losses = []
         for idx in torch.randperm(count).split(64):
@@ -187,23 +198,17 @@ def train(out, *, human=True, epochs=26, count=3072, delay_ms=200):
         row = {"epoch": epoch + 1, "train_loss": round(float(np.mean(losses)), 5), **report}
         print(row, flush=True)
         results.append(row)
-        key = (report["valid"] - report["early"], -report["split_or_missing"], -row["train_loss"])
-        if best is None or key > best[0]:
-            best = (key, epoch, {k: v.clone() for k, v in model.state_dict().items()})
-    model.load_state_dict(best[-1])
     out.parent.mkdir(parents=True, exist_ok=True)
     export(model, out)
-    (out.with_suffix(".json")).write_text(
-        json.dumps({"selected": best[1] + 1, "dev": results}, indent=2) + "\n"
-    )
+    (out.with_suffix(".json")).write_text(json.dumps({"selected": epochs, "dev": results}, indent=2) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "timing.onnx")
     parser.add_argument("--synthetic-only", action="store_true")
-    parser.add_argument("--epochs", type=int, default=26)
-    parser.add_argument("--count", type=int, default=3072)
+    parser.add_argument("--epochs", type=int, default=36)
+    parser.add_argument("--count", type=int, default=4096)
     parser.add_argument("--delay-ms", type=int, default=200)
     args = parser.parse_args()
     train(

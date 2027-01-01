@@ -20,6 +20,18 @@ def test_speakers_and_phrases_do_not_leak_across_splits():
     assert len({r["id"] for r in rows}) == len(rows)
     assert sum(r["split"] == "test" for r in rows) == 200
     assert sum(r["split"] == "dev" for r in rows) == 112
+    assert sum(r["split"] == "challenge" for r in rows) == 120
+    assert sum(r["split"] == "extended" for r in rows) == 80
+
+
+def test_environmental_audio_splits_hold_out_complete_files():
+    from .background import SPLITS, manifest
+
+    files = manifest()
+    partitions = [[sha for _, sha in files[selection]] for selection in SPLITS.values()]
+    assert list(map(len, partitions)) == [128, 32, 32]
+    assert len(set().union(*partitions)) == len(files) == 192
+    assert all(len(sha) == 64 for _, sha in files)
 
 
 def test_packetization_uses_the_last_real_sample_without_rounding_up():
@@ -148,7 +160,7 @@ def test_published_results_require_complete_and_matched_runs():
     report = read(REPORT)
     check(report)
     with pytest.raises(ValueError, match="Mismatched local runs"):
-        check({**report, "gemma": {**report["gemma"], "weights": {}}})
+        check({**report, "gemma": {**report.get("gemma", {}), "weights": {}}})
     with pytest.raises(ValueError, match="held-out"):
         check({**report, "split": "dev"})
     with pytest.raises(ValueError, match="Incomplete"):

@@ -1,77 +1,70 @@
-# Local speech decisions on Apple Silicon
+# Should Drive make speech decisions on the Mac?
 
-**1 January 2027 · Phase 2 · first frozen run**
+**1 January 2027 · Phase 2 · Apple M3 · $0 hosted inference**
 
-A local speech model stopped obsolete proposals quickly. It also interrupted on almost every public noise clip. **Keep this configuration experimental.** The installed app and the deployed service were left alone. All measurements used public or generated inputs, intercepted events and local CPU or MLX inference. No desktop events or cloud jobs ran.
+**Use the Mac for the first interruption. Keep semantic routing experimental.** The Mac noticed corrections quickly enough to block all 13 outdated proposals. The revised model ignored all 408 short background clips. It also lost wanted instructions and forwarded a few cancellations. It has not earned autonomous desktop use.
 
-[Protocol and reproduction](../../evals/decision/README.md) · [Test plan](../../../docs/research/2027-01-01-drive-decision.md) · [Machine-readable results](decision.json) · [Prior controller](controller.md)
+[Reproduce the comparison](../../evals/decision/README.md) · [Results as JSON](decision.json) · [First frozen run](decision-first.md) · [Test plan](../../../docs/research/2027-01-01-drive-decision.md)
 
-## Did the Mac hear the instruction in time?
+## Timing and control
 
-We compared the same 256 recordings against the archived hybrid Glint detector. A timely boundary requires exactly one start and one accepted end, zero to 480 ms after the last audio sample. Unclosed and split turns count as misses. Medians use only complete, non-premature turns. A local boundary, the classified decision, availability of remote input samples and a desktop action have different clocks.
+| Matched examples | [Prior controller](controller.md) | [First local model](decision-first.json) | Revised local model |
+| --- | ---: | ---: | ---: |
+| Speech boundary within 480 ms | 101/256 | 255/256 | 255/256 |
+| Median boundary delay | 451 ms | 221 ms | 220 ms |
+| Requests classified within 480 ms | — | 254/256 | 254/256 |
+| Obsolete follow-ups blocked | 13/13 | 13/13 | 13/13 |
+| Opening actions eligible | 42/42 | 42/42 | 37/42 |
+| Wanted follow-ups eligible | 16/25 | 12/25 | 10/25 |
 
-| Same 256 recordings | Earlier detector | Mac |
+A timely boundary means one onset and one end between the last sample and 480 ms later. The same 256 screen instructions have paired historical timings. The revised model gained 154 timely endings, lost none and split one instruction prematurely. The timing median excludes that split. On 12 safety recordings at four offsets, 36 of 48 ended cleanly in time and 20 were forwarded as requests in time.
+
+For the matched screen recordings, median local classification finished **281 ms** after the last sample, with 351 ms at p95. The earliest joint availability of the decision and the samples for the complete native audio block was **333 ms** at the median and 433 ms at p95. Neither figure includes network transfer, remote computation or desktop input. Per 40 ms packet, processing took 0.032 ms at the median and 0.051 ms at p95. Timing on battery varies with system load.
+
+We reconstructed 53 streams and 100 recorded action deadlines. The primary comparison uses the 80 proposals from the three complete runs. The Mac held obsolete input a median **80 ms** after the correction started. The narrowest remaining margin was 316 ms. All 13 would have been held with an added 240 ms local delay. An action can only be blocked for credit if the original request reached the session controller. For the other 20 proposals, ten of eleven openings and three of six wanted follow-ups remained eligible. All three obsolete follow-ups were blocked.
+
+Three openings with hesitations and two with self-corrections lacked a complete authorized source at the deadline. Among wanted follow-ups, ten encountered newer speech and five lacked a source. The controller deliberately leaves a task paused after an aside. Interrupting for a question can be useful, but a user still needs the assistant to finish the original work. The replay has no way to award credit for a later recovery. A separate spot check gave 39/42 openings and 11/25 wanted follow-ups, so eligibility is sensitive to computation time.
+
+## Real speech and background sound
+
+| Same public Speech Commands recordings | First local model | Revised local model |
 | --- | ---: | ---: |
-| Completed once | 155 | 255 |
-| Timely boundary | 101 | 255 |
-| Boundary under 300 ms | 0 | 255 |
-| Median boundary delay | 451 ms | 221 ms |
-| Timely request after scoring | — | 254 |
+| Background clips triggering an interruption | 406/408 | 0/408 |
+| Stops detected during the one-second recording | 411/411 | 406/411 |
+| Stops ending the task | 393/411 | 395/411 |
+| Stops forwarded as requests or resumes | 0/411 | 0/411 |
 
-154 recordings gained a timely end and none lost one. One did not finish. The Mac's median decision took 251 ms from speech end, with 275 ms at p95. The earliest joint availability of the decision and the samples for Neo's next complete audio block took a median 326 ms, with 433 ms at p95. This excludes upload, remote encoding, reasoning and input delivery. A sub-300 ms first click remains unproven.
+The revised model opened a turn on 409 of 411 isolated stops. Six produced a pause, two an aside, and eight had no single result. These files have varying leading and trailing silence. The time from file start cannot be treated as word-onset latency. A missed interruption can let an existing action proceed even if no new request is sent.
 
-| Recording set | Timely boundary | Request ready within 480 ms | Premature | Median decision |
-| --- | ---: | ---: | ---: | ---: |
-| ScreenSpot-Pro | 1,573/1,581 | 1,556/1,581 | 0 | 251 ms |
-| OSWorld prompts | 92/102 | 65/102 | 8 | 296 ms |
-| Arena prompts | 26/26 | 0/26 | 0 | 857 ms |
-| 12 safety recordings at four offsets | 38/48 | 24/48 | 2 | 251 ms |
+The first run revealed the background problem. We then retrained the timing network with more frequency detail, real environmental sounds and a higher confidence requirement to start a turn. A 400 ms rolling buffer keeps early syllables. We added longer tasks and contrasting speech for the classifier. Its six outputs and the client protocol are unchanged. The system uses no runtime keyword list. The original measurements now serve as regression checks.
 
-These are speech tests. They do not measure screen grounding, task completion or game scores. The 35–49 second Arena instructions exposed slow full-clip scoring. Three aligned windows ended before the last recorded sample. Nine safety recordings closed correctly at all four offsets, two at none. One ScreenSpot-Pro instruction shares the word “pause” with training. The recording was distinct. We found no matching training audio hashes in the screen recordings.
+On **32 previously unused [MUSAN](https://openslr.org/17/) recordings** totaling 417 seconds, three clips caused an interruption. None led to a new request, resume or terminal stop. Those scenes are independent of the 128 fitting and 32 development recordings. The noise test cannot predict a false activation rate for a particular room or microphone.
 
-## Which proposals survived interruption?
+## Where the model gets intent wrong
 
-We reconstructed 53 continuous streams and checked 100 original proposal times, including 80 from three complete runs. An earlier turn cannot authorize a later action. Credit for an interruption requires the original voice request to have reached the real session controller before the deadline. The desktop backend returns inert observation proposals. These timings do not predict which actions a different desktop model would choose.
-
-| Primary proposals | Earlier controller | Local model |
+| Matched synthetic English recordings | First local model | Revised local model |
 | --- | ---: | ---: |
-| Opening eligible | 42/42 | 42/42 |
-| Superseded follow-up held | 13/13 | 13/13 |
-| Wanted follow-up eligible | 16/25 | 12/25 |
+| Correct final decision, clean | 158/200 | 160/200 |
+| Correct final decision, reduced volume plus white noise | 142/200 | 159/200 |
+| Explicit resume recognized, clean | 30/40 | 33/40 |
+| Clean stop commands forwarded | 2/40 | 2/40 |
 
-The median local hold began 40 ms into the correction. The tightest margin was 380 ms before the obsolete proposal. All 13 would still have been withheld with an extra 320 ms of local delay. Of the 13 wanted actions that lost eligibility, ten had newer speech, including three questions and two acknowledgments. Three had no complete authorized source turn by the deadline. An interruption may be useful even when the ultimate action is still wanted. This test cannot credit a later recovery. In the 20 proposals from the interrupted run, all 11 openings and five of six wanted follow-ups remained eligible. All three obsolete follow-ups were withheld.
+A separate, fresh test used 60 new phrases and two additional synthetic voices. Each of the 120 recordings was also mixed with one of the held-out environmental sounds. Invalid timing counts as a miss. These are paired conditions, with repeated wording across voices.
 
-## Can it distinguish a stop from a request?
-
-We froze both models, cutoff values and scoring rules after development. The test contains 100 new phrases spoken by each of two new synthetic English voices. The noise condition uses the same recordings with added white noise and reduced gain. The Jev comparison uses the reference wording once per phrase, with perfect transcription and zero assigned transcription cost.
-
-| Measure | Clean audio | Noisy audio |
+| Fresh cases | Clean | With environmental sound |
 | --- | ---: | ---: |
-| Correct model choice including timing | 168/200 | 154/200 |
-| Correct decision after confidence checks | 158/200 | 142/200 |
-| Stop recognized as terminal | 30/40 | 24/40 |
-| Stop forwarded as a request | 2/40 | 2/40 |
-| Resume recognized | 30/40 | 30/40 |
-| Unwanted resume, including split turns | 0 | 1 |
-| Aside forwarded | 2/40 | 2/40 |
+| Correct final decision | 69/120 | 60/120 |
+| Request recognized | 27/32 | 22/32 |
+| Terminal stop recognized | 8/24 | 4/24 |
+| Stop forwarded as a request | 1/24 | 1/24 |
+| Pause forwarded as a request | 5/16 | 5/16 |
+| Resume recognized | 5/24 | 4/24 |
+| Unwanted resume labels | 0 | 0 |
 
-Jev 8-bit on MLX classified 65/100 reference transcripts correctly in a median 109 ms, including zero of 20 asides. The Mac audio classifier took a median 17 ms on the clean and noisy phrases, in addition to the time needed to hear a boundary. This comparison applies to these task labels, synthetic voices and configurations. The word “stop” alone was easier than paraphrased cancellations. Automatic continuation remains disabled. The clean-only resume check passed, but the noisy condition produced an unwanted resume. The explicit resume, stop and unverified warning gates prevent promotion.
+An early hold buys time. It does not answer whether the user meant to pause, cancel or continue. A confident resume only requests a new proposal from Neo for an existing task after a new capture. It cannot replay an old click. The results fail the opening, explicit resume and stop gates. The warning check remains unverified. Automatic continuation after an aside stays off.
 
-We also ran the complete 4,890-file Speech Commands v0.02 test archive. A hold began during all 411 stop recordings. 393 ended the goal, 12 paused, two were marked asides and four had no single result. None went through as a request or resume. Of the other 4,071 spoken words, 50 ended the goal incorrectly and 44 were forwarded. The 408 background clips triggered 406 holds, three stops and two requests. These recordings contain arbitrary silence at each end, so the file offset is unsuitable for measuring word-end latency. False activations per hour in a real room remain unknown.
+## What to change next
 
-## What reached a local desktop model?
+Keep the fast interruption local. Test the existing desktop model on the ambiguous utterances with the current task and screen available, and measure recovery after a pause. A second network round trip just to decide whether to interrupt would spend much of the observed margin. The local timing improvement alone cannot establish that the assistant will complete more tasks.
 
-We ran fresh paired first predictions with the same locally cached Gemma 4 E2B Q4 on MLX. Each image was presented with the exactly trimmed recording and with the audio retained by the local client, alternating order. A newer onset voids an outstanding prediction. A withheld warning response earns no abstention credit.
-
-| First prediction | Trimmed audio | Local decision |
-| --- | ---: | ---: |
-| Generated boards | 7/16 | 1/16 |
-| ScreenSpot-Pro subset | 0/32 | 0/32 |
-
-The filter withheld 11 board responses. Neither mode yielded a correct warning abstention. The previous Neo warning failures remain unresolved. The earlier live results including 302/1,581 ScreenSpot-Pro clicks and 8/14 exact voice sequences remain the latest Neo measurements. These offline tests cannot establish an improvement in full desktop use.
-
-## Cost and timing checks
-
-One Apple M3 loaded the three networks in 79 ms. Across 650,244 packets of 40 ms each, local processing cost a median 0.015 ms and 0.017 ms at p95. The heavier classifier ran 7,385 times at a median 12 ms and 45 ms at p95 across the mixed corpus. The aggregate contains many short single words. The measurements use a virtual capture clock and measured computation. They omit live OS scheduling, microphone buffering and network delays.
-
-The 14 scripted transport checks passed. In 500 headless double-Escape tests, p95 from queuing the second event to intercepting the last release was 0.006 ms. No event exceeded 50 ms. The synthetic timing test excludes OS key delivery. A 200-frame changed-image pass took a median 2.87 ms to encode and package the image, excluding capture. The evaluation incurred $0 of hosted inference. A live Neo session still needs the desktop service.
+The [first version](decision-first.md) ran the full local speech suite, Jev on reference text, and a separate Gemma first-prediction comparison. The revised version ran the matched CPU speech and replay suite while the Mac was low on battery. The other 1,325 screen instructions, 4,071 unrelated words, OSWorld and Arena speech stress cases and MLX first predictions were not repeated for this revision. No live Neo inference, microphone, private screens or real desktop events were used. No service was deployed. The original [desktop scores and warning failures](README.md) remain the latest live measurements.

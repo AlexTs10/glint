@@ -19,6 +19,7 @@ VOICES = {
     "train": ("Daniel", "Karen", "Tara", "Rishi", "Flo (English (US))"),
     "dev": ("Samantha", "Reed (English (US))"),
     "test": ("Moira", "Tessa"),
+    "challenge": ("Eddy (English (UK))", "Sandy (English (US))"),
 }
 
 
@@ -28,7 +29,7 @@ def phrases():
     for line in Path(__file__).with_name("phrases.txt").read_text().splitlines():
         if line.startswith("["):
             split, label = line[1:-1].split()
-            if (split not in VOICES and split != "contrast") or label not in GROUPS:
+            if (split not in VOICES and split not in ("contrast", "extended")) or label not in GROUPS:
                 raise ValueError("Malformed group")
         elif line and not line.startswith("#"):
             key = re.sub(r"[^a-z]", "", line.lower())
@@ -42,7 +43,8 @@ def phrases():
 def inventory():
     rows = []
     for split, label, text in phrases():
-        for speaker in VOICES["train" if split == "contrast" else split]:
+        voices = {"contrast": "train", "extended": "dev"}.get(split, split)
+        for speaker in VOICES[voices]:
             uid = hashlib.sha256((speaker + "/" + text).encode()).hexdigest()[:16]
             rng = random.Random(uid)
             rows.append(

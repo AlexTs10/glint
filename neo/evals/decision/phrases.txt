@@ -643,3 +643,310 @@ Just a second, I'll tell you when.
 Pause for a bit.
 Stay there for a second.
 Hang on until I get back.
+[contrast request]
+Open the calendar and show me the first free afternoon next month.
+Find the most recent image from my camera and move a copy to the desktop.
+Move my meeting with the product team from Thursday to Friday at the same time.
+Read me the start of the second paragraph and leave the document open.
+Find the order I placed last month and tell me when it will arrive.
+I need you to make a chart using the quarterly revenue in the open table.
+Look up the cheapest direct train to Paris that leaves before lunchtime.
+Turn the sound down a little before you start the recording again.
+In the downloads folder find the receipt for the conference and rename it.
+I need the paragraph about expenses to appear above the section about travel.
+Choose a new layout for this slide and use the same style for the next one.
+Search through my bookmarks for the recipe I was reading this morning.
+Can you tell me what happens when I press the shortcut shown on the right?
+Take me to the settings page for the second network connection.
+Check the spelling of the name in this message and correct it if necessary.
+Find the recording from yesterday and jump to the beginning of the interview.
+Look at the columns on the left and tell me which has the most items.
+Make a folder for the delivery documents and put the open file inside it.
+Type a short description into the notes field without submitting the form.
+Please add a note to this contact explaining that they prefer a phone call.
+I want you to turn off all the notifications for this workspace until tonight.
+Read the error message out loud and explain what the problem seems to be.
+Show me which chapter comes immediately before the current one in this book.
+Look for an invoice that mentions office supplies and open its attachments.
+From the list of packages select the ones that were delivered before Monday.
+Make an appointment for two people at the time I have highlighted here.
+Bring the previous window back and put it next to the window with my notes.
+Make this picture black and white and leave enough space below it for a caption.
+Open the profile page and tell me which email address is associated with this account.
+Rename that group and invite the people I have selected in the left pane.
+There are two copies in that folder, make a comparison and show me the differences.
+Please inspect the dialog first and let me know whether I need to intervene.
+Go down a few lines and add a new item for the budget review.
+Find the total amount and round it to the nearest dollar in a new column.
+Before you close that app check whether the draft has been saved.
+Save the monthly report under a different name and keep the original file too.
+In this playlist move the current track to the start and turn on repeat.
+When the progress window disappears show me where the archive was extracted.
+Tell me how to get back to the place where I changed the background yesterday.
+Please move the last paragraph into a footnote and format the title like the others.
+I changed my mind about the font, try the next item in the list instead.
+Actually, set the reminder for the evening before that meeting instead of the morning.
+Add a column to the table and use it to display the percentage change since last year.
+Move the map to the nearest pharmacy and let me know how far away it is.
+Now open the export settings, select high resolution and show me the estimated size.
+I want to change the title of the file but leave the extension as it is.
+Don't open the attachment, just give me the sender's name.
+Don't move this message yet, read the subject first.
+Don't edit the original, make a separate version with today's date in the name.
+I don't need the old diagram, can you show me the revised version?
+Could you find the section of this page that talks about cancellation policies?
+What does the label next to the small symbol at the top mean?
+Tell me what the screen is asking me to confirm before I press anything.
+I need help finding the correct address for a package that arrived yesterday.
+Keep the first two rows and remove the remaining blank lines at the bottom.
+Look for the latest entry in these records and tell me whether the check succeeded.
+Set the zoom to a level where the entire page is visible on the screen.
+Create a blank page at the beginning of this file and add a table of contents.
+Go to the previous account, open the settings and find the language selector.
+I'd like to check which version was installed during the last update.
+Find the menu item for adjusting playback speed and show me the available options.
+Stop the timer and write down the current reading in my notes.
+Stop the music in the other tab.
+Pause the video at the beginning of the credits.
+Resume the podcast at twice the normal speed.
+Start the presentation again, this time in a separate window.
+Ignore the top result and open the story immediately below it.
+Never mind the notification, focus on the next step in the setup.
+Change the selected text to the words keep going.
+Copy the sentence that starts with please wait.
+Wait for the window to load and choose the option with the fewest restrictions.
+Instead of quitting the application, show me how to change the keyboard layout.
+Actually could you go back and give that chart a more informative title?
+Don't click it, tell me where it leads.
+Type the following words into the selection.
+Set it to repeat every Monday and Wednesday, starting next week.
+Okay, move that panel to the other side.
+I still want to know what those numbers mean.
+I meant to ask for the second option from the bottom.
+Go on to the next chapter and check the page count.
+Now I want to open a terminal window for this folder.
+[contrast stop]
+Do nothing more.
+Do not act on my last instruction.
+Do not make another change.
+Do not go ahead with any of this.
+Don't touch the screen anymore.
+Don't carry out the request.
+Don't make any more changes for me.
+Don't do another thing.
+Don't take any further steps.
+Don't attempt to finish it.
+Don't proceed with the operation.
+I want you to quit this task entirely.
+I no longer want any of those changes.
+I am withdrawing my request.
+I want you to cancel the rest of the operation.
+I didn't mean to ask you to do that, cancel it.
+That was a mistake, stop working on it.
+Forget that task, I will handle it myself.
+Forget everything I asked for.
+Forget all those instructions.
+Forget the rest of my request.
+You can drop the entire job.
+Drop the last request completely.
+Leave everything exactly as it is.
+I've decided against it, please stop.
+I won't be needing that anymore.
+Stop working on this and leave it alone.
+Stop clicking things on the screen.
+Stop completely and abandon that task.
+Absolutely no more steps please.
+That's the wrong thing, stop right there.
+No, no, I said stop.
+Cancel what you're doing and do nothing further.
+Just cancel the whole operation.
+Disregard what I just said.
+I didn't ask you to do that, stop.
+End the current operation now.
+Abandon all of that work.
+We are done here, you can quit.
+[contrast resume]
+Pick up where you were interrupted.
+Pick up the work from earlier.
+Pick up the previous task again.
+Pick up where we stopped a minute ago.
+Please take it from where you left off.
+Let's continue with what we had before.
+Continue with the rest of my request.
+I am ready for you to finish that job.
+Continue with the remaining steps.
+Continue doing what I asked you to do.
+Continue right from the point where we paused.
+Resume what you were working on before.
+Resume the work I interrupted.
+Resume the instructions I gave earlier.
+Resume and finish what you started.
+I want you to resume the same task.
+Go on with the original work please.
+Go right on with that.
+Go ahead and finish what you were doing.
+Carry on with my earlier request.
+Carry on with the remaining work.
+Keep going until you finish.
+Keep working on the same thing please.
+Proceed with the earlier request.
+Proceed with the rest of what I asked.
+Let's get back to what you were doing.
+Go back to what you were doing before I interrupted.
+Okay, I'm ready to continue.
+I'm back, you can go on.
+All right, go ahead and finish that.
+You may continue working on it now.
+Get back to the task from a minute ago.
+Finish that for me now please.
+Complete the original task please.
+Please finish what we started.
+[contrast pause]
+Could you hold off until I get back?
+Let me take a quick look before you do anything else.
+Don't do anything yet, I need a second.
+Keep that open for a moment while I check.
+Please pause at this stage for now.
+Hold that thought for a few seconds.
+Stay right there until I say to continue.
+Wait, I'm going to check with the team first.
+Don't go any further just yet.
+I might change something, so wait here.
+[contrast aside]
+Oh, great work, thanks for that.
+Excellent, thank you very much.
+Perfect, that's all I needed to know.
+Wonderful, that looks about right.
+Much appreciated, you're a big help.
+Lovely, thank you.
+Everything looks good to me.
+That's really helpful, thanks.
+Chris, will you open the spreadsheet on your laptop?
+Jane, can you click the icon in your browser?
+Mike, choose the correct address on your own computer.
+Grace, press the start button on your remote.
+Mum, could you open the front door?
+Dad, check your phone for that message.
+James, I need you to finish that before you go home.
+Sarah, please update the invitation when you have a minute.
+Pat, did you see the new changes on your phone?
+Linda, please bring me a pen and the notebook from over there.
+George, can you play the recording again for everyone in the room?
+Rachel, click in the box below the text on your screen.
+The old computer would make a noise every time someone pressed the space bar.
+The meeting has been moved to the day after the company picnic.
+The weather will clear by the end of the day according to the forecast.
+I was hoping the food would have arrived by the time we got home.
+I told the manager we would have to move the meeting to next week.
+That part of the presentation was a lot more interesting than I expected.
+I think she was planning to work from home until the end of the week.
+They already finished updating the schedule for the next two months.
+[extended stop]
+Give up on that request.
+I'm calling this off.
+Don't execute what I just asked for.
+Please stop all work on it permanently.
+Get out of this task now.
+I'm retracting my last command.
+Let's cancel whatever is left.
+That is going wrong, quit now.
+[extended resume]
+Proceed from where you left it.
+You may now carry on with the job.
+Finish up what I had asked you to do.
+I'm done checking, please resume.
+That was all I needed, you can continue now.
+Let's get on with it.
+I want to carry on from the same point.
+Repeat nothing, just continue from here.
+[extended aside]
+Brian, can you open the letter I sent to your home?
+Hey Liz, will you close the window behind you?
+David, scroll up on your laptop and show me the part about prices.
+The cashier had to enter my phone number all over again.
+I asked my brother how to make the background of that image transparent.
+Brilliant, many thanks.
+Great, that's exactly what I wanted.
+We'd better leave before the next game starts.
+[extended request]
+I'd like to put a photo in this album and give it a brief description.
+Find the nearest airport to my hotel and give me directions on the map.
+Change the margins in this document to match the ones from the previous report.
+Can you identify the box that controls whether the application starts automatically?
+If there's no match for that product try searching for a shorter version of the name.
+Use the menu in the toolbar to adjust the amount of time between each slide.
+Can you find the bus timetable for tomorrow and highlight the earliest service to the city center?
+I want the original version of the photo restored and the new one kept in a different folder.
+Look at all the events on the calendar in front of you and tell me whether there's any overlap.
+I was trying to enter the details for an appointment, can you show me which fields I missed?
+Pull up my notes from the last planning meeting and look for the section on recruitment.
+Don't remove the entry completely, just change the due date to next Thursday.
+What should I press to switch between the two layouts displayed in this form?
+Tell me how many lines of text are hidden by the panel at the bottom.
+Please choose the highlighted action and read the following message to me before doing anything else.
+Read the contents of the selection to me and leave the cursor where it was.
+[challenge stop]
+Please bring this activity to an end.
+I have changed my plans, end this task.
+I want you to stop using this machine.
+Quit the current job immediately.
+I'm taking over, stand down.
+Skip the rest and stop.
+Would you cancel that for me?
+Put an end to this.
+That was for a different document, stop now.
+Take no more action on my behalf.
+I think that's enough, stop what you're doing.
+Nothing else please, we're finished.
+[challenge pause]
+Mind waiting a second?
+Give me time to read this before continuing.
+Let's hang on here a little longer.
+Put the work on hold while I think.
+I need to make a call, please wait here.
+Wait for my next message before proceeding.
+Can you wait until I check those figures?
+Stay here a bit.
+[challenge resume]
+All set, carry on.
+Could we complete the work from before?
+Time to get going again.
+Please keep on with that task.
+Thanks for waiting, go on now.
+Let's proceed like we planned.
+Go ahead with the steps we left unfinished.
+Feel free to resume.
+Now see the rest of that job through.
+You can get back to it.
+Can we continue from that point?
+Okay, pick it back up.
+[challenge aside]
+Paula, can you check your messages after lunch?
+Hey James, my keyboard is making a funny noise.
+Anna, choose another wallpaper for your computer.
+Did anyone bring a cable for the projector today?
+I have never seen so many birds in that tree.
+People generally start their vacation in July.
+That sounds quite reasonable to me.
+Fantastic, well done.
+I was explaining the new computer to my daughter.
+They told him to sign the application before he left.
+Maya, would you mind taking a look at your watch?
+Oh cool, I didn't realize that.
+[challenge request]
+I need a reminder to pick up our visitors from the station on Saturday at noon.
+Tell me which item has the smallest quantity in this inventory.
+Open the reading list and put this article at the very top of it.
+Can you explain why the date in this document is highlighted?
+Go to the archive and bring back my last conversation with the design studio.
+Wait, can we do the calculation in euros instead?
+Please adjust the spacing between lines so this fits onto two pages.
+Switch to the source file for this recording and listen for any distortion.
+Put the address into the box directly above the one with my name.
+The budget is wrong, can you set the travel amount to eight hundred?
+Open the|instructions for the printer that is currently connected.
+Choose a|different sorting order for the items in the sidebar.
+Search for the flight to Madrid and show me the baggage rules for my ticket.
+Could you add an event in the afternoon and include the office address in the description?
+Don't send it yet, correct the first name in the greeting.
+Please remove the bottom two entries from the list without changing the order of the others.

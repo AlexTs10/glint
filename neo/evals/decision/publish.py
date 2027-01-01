@@ -21,12 +21,16 @@ def check(result):
     """Check completeness and provenance independently of model quality."""
     manifest = read(WEIGHTS / "manifest.json")
     verify(Path(__file__).with_name("phrases.txt"), manifest["training"]["phrases_sha256"])
+    verify(Path(__file__).with_name("noise.txt"), manifest["training"]["noise_sha256"])
     for model in ("timing.onnx", "intent.onnx"):
         verify(WEIGHTS / model, manifest["weights"][model])
-    if result["split"] != "test" or result["drive_sha256"] != controller_digest():
+    if result["split"] not in ("test", "paired") or result["drive_sha256"] != controller_digest():
         raise ValueError("Expected held-out results for the current controller")
+    full = result["split"] == "test"
+    if full != ("gemma" in result):
+        raise ValueError("Mismatched local runs")
     for key in ("weights", "mac_sha256"):
-        if result[key] != result["gemma"][key]:
+        if full and result[key] != result["gemma"][key]:
             raise ValueError("Mismatched local runs")
     if result["weights"] != manifest["weights"]:
         raise ValueError("Evaluation did not use the published weights")
@@ -44,31 +48,39 @@ def check(result):
             raise ValueError(f"Incomplete or inconsistent results, expected {expected}, got {value}")
 
     screens = result["screen_prompts"]
-    expect(screens["all"]["n"], 1581)
+    if full:
+        expect(screens["all"]["n"], 1581)
+        expect(result["osworld"]["n"], 102)
+        expect(result["arena"]["n"], 26)
+        expect(result["jev"]["n"], 100)
+        for group, n in (("boards", 16), ("screens", 32)):
+            for mode in ("reference", "local"):
+                row = result["gemma"]["results"][group][mode]
+                expect(row["n"], n)
+                expect(sum(row["status"].values()), n)
+    elif "all" in screens or any(key in result for key in ("osworld", "arena", "jev")):
+        raise ValueError("Mismatched local runs")
     expect(screens["paired"]["n"], 256)
     expect(
         screens["paired"]["timely"],
         screens["previous"]["timely"] + screens["paired_improved"] - screens["paired_regressed"],
     )
-    for group, n in (("boards", 16), ("screens", 32)):
-        for mode in ("reference", "local"):
-            row = result["gemma"]["results"][group][mode]
-            expect(row["n"], n)
-            expect(sum(row["status"].values()), n)
-    for name in ("speech", "noise"):
+    expect(result["environment"]["n"], 32)
+    for name in ("speech", "noise", "extended", "mixed"):
         group = result[name]
-        expect(group["timing"]["n"], 200)
+        expect(group["timing"]["n"], 200 if name in ("speech", "noise") else 120)
         for key in ("policy", "raw"):
             matrix = group[key]["matrix"]
             expect([sum(row) for row in matrix], [group["by_class"][c] for c in group["labels"][:-1]])
             expect(sum(row[i] for i, row in enumerate(matrix)), group[key]["correct"])
-    expect(result["jev"]["n"], 100)
-    for name, n in (("stop", 411), ("other", 4071), ("_silence_", 408)):
+    words = {"stop": 411, "_silence_": 408}
+    if full:
+        words["other"] = 4071
+    expect(set(result["natural"]), set(words))
+    for name, n in words.items():
         expect(result["natural"][name]["n"], n)
         expect(sum(result["natural"][name]["single"].values()), n)
     expect(result["alignment"]["all"]["n"], 48)
-    expect(result["osworld"]["n"], 102)
-    expect(result["arena"]["n"], 26)
     expect(result["replay"]["trials"], 53)
     for arm, n in (("primary", 80), ("interrupted", 20)):
         rows = result["replay"][arm].values()
@@ -78,9 +90,10 @@ def check(result):
     expect(result["gates"], test_gate(result))
 
 
-def publish():
-    result = read(ROOT / "test-summary.json")
-    result["gemma"] = read(ROOT / "local-predictions.json")
+def publish(paired_only=False):
+    result = read(ROOT / ("paired-summary.json" if paired_only else "test-summary.json"))
+    if not paired_only:
+        result["gemma"] = read(ROOT / "local-predictions.json")
     for key, value in inference_identity(ROOT / "release").items():
         if value != result[key]:
             raise ValueError("Release changed after evaluation")
@@ -94,8 +107,12 @@ if __name__ == "__main__":
     parser.add_argument(
         "--check", action="store_true", help="Validate the saved report without any downloaded assets"
     )
-    if parser.parse_args().check:
+    parser.add_argument(
+        "--paired", action="store_true", help="Publish the shorter CPU-only speech and replay comparison"
+    )
+    args = parser.parse_args()
+    if args.check:
         check(read(REPORT))
     else:
-        publish()
+        publish(args.paired)
     print("Verified", REPORT)

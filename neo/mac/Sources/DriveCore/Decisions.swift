@@ -97,6 +97,9 @@ public enum SpeechEdge {
 /// Only the microphone path can open a turn. Inference finishing late must match
 /// the exact candidate, including its end. Never flush a clipped or overlong command.
 public struct SpeechStream {
+    // Keep the first syllable while the clock gathers evidence that a sound is speech.
+    // This is history already on the Mac. It adds no wait to a cancellation.
+    private static let lookbackPackets = 10
     private var packet: UInt64 = 0
     private var buffer: [Float] = []
     private var pending: UInt64?
@@ -125,10 +128,10 @@ public struct SpeechStream {
                 pending = packet
                 return .consider(SpeechCandidate(first: opened, last: packet, samples: buffer))
             }
-        } else if scores[1] >= 0.7 {
+        } else if scores[1] >= 0.995 {
             first = packet
             return .began(packet)
-        } else if buffer.count > 3 * 640 {
+        } else if buffer.count > Self.lookbackPackets * 640 {
             buffer.removeFirst(640)
         }
         return .none
