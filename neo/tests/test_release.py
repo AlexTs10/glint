@@ -83,3 +83,21 @@ def test_screen_cache_bound_to_pixels_and_history(same_image, outcome, rollback,
     assert (calls[0]["screenshot"] is None) is reuses
     assert calls[0]["frame_id"] == ("1" if reuses else "2")
     assert engine.prepared is None
+
+
+@pytest.mark.parametrize("devices", [(0, 0), (0, 1)])
+def test_hearing_reuses_execution_streams_but_no_session_data(devices):
+    from neo_drive.native import Hearing
+
+    created = []
+    cuda = SimpleNamespace(Stream=lambda device: created.append(device) or object())
+    harness = SimpleNamespace(device=devices[0], hearing_device=devices[1])
+    first = Hearing(harness)
+    streams = first._streams(cuda)
+    first.pcm.extend(b"old input")
+    first.state = {"kv": object()}
+    for _ in range(64):
+        new = Hearing(harness)
+        assert new._streams(cuda) is streams
+        assert not new.pcm and new.state is None
+    assert created == list(dict.fromkeys(devices))

@@ -70,7 +70,16 @@ class Hearing:
         self.h = harness
         self.pcm = bytearray()
         self.state = None
-        self.streams = None
+
+    def _streams(self, cuda):
+        # Called with the harness hearing lock. Allocator blocks are stream-specific.
+        # Reuse the execution streams across serial clients, never their PCM, features or KV.
+        h = self.h
+        if not hasattr(h, "_drive_hearing_streams"):
+            h._drive_hearing_streams = tuple(
+                cuda.Stream(device=device) for device in dict.fromkeys((h.device, h.hearing_device))
+            )
+        return h._drive_hearing_streams
 
     def advance(self, block, *, training=False):
         return self.batch([block], training=training)[0]
@@ -86,9 +95,7 @@ class Hearing:
             raise ValueError("Bad audio block")
         h = self.h
         with h._hear_lock, torch.no_grad(), torch.cuda.device(h.device), ExitStack() as stack:
-            if self.streams is None:
-                self.streams = [torch.cuda.Stream(device=d) for d in {h.device, h.hearing_device}]
-            for stream in self.streams:
+            for stream in self._streams(torch.cuda):
                 stack.enter_context(torch.cuda.stream(stream))
             # The pinned encoder accumulates all taps. Rebase its cache with overlapping
             # context before it grows unbounded. No overlapping steps are emitted twice.

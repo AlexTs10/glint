@@ -50,6 +50,8 @@ image = (
     .env(
         {
             "CUDA_HOME": "/usr/local/cuda",
+            # Leave space for concurrent hearing scratch, independent sessions and visual prefill.
+            "QWEN4_PREFILL_RESERVE_FREE_GB": "15",
             "SKYDIVE_MODEL": str(ROOT),
             "SKYDIVE_KERNEL_CACHE": "/kernels",
             "TORCH_CUDA_ARCH_LIST": "9.0",
