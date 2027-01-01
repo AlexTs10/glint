@@ -1,0 +1,59 @@
+#include "DecisionRuntime.h"
+#include <onnxruntime_cxx_api.h>
+#include <algorithm>
+#include <cmath>
+
+struct DecisionEngine {
+    Ort::Env env{ORT_LOGGING_LEVEL_ERROR, "glint"};
+    Ort::SessionOptions options;
+    Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    Ort::Session timing{nullptr}, encoder{nullptr}, intent{nullptr};
+
+    DecisionEngine(const char* clock, const char* audio, const char* head) {
+        options.SetIntraOpNumThreads(1).SetInterOpNumThreads(1);
+        options.AddConfigEntry("session.intra_op.allow_spinning", "0");
+        timing = Ort::Session(env, clock, options);
+        encoder = Ort::Session(env, audio, options);
+        intent = Ort::Session(env, head, options);
+    }
+
+    Ort::Value tensor(const float *data, size_t size, std::initializer_list<int64_t> shape) {
+        // ORT does not write to model inputs. The caller owns the buffers through Run.
+        return Ort::Value::CreateTensor<float>(cpu, const_cast<float*>(data), size, shape.begin(), shape.size());
+    }
+};
+
+static bool readFloats(const Ort::Value &value, float *to, size_t count) {
+    auto info = value.GetTensorTypeAndShapeInfo();
+    if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT || info.GetElementCount() != count) return false;
+    const auto *from = value.GetTensorData<float>();
+    if (!std::all_of(from, from + count, [](float v){return std::isfinite(v);})) return false;
+    std::copy_n(from, count, to);
+    return true;
+}
+
+DecisionEngine *decisionCreate(const char *timing, const char *encoder, const char *intent) {
+    try { return new DecisionEngine(timing, encoder, intent); } catch (...) { return nullptr; }
+}
+
+void decisionDestroy(DecisionEngine *engine) { delete engine; }
+
+int decisionPacket(DecisionEngine *e, const float *pcm, float *state, float *scores) {
+    try {
+        Ort::Value inputs[] = {e->tensor(pcm, 640, {1,1,640}), e->tensor(state, 48, {1,1,48})};
+        const char *in[] = {"pcm","state"}, *out[] = {"scores","next_state"};
+        auto result = e->timing.Run(Ort::RunOptions{nullptr}, in, inputs, 2, out, 2);
+        return readFloats(result[0], scores, 3) && readFloats(result[1], state, 48);
+    } catch (...) { return 0; }
+}
+
+int decisionIntent(DecisionEngine *e, const float *pcm, size_t count, float *scores) {
+    try {
+        auto audio = e->tensor(pcm, count, {1, static_cast<int64_t>(count)});
+        const char *input[] = {"input_values"}, *encoded[] = {"last_hidden_state"};
+        const char *features[] = {"features"}, *output[] = {"probabilities"};
+        auto states = e->encoder.Run(Ort::RunOptions{nullptr}, input, &audio, 1, encoded, 1);
+        auto result = e->intent.Run(Ort::RunOptions{nullptr}, features, states.data(), 1, output, 1);
+        return readFloats(result[0], scores, 6);
+    } catch (...) { return 0; }
+}

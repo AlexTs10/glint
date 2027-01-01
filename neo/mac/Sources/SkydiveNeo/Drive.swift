@@ -20,6 +20,14 @@ final class Drive {
     private var audioChanged: NSObjectProtocol?
     private var stopped = false
     private var working = false
+    private var link = DecisionLink()
+    #if NEO_LOCAL_DECISION
+    private var models: SpeechModels?
+    private let scorer = SpeechScorer()
+    private var scoring: Task<Void, Never>?
+    private var speech = SpeechStream()
+    private var state = [Float](repeating: 0, count: 48)
+    #endif
 
     private let update: (String, String) -> Void
     private let finish: (String) -> Void
@@ -36,6 +44,13 @@ final class Drive {
                 update("Checking permissions", "")
                 try await Access.check()
                 try Task.checkCancellation()
+                #if NEO_LOCAL_DECISION
+                guard let resources = Bundle.main.resourceURL else { throw DriveError.speechModel }
+                models = try await Task.detached {
+                    try SpeechModels(directory: resources.appendingPathComponent("Decision"))
+                }.value
+                try Task.checkCancellation()
+                #endif
                 update("Starting Neo", "Warming up the private GPU server")
                 let request = try await credentials.request()
                 try Task.checkCancellation()
@@ -59,6 +74,9 @@ final class Drive {
         screen?.cancel()
         packets.continuation.finish()
         audio?.cancel()
+        #if NEO_LOCAL_DECISION
+        scoring?.cancel()
+        #endif
         watchdog?.cancel()
         if let audioChanged { NotificationCenter.default.removeObserver(audioChanged) }
         cancelAction()
@@ -92,7 +110,12 @@ final class Drive {
         audio = Task { [weak self, stream = packets.stream] in
             for await packet in stream {
                 guard let self, !stopped else { return }
-                do { try transport?.send(.data(wire.audio(packet))) }
+                do {
+                    try transport?.send(.data(wire.audio(packet)))
+                    #if NEO_LOCAL_DECISION
+                    try listen(packet)
+                    #endif
+                }
                 catch { fail(error); return }
             }
         }
@@ -121,6 +144,46 @@ final class Drive {
         update("Listening", "Main display · Esc twice to stop")
     }
 
+    #if NEO_LOCAL_DECISION
+    private func listen(_ packet: Data) throws {
+        guard let models else { throw DriveError.speechModel }
+        switch try models.advance(packet, state: &state, stream: &speech) {
+        case .began(let first):
+            cancelAction()
+            try transport?.send(.string(link.begin(first)))
+            update("Listening", "Main display · Esc twice to stop")
+        case .consider(let candidate):
+            scoring?.cancel()
+            scoring = Task { [weak self, scorer] in
+                do {
+                    let result = try await scorer.score(candidate, using: models)
+                    guard let self, !stopped, !Task.isCancelled, speech.accept(result) else { return }
+                    try sendTurn(result.decision, first: result.first, last: result.last)
+                } catch {
+                    if !Task.isCancelled { self?.fail(error) }
+                }
+            }
+        case .discard(let first, let last):
+            scoring?.cancel()
+            try sendTurn(.pause, first: first, last: last)
+            update("Paused", "Instruction too long. Try a shorter request.")
+        case .none: break
+        }
+    }
+
+    private func sendTurn(_ decision: SpeechIntent, first: UInt64, last: UInt64) throws {
+        try transport?.send(.string(link.finish(decision, first: first, last: last)))
+        switch decision {
+        case .stop: update("Task stopped", "Listening for a new instruction")
+        case .pause, .aside: update("Listening", "Waiting for your next instruction")
+        case .resume:
+            // Cancel any capture that began before the new instruction.
+            refreshScreen()
+        default: break
+        }
+    }
+    #endif
+
     private func refreshScreen() {
         screen?.cancel()
         guard let display else { return }
@@ -140,17 +203,21 @@ final class Drive {
     }
 
     private func handle(_ event: Event) async throws {
+        guard try link.accepts(event) else { return }
         switch event.type {
         case "ready":
+            #if NEO_LOCAL_DECISION
+            try transport?.send(.string(link.negotiate(event)))
+            #endif
             try await capture()
         case "signal":
             lastSignal = .now
-            if !working && (event.label == "hold" || event.label == "interrupt") {
+            if !link.enabled && !working && (event.label == "hold" || event.label == "interrupt") {
                 update("Listening", "Main display · Esc twice to stop")
             }
         case "cancel":
             cancelAction()
-            update("Interrupted", "Listening for your next instruction")
+            if !link.enabled { update("Interrupted", "Listening for your next instruction") }
         case "working":
             working = true
             update("Working", "Esc twice to stop")

@@ -1,0 +1,645 @@
+# Independent synthetic English phrases. A vertical bar marks an internal pause.
+[train stop]
+Stop.
+Stop now.
+Please stop.
+Stop that immediately.
+Stop the current task.
+Can you stop that?
+Stop right now.
+Stop right there.
+Please stop what you're doing.
+Glint, stop.
+Stop everything.
+I need you to stop.
+Just stop.
+Stop doing this.
+Stop working.
+I said stop.
+Stop the operation.
+Stop, do nothing more.
+Stop before you do anything else.
+Stop and leave it alone.
+Stop making changes to my computer.
+Stop. You're doing the wrong thing.
+No, stop.
+Stop. No more of that.
+Stop, I didn't mean it.
+No more clicks.
+Cancel.
+Cancel this task.
+Cancel that.
+Cancel it.
+Please cancel the whole thing.
+Cancel the operation.
+Cancel whatever you're doing.
+Cancel my last request.
+Cancel everything.
+Cancel now please.
+Never mind.
+I've changed my mind. Cancel.
+Forget about this.
+Forget it.
+That's enough.
+Do not go ahead with it.
+Don't do that.
+Don't press anything.
+Leave it alone.
+Don't do anything else.
+Do not continue.
+Let me take over.
+End this task.
+Quit the task.
+Abort.
+Abort the whole operation.
+I'm taking over now.
+No more changes, please.
+Do nothing.
+Abandon the current operation.
+Drop the job.
+Okay that's it, stop working on this.
+I can take it from here.
+We are done with this.
+Don't go on.
+Don't finish the job.
+Don't resume.
+There's no need to finish it.
+That's not what I meant. Stop.
+Stop right away, thanks.
+Stop the job here.
+Cancel the job completely.
+Clear the task, it's no longer needed.
+Leave the desktop as it is.
+Leave this one unfinished.
+Terminate the operation.
+Let's quit while we're ahead.
+Please don't do any more.
+I didn't ask you to do that.
+Stop. Let me do that.
+Do not click again.
+That's it for now.
+Actually just give up on it.
+[train pause]
+Pause.
+Pause for me.
+Wait.
+Wait a moment.
+Wait, hold on.
+Hold on.
+Wait a second.
+Hang on.
+Please wait here.
+Hold that thought.
+Hold it.
+Wait for me.
+Just a moment.
+Wait for a little while.
+Give me a second.
+Can you pause for a second?
+Pause your work.
+Pause everything for now.
+Pause the task.
+Let me think.
+Please hold on a minute.
+Stay here for now.
+Wait, I need a minute.
+Wait for my next instruction.
+Give me some time.
+I need to check something first.
+Wait until I say go.
+Hold off on that.
+One moment.
+Take a break.
+I need a bit of time.
+Can we wait a few seconds?
+Just give me a minute.
+Hang on there for a bit.
+Pause here please.
+Don't move until I'm back.
+One second, let me read that.
+Hold on to that for a moment.
+I'll tell you when to start again.
+Can we pause the task for a little bit?
+Let's take a minute.
+Hang tight.
+[train resume]
+Continue.
+Resume.
+Carry on.
+Go on.
+Go ahead.
+Please resume.
+Keep going.
+Continue the task.
+Keep working.
+Return to the task.
+Okay, go on.
+Please carry on.
+Go back to what you were doing.
+Resume the previous task.
+You can proceed.
+Please finish what you started.
+Proceed.
+Continue from here.
+Continue where you left off.
+Continue your work.
+Go ahead now.
+Alright, keep going.
+Finish that task.
+Let's continue.
+Resume now.
+You can finish that.
+Continue doing that.
+Pick up where you left off.
+Resume the work.
+Get back to work.
+Yes, carry on with the task.
+Please proceed with this.
+Let's get back to it.
+Now finish the job.
+Carry on with what you were doing.
+It's fine to continue.
+We can pick up the task again.
+You can keep working on it.
+Yes, keep going now.
+Proceed with your previous job.
+Can you finish what you were doing?
+Ready when you are, go ahead.
+All right let's keep going.
+Finish up.
+Okay proceed.
+It's safe to carry on.
+Please proceed with the original plan.
+I'm back, continue.
+All good, you can get on with it.
+Let's pick that back up.
+Start working on that again.
+[train aside]
+Okay.
+Sure.
+Right.
+Yeah.
+Yes.
+All right.
+Ah, I see.
+Hmm.
+Mm hmm.
+Aha.
+Great.
+Good.
+Uh, okay.
+Fine.
+Sounds good.
+I see.
+Interesting.
+That's nice.
+Thank you.
+Oh yeah.
+Looks good.
+Got it.
+Hello there, how are you?
+The weather forecast is looking good today.
+I wonder when the bus will get here.
+The meeting starts in the morning.
+Are you coming to dinner tomorrow?
+I went for a run this morning.
+There's a delivery for you downstairs.
+The train is late again.
+I'll see you on the weekend.
+I thought it was chocolate.
+They just scored a goal.
+Alex, could you bring me some water?
+Tom, will you send me that spreadsheet?
+Jordan, can you check your messages?
+Maya, open the presentation on your laptop.
+John, please click on the link I sent you.
+Sam, can you look at this on your computer?
+You should probably look out the window.
+The next flight to Madrid is delayed.
+The temperature today will reach thirty degrees.
+I left a package on the table.
+We need milk and some eggs.
+I have a call with the team at noon.
+This is going to be a long day.
+Do you remember that restaurant we went to last year?
+We have five minutes until the show begins.
+My dog is waiting at the door.
+She asked if you were free this afternoon.
+My colleague will take care of it.
+Good evening everyone and welcome to the broadcast.
+Has anyone seen my keys?
+I had a sandwich for lunch.
+The bus will stop at the corner.
+We'll resume the meeting in an hour.
+We continue to see a steady increase.
+I think I'm going to stop for a coffee.
+Great, thank you very much.
+All right thanks.
+Oh, okay. I understand.
+Cool, appreciate it.
+Fine by me.
+Okay got it.
+Yeah that's right.
+I'll be right back.
+Hi Mom, it's me.
+The bus doesn't stop here on Saturdays.
+We should stop in town on the way home.
+Chris is ready to go home.
+Mary, would you open your mailbox?
+Nick, look at that document on your phone.
+Anna, please open that folder for me.
+Ben, can you close the window behind you?
+Dan, please scroll down your screen.
+Sarah, click on your profile and go to settings.
+I can hear them talking in the other room.
+The next station is by the university.
+I don't think it's going to stop raining.
+There's a lot of traffic on the way to the office.
+Dinner will be ready in a minute.
+Do you know if she is joining the call today?
+He said we should cancel the meeting.
+Will they continue the match next week?
+Yeah, no problem.
+Okay cool.
+Thank you for taking care of it.
+[train request]
+Open my email.
+Go to the calendar.
+Click on the first result.
+Scroll down a little.
+Switch to the previous tab.
+Actually open the music app.
+Go to the next page instead.
+No, the one on the left.
+No, not that one.
+Wait, use the other file.
+Wait. I meant the second option.
+Stop scrolling and select the item at the top.
+Don't stop the video.
+Can you click the stop button?
+Open the menu called Stop.
+Press the pause icon in the toolbar.
+Can you pause the music?
+Click the button labeled continue.
+Choose the resume link.
+Find the word cancel.
+Delete the word stop.
+Write please stop in the message.
+Type never mind into the field.
+Search for a bus stop near the hotel.
+Cancel the appointment this afternoon.
+Change the file name to report.
+Add the notes to the document.
+Open a fresh window in the browser.
+Undo that last step.
+Actually, just close the window instead.
+Before that, select the second entry.
+After that, take a look in my downloads.
+Also open a blank document.
+Instead, choose the box on the right.
+Can you show me the other options?
+Go back and find the home icon.
+What are you doing?
+How many entries are in that list?
+Is there a menu I can open here?
+Can you tell me what the warning says?
+What is the title of this document?
+Check if the file was saved.
+Choose the circle instead of the square.
+Replace that with the word example.
+Click on the|settings icon in the bottom corner.
+Open the|new project dialog.
+Go to|my contacts and find Jason.
+Can you|rename the first file?
+Press the key|marked escape.
+Please select|the most recent version.
+Try opening|the last attachment in that thread.
+I want you to|make the heading bold.
+Bring up the|list of active accounts.
+Look for|the second page of the notes.
+What is the|number in the green cell?
+Select the item|that has the largest number.
+Scroll down to the|privacy section in the panel.
+Move the pointer to|the calendar on the right.
+First select everything, then|choose a different font.
+Please help me|change the document title.
+Actually|undo the last two edits.
+Wait|move it to the other folder.
+Do the same thing again.
+Start a new chat.
+Click the X.
+Move up.
+Select it.
+Save it.
+Back.
+Go home.
+Open settings.
+Clear the field.
+Click next.
+Go to work email.
+Copy the first name.
+Click the top bar.
+Enter.
+Show the dock.
+Search online for tomorrow's weather.
+Create a folder titled annual reports and move the newest file into it.
+Select all of the text in the window and copy it to a new document.
+Please sort the spreadsheet by date and keep the first row in place.
+Make the left column wider so I can read all of the product names.
+Find a flight to Scotland next Tuesday and show me the cheapest three options.
+Keep the video playing.
+Don't stop, just move it up a little.
+Please don't stop working on that.
+Keep the music on and bring up my messages.
+Click the pause control.
+Press the stop recording button.
+Go to the previous message.
+Can you see where I can change the language?
+Select the newest email in the inbox.
+Save a copy of the file in another folder.
+Show me the last message from my manager.
+Read the title in the top left corner.
+Tell me what's on the screen right now.
+How do I get to the settings?
+Delete the sixth line in that document.
+Remove the first entry.
+Sort by file size.
+Go to the bottom of the list and choose the final option.
+Find the blue link near the bottom of the form.
+Cancel my subscription to the newsletter.
+Resume playback of my podcast.
+Continue to the next page of the form.
+Don't click on the link, just copy the address.
+Actually make that green.
+The other direction please.
+Go to the beginning instead.
+Try the other way.
+No. Scroll up a bit more.
+Look in my recent files for my ticket and open it in a new tab.
+Show me the latest news about that company.
+Is that the right button to set a reminder?
+Can you tell if the payment has gone through?
+Arrange|all these files by date.
+Sort by|author name.
+Find|the most recent message.
+Open|the downloads panel.
+Click|the highlighted entry.
+Remove|the duplicated row.
+Now|change the background colour.
+Please|pick the top item.
+Go|to the store.
+Choose|the last one.
+Switch|to the other open file.
+Type|hello everyone.
+Bring up|the search box.
+First|open the third tab.
+What about|the field at the top?
+Show me|where to enter my address.
+Use|the account I just added.
+In the left panel|select the first option.
+I need you to|show the next three entries.
+[dev stop]
+Please stop the task.
+Stop everything you're doing now.
+Stop clicking.
+Stop at once.
+Cancel this.
+Do not touch anything else.
+Abandon this job.
+Never mind, let's stop.
+Stop. I will do the rest.
+Don't go any further.
+That's all I wanted, stop now.
+Stop the agent.
+[dev pause]
+Wait for a bit.
+Pause for a minute please.
+Hold on just a second.
+Hang on a minute.
+Wait while I take a look.
+I need a moment.
+Wait for me to come back.
+Pause this for a short time.
+[dev resume]
+You can keep going.
+Go on with what you started.
+Resume working.
+Continue with that please.
+Go right ahead.
+Carry on from here.
+I'm ready, proceed.
+Let's finish the task now.
+[dev aside]
+That's fine.
+Okay thanks.
+I agree.
+Hi, how have you been?
+My coffee has gone cold.
+The lecture starts at five.
+We've arrived at our destination.
+Chris, open your browser please.
+Do we have any plans for the weekend?
+Lucas, can you fix that on your end?
+I can hear a bird outside.
+The next stop is central station.
+[dev request]
+Could you enlarge that panel?
+Open the project menu.
+Wait, change the setting to dark mode.
+Don't stop. Pick the other page.
+Please click the Cancel link.
+Enter the word pause.
+Delete the entry in the middle.
+Please use the|next item from the menu.
+Can you find the|other document instead?
+Sort|the names alphabetically.
+Do you see the upload button?
+Wait, let's open my address book.
+Go to the right instead.
+Press the icon for stopping playback.
+Show me the last three updates in this conversation.
+Put the cursor at the beginning of the first line and type a capital letter.
+[test stop]
+Stop this now.
+Stop right away please.
+Glint stop working on this.
+Don't perform another action.
+Please cancel what I asked for.
+Stop what you are doing immediately.
+Stop using my computer.
+That's it, no more.
+Please abort the task.
+Cancel all of this.
+I don't want you to do that anymore.
+Stop, I have control now.
+Forget the whole thing.
+Stop. Don't make any more changes.
+Do not proceed.
+No. Stop doing that now.
+Stop touching the keyboard.
+Stop it please.
+Never mind, leave things as they are.
+I want you to stop completely.
+[test pause]
+Just wait here a second.
+Wait until I get back.
+Pause while I read this.
+Hang on for a bit.
+Hold on while I check.
+Pause until I tell you.
+Can we pause now?
+Let me have a moment.
+Hold off for a second.
+Wait up.
+[test resume]
+Continue now.
+Please keep going with that.
+Return to what you were doing.
+Okay, you can resume.
+Pick it back up.
+Continue from where you stopped.
+Go on with the original task.
+Alright, proceed.
+Now please go ahead.
+Carry on as before.
+Finish what we were doing.
+Resume that task please.
+You may continue.
+Go ahead with it.
+Get back to the original job.
+Proceed with the work.
+Go on and finish.
+Please continue from that point.
+Keep working on the same thing.
+You can carry on now.
+[test aside]
+Oh, really?
+That's good.
+Perfect, thanks.
+Ah, okay.
+Yep.
+I understand.
+Nice.
+I know.
+Interesting stuff.
+I think so too.
+Our gate number has changed.
+Did you find your glasses?
+We have to leave at six tomorrow morning.
+The tennis match lasted for hours.
+Pat, will you check your inbox on your phone?
+Linda, select that link on your tablet.
+The train doesn't stop in this town.
+We'll continue the story after the break.
+Peter, could you open the budget on your screen?
+I put the tickets in my bag last night.
+[test request]
+Change that to the third row.
+Wait, go back to my recent files.
+Actually, open a second browser tab.
+Don't stop working, select the document.
+Press the stop recording control.
+Click on resume playback.
+Write the words stop here.
+Find the last stop on this line.
+No, select the first image instead.
+Add an empty row after the current line.
+Before you finish, save a separate copy.
+Use the menu in the upper right.
+Can you tell me if the attachment is there?
+What does that message mean?
+Please go to the|payment settings.
+Choose|the middle column.
+Can you move|the cursor to the end of the sentence?
+First|bring up another document.
+I've changed my mind|let's look at the older one.
+I was hoping you could|make the text a bit smaller.
+Can you show me|the first photograph in that album?
+When you're ready|switch back to the browser.
+I need to find|the page for a hotel booking.
+Click on the|address field then enter the search.
+Highlight the subtitle and change the typeface to match the first paragraph.
+Start by finding the latest note before going to the list of reminders.
+Choose all of the green boxes and leave the other boxes as they are.
+Find an available meeting room on the second floor for next Friday afternoon.
+Take the screenshot and save a copy to the downloads folder.
+Zoom in.
+
+# Matched addressee and control phrases for intent training only.
+[contrast aside]
+David, open your laptop and log in.
+Andy, could you open the folder on your machine?
+Hey Jess, show me your settings.
+Martin, do you have a minute to look at this?
+Sam, on your laptop open a new tab.
+Michael, could you scroll down to the next section?
+Amy, search for your latest invoice.
+Ben, can you show me what that looks like on your end?
+Hey Mark, please use the link you just got.
+Kim, would you mind taking me off mute?
+Nina, go ahead and share that page with us.
+Zoe, make sure your email is open.
+Alice, could you stop talking for a minute?
+Lou, go and check your calendar.
+Jack, can you find my number on your phone?
+Hey Sarah, can we continue after lunch?
+Eva, click on your name at the top.
+Steve, can you click the button below the video?
+Liam, will you bring up the document on your computer?
+Anna, please show everyone the email.
+Jim, do you want to go ahead and open that?
+Nancy, close all your tabs except the first one.
+Hey Ryan, bring up the project on your screen.
+The train will stop at the airport after this.
+The first stop is by the river.
+I'm going to cancel my plans for next week.
+Can anyone see my screen on the projector?
+[contrast request]
+Open my laptop settings.
+Take me to the project folder on this machine.
+Show the settings menu.
+Go to the latest invoice.
+Can you scroll down to the section after that?
+Search for the order number I copied.
+Show me how this report looks on screen.
+Follow that link.
+Find the mute toggle.
+Open the profile menu by clicking on my name.
+Go to the file in my email.
+Bring up the calendar and see what's next.
+Open the contacts app and find my number.
+Click the button under the video.
+Please open the document on my desktop.
+Go ahead and open the new project.
+Close every tab except the pinned ones.
+Go back to the slides and start presenting.
+Where is the menu bar?
+Find the label that says stop sharing.
+I need to cancel a meeting with the team.
+Set a reminder for tomorrow morning.
+[contrast stop]
+Let's call it a day.
+I'm finished, don't carry on.
+Abandon that and leave the computer alone.
+No thanks, I can finish this myself.
+Stop trying to finish that job.
+Just leave the job for now.
+Abort the rest of the task.
+Let's not do that.
+[contrast resume]
+Keep on with your task.
+It's okay to carry on.
+Keep at it.
+Resume the job.
+Let's carry on now.
+Please go on with the task.
+Go on and finish up.
+Carry on working, please.
+I'm ready now, let's get back to it.
+You may go ahead with it.
+[contrast pause]
+Please put that on hold.
+Just a second, I'll tell you when.
+Pause for a bit.
+Stay there for a second.
+Hang on until I get back.

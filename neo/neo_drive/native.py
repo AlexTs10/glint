@@ -210,6 +210,8 @@ class Engine:
     def _decode(self, frame, job, rollback):
         h = self.h
         image = frame.image()
+        if job.reset:
+            h.active_session = self.prepared = self.previous_kind = None
         session = h.active_session
         outcome = job.outcome
         if session is not None and rollback:

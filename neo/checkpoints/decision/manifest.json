@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "language": "en",
+  "sample_rate_hz": 16000,
+  "samples_per_packet": 640,
+  "weights": {
+    "timing.onnx": "e0106882a46b728fe7dc2798ca8712565547f30468002c74bb4ccfbacd28696b",
+    "intent.onnx": "a5dc3362ae9fc8b04cd600e57ba068993728bd700bf1a6a9b97eb8cd4c1d0da3",
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+  },
+  "training": {
+    "phrases_sha256": "1f5397d77f35e7cdb61b54360c344063128f5452745ab7c40063ed91652c7dae",
+    "speech_commands_sha256": "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58",
+    "synthetic": 1970,
+    "intent_extra": 360,
+    "fragments": 185,
+    "human": 2921,
+    "human_stop": 989,
+    "timing_epoch": 24,
+    "intent_mean_epochs": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "timing": {
+    "state": 48,
+    "classes": [
+      "quiet",
+      "speech",
+      "close"
+    ],
+    "minimum": {
+      "speech": 0.7,
+      "close": 0.72
+    },
+    "delay_target_ms": 200
+  },
+  "intent": {
+    "encoder": "onnx-community/moonshine-tiny-ONNX@a6da1241cd305dcd64eab1edbd615f2bb9aabb95",
+    "width": 288,
+    "classes": [
+      "stop",
+      "pause",
+      "resume",
+      "aside",
+      "request",
+      "fragment"
+    ],
+    "minimum": {
+      "stop": 0.6,
+      "resume": 0.9,
+      "request": 0.6
+    },
+    "fallback": "pause"
+  },
+  "onnxruntime": "1.24.4"
+}

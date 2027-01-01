@@ -285,3 +285,48 @@ def test_optional_second_readout_only_closes_an_open_turn_and_respects_interrupt
     ]
     assert signal("hold", "end", "interrupt").select(opened=True, busy=True).label == "interrupt"
     assert signal("interrupt", "end").select(opened=True).label == "interrupt"
+
+
+def test_stopped_goal_cannot_add_an_old_receipt_to_a_new_task():
+    state = start()
+    state.finish(CLICK, 1)
+    old = state.pending
+    state.interrupt()
+    state.stop()
+    state.submit((42,))
+    job, rollback = state.begin()
+    assert job.reset and not job.task and not rollback
+    assert ack(state, old)
+    assert state.observed == old.serial and state.task.steps == 0 and state.decoding == job
+    state.finish(CLICK, 3)
+    ack(state, state.pending)
+    assert not state.begin()[0].reset
+
+
+def test_native_reset_drops_the_prepared_screen_and_previous_history():
+    calls = []
+    image = SimpleNamespace(width=100, height=100, size=(100, 100))
+    frame = SimpleNamespace(image=lambda: image, number=2, jpeg=b"same")
+
+    def create(**kwargs):
+        assert h.active_session is None
+        h.active_session = SimpleNamespace(step_count=0)
+        calls.append("fresh")
+
+    def step(**kwargs):
+        calls.append((kwargs["screenshot"], kwargs["audio_wav"].chunks))
+        return {
+            "raw_output": "<tool_call><function=computer_use><parameter=action>screenshot</parameter></function></tool_call>"
+        }
+
+    h = SimpleNamespace(
+        active_session=SimpleNamespace(step_count=7),
+        create_session=create,
+        step_live=step,
+        flush_pending_session_commit=lambda _: None,
+    )
+    engine = Engine(h, None)
+    engine.previous_kind = "action"
+    engine.prepared = frame
+    engine._decode(frame, Request((9,), reset=True), False)
+    assert calls == ["fresh", (image, (9,))]

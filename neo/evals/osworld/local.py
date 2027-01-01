@@ -35,7 +35,7 @@ def model_port(url):
 
 
 def files():
-    for name in ("__init__", "backend", "controller", "fixtures", "protocol", "session"):
+    for name in ("__init__", "backend", "controller", "fixtures", "protocol", "session", "turns"):
         yield Path(f"neo_drive/{name}.py")
     yield Path("evals/__init__.py")
     yield Path("evals/hearing/__init__.py")

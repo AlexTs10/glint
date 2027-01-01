@@ -11,10 +11,10 @@ from aiohttp import WSMsgType
 from .backend import Backend
 from .controller import Controller
 from .protocol import LOOKAHEAD, STRIDE, VERSION, Frame, Invalid, unpack
+from .turns import MAX_TURN_BLOCKS, LocalTurns
 
 # Each frame identifies the exact action whose result was captured, or zero initially.
 AFTER = struct.Struct("!Q")
-MAX_TURN_BLOCKS = 256
 logger = logging.getLogger(__name__)
 
 
@@ -28,6 +28,7 @@ class Session:
         self.work = asyncio.Event()
         self.frame = self.last_jpeg = None
         self.control = Controller()
+        self.local: LocalTurns | None = None
         self.received = self.heard = 0
         self.classified = asyncio.Event()
         self.voice = []
@@ -42,6 +43,8 @@ class Session:
             if message.type == WSMsgType.BINARY:
                 kind, seq, data = unpack(message.data, self.counters)
                 if kind == b"A":
+                    if self.local:
+                        self.local.packet(data)
                     self.samples.extend(data)
                     n = 2 * (STRIDE + LOOKAHEAD)
                     while len(self.samples) >= n:
@@ -63,14 +66,54 @@ class Session:
             elif message.type == WSMsgType.TEXT:
                 if len(message.data) > 1024:
                     raise Invalid("Oversized acknowledgement")
+                msg = json.loads(message.data)
+                if isinstance(msg, dict) and msg.get("type") in ("local", "begin", "turn"):
+                    await self.local_message(msg)
+                    continue
                 epoch = self.control.epoch
-                if self.control.ack(json.loads(message.data)):
+                if self.control.ack(msg):
                     self.frame = self.last_jpeg = None
                 if epoch != self.control.epoch:
                     self.classified.set()
                     await self.send("cancel")
             else:
                 break
+
+    async def local_message(self, msg):
+        if msg["type"] == "local":
+            if (
+                self.local
+                or b"A" in self.counters
+                or type(msg.get("version")) is not int
+                or msg["version"] != 1
+            ):
+                raise Invalid("Cannot change decision mode")
+            self.local = LocalTurns()
+            return
+        if not self.local:
+            raise Invalid("Local decisions not negotiated")
+        if msg["type"] == "begin":
+            self.local.begin(msg)
+            await self.cancel()
+            self.work.set()
+            return
+        intent = self.local.finish(msg)
+        if intent == "stop":
+            self.control.stop()
+        elif intent == "resume":
+            if not self.control.task and not self.local.parked:
+                self.local.clear()
+                return
+            # A resume only requests a fresh decision from the desktop model.
+            self.frame = None
+        self.submit_local()
+
+    def submit_local(self):
+        if parked := self.local.take_parked():
+            self.control.park(parked)
+        if voice := self.local.take():
+            self.control.submit(voice)
+            self.work.set()
 
     async def cancel(self):
         if self.control.pending:
@@ -95,7 +138,7 @@ class Session:
                 signal = signal.select(opened=bool(self.voice), busy=self.control.busy)
                 label = signal.label
                 index += 1
-                if label == "interrupt" and not self.interrupted and not discarding:
+                if not self.local and label == "interrupt" and not self.interrupted and not discarding:
                     self.interrupted = True
                     await self.cancel()
                 await self.send(
@@ -108,6 +151,10 @@ class Session:
                 )
                 self.heard = index
                 self.classified.set()
+                if self.local:
+                    self.local.add(signal.features)
+                    self.submit_local()
+                    continue
                 if discarding:
                     # Do not let the tail of an overlong command execute on its own.
                     discarding = label not in ("background", "end")
@@ -147,19 +194,21 @@ class Session:
             if not self.frame or control.pending:
                 continue
             if not control.request:
-                if self.voice and not control.rollback and not control.outcome:
+                speaking = self.voice or (self.local and self.local.first)
+                if speaking and not control.rollback and not control.outcome and not control.reset:
                     await asyncio.to_thread(self.engine.prepare, self.frame)
                 continue
             epoch, frame = control.epoch, self.frame
             job, rollback = control.begin()
-            await self.send("working", frame=frame.number)
+            tag = {"turn": self.local.authorized} if self.local else {}
+            await self.send("working", frame=frame.number, **tag)
             try:
                 decision = await asyncio.to_thread(self.engine.decode, frame, job, rollback)
                 decision.validate()
             except Invalid as exc:
                 if epoch == control.epoch:
                     control.reject()
-                    await self.send("rejected", text=str(exc))
+                    await self.send("rejected", text=str(exc), **tag)
                 continue
 
             # Freeze the audio frontier once. Hearing runs concurrently, and may
@@ -167,6 +216,7 @@ class Session:
             target = self.received
             if (
                 decision.kind == "action"
+                and not self.local
                 and job.voice is None
                 and decision.action["action"] not in ("wait", "screenshot", "key_up", "left_mouse_up")
             ):
@@ -184,15 +234,16 @@ class Session:
                     action=decision.action,
                     heard=self.heard,
                     received=target,
+                    **tag,
                 )
             else:
                 resume = control.request is not None
                 if resume:
                     self.frame = None
-                await self.send(decision.kind, text=decision.text, resume=resume)
+                await self.send(decision.kind, text=decision.text, resume=resume, **tag)
 
     async def run(self):
-        await self.send("ready", protocol=VERSION)
+        await self.send("ready", protocol=VERSION, local_decisions=1)
         workers = [asyncio.create_task(fn()) for fn in (self.receive, self.hearing, self.decoder)]
         try:
             done, _ = await asyncio.wait(workers, return_when=asyncio.FIRST_COMPLETED)

@@ -179,7 +179,8 @@ async def test_silence_and_bad_packets():
 
 
 @pytest.mark.asyncio
-async def test_swift_wire():
+@pytest.mark.parametrize("local", [False, True])
+async def test_swift_wire(local):
     import os
     import sys
 
@@ -201,9 +202,9 @@ async def test_swift_wire():
                 )
             return Decision("done", "Complete")
 
-    engine = Inputs(["hold", "end"])
+    engine = Inputs(["background", "background"] if local else ["hold", "end"])
     async with server(engine) as (_, url):
-        env = dict(os.environ, NEO_TEST_URL=url.replace("http://", "ws://"))
+        env = dict(os.environ, NEO_TEST_URL=url.replace("http://", "ws://"), NEO_TEST_LOCAL=str(int(local)))
         task = await asyncio.create_subprocess_exec(
             "swift",
             "test",
@@ -378,3 +379,119 @@ async def test_missed_interruption_end_drops_only_the_fragment_and_keeps_a_pause
         newer = engine.calls[-1][1]
         assert newer.voice == (261, 262)
         assert newer.task.goal == (1, 2) and newer.task.status == "posted"
+
+
+async def start_local(ws):
+    assert (await until(ws, "ready"))["local_decisions"] == 1
+    await ws.send_json({"type": "local", "version": 1})
+    await frame(ws)
+
+
+async def local_turn(ws, first, intent, *, last=None):
+    last = last or first + 11
+    for i in range(first, last + 1):
+        await ws.send_bytes(HEADER.pack(b"A", i) + bytes(1280))
+        if i == first:
+            await ws.send_json({"type": "begin", "first": first})
+            await until(ws, "cancel")
+    await ws.send_json({"type": "turn", "first": first, "last": last, "intent": intent})
+    # Include the 90 ms native lookahead, like the continuous microphone.
+    for i in range(last + 1, last + 4):
+        await ws.send_bytes(HEADER.pack(b"A", i) + bytes(1280))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hold", ["pause", "aside"])
+async def test_local_pause_cancels_pending_and_explicit_resume_requires_a_fresh_screen(hold):
+    engine = Fake(["interrupt"] * 12)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws)
+        await local_turn(ws, 1, "request")
+        assert (await until(ws, "working"))["turn"] == 1
+        old = await until(ws, "action")
+        assert old["turn"] == 1 and old["epoch"] == 1
+        await local_turn(ws, 16, hold)
+        await frame(ws, 2)
+        await local_turn(ws, 31, "resume")
+        # A heartbeat for audio after the resume proves the peer processed the turn.
+        for seq in range(46, 52):
+            await ws.send_bytes(HEADER.pack(b"A", seq) + bytes(1280))
+        while (await until(ws, "signal"))["index"] < 8:
+            pass
+        assert len(engine.calls) == 1
+        await frame(ws, 3)
+        done = await until(ws, "done")
+        assert done["turn"] == 31 and done["epoch"] == 3
+        assert len(engine.calls) == 2
+        number, job, rollback = engine.calls[-1]
+        assert number == 3 and job.task.goal == (1, 2) and rollback
+        assert job.voice == (5, 6, 7) and job.interrupted == "unconfirmed"
+
+
+@pytest.mark.asyncio
+async def test_local_stop_drops_old_context_and_cannot_restart_a_task():
+    engine = Fake(["end"] * 12, block=True)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws)
+        await local_turn(ws, 1, "request")
+        await until(ws, "working")
+        assert await asyncio.to_thread(engine.entered.wait, 2)
+        await local_turn(ws, 16, "stop")
+        await local_turn(ws, 31, "resume")
+        engine.release.set()
+        await local_turn(ws, 46, "request")
+        for i in range(61, 64):
+            await ws.send_bytes(HEADER.pack(b"A", i) + bytes(1280))
+        response = await until(ws, "done")
+        assert response["turn"] == 46 and response["epoch"] == 4
+        assert len(engine.calls) == 2
+        _, job, rollback = engine.calls[-1]
+        assert job.reset and not job.task and not rollback and job.voice == (8, 9)
+
+
+@pytest.mark.asyncio
+async def test_local_onset_cancels_before_remote_feature_extraction_finishes():
+    class SlowHearing(Fake):
+        def hear(self, blocks):
+            if self.calls:
+                self.waiting.set()
+                if not self.release.wait(timeout=5):
+                    raise TimeoutError("hearing stalled")
+            return super().hear(blocks)
+
+    engine = SlowHearing(["background"] * 10)
+    engine.waiting = threading.Event()
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws)
+        await local_turn(ws, 1, "request")
+        await until(ws, "action")
+        engine.release.clear()
+        for seq in range(16, 22):
+            await ws.send_bytes(HEADER.pack(b"A", seq) + bytes(1280))
+        try:
+            assert await asyncio.to_thread(engine.waiting.wait, 2)
+            await ws.send_json({"type": "begin", "first": 21})
+            assert (await until(ws, "cancel"))["epoch"] == 2
+        finally:
+            engine.release.set()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("case", ["missing", "repeated", "version", "late", "partial"])
+async def test_local_capability_is_strictly_opt_in_before_pcm(case):
+    engine = Fake(["end"])
+    message = {"type": "local", "version": 1}
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await until(ws, "ready")
+        if case in ("partial", "repeated"):
+            await ws.send_json(message)
+        if case == "late":
+            await ws.send_bytes(HEADER.pack(b"A", 1) + bytes(1280))
+        if case == "partial":
+            await ws.send_bytes(HEADER.pack(b"A", 1) + bytes(640))
+        elif case == "missing":
+            await ws.send_json({"type": "begin", "first": 1})
+        else:
+            await ws.send_json({**message, "version": True if case == "version" else 1})
+        assert (await ws.receive(timeout=2)).data == 1008
+        assert not engine.calls

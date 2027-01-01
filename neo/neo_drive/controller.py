@@ -28,6 +28,8 @@ class Controller:
         self.pending: Issued | None = None
         self.cancelled: Issued | None = None
         self.rollback = False
+        self.reset = False
+        self.stopped_at = 0
         self.interrupted = ""
         self.outcome = ""
 
@@ -41,24 +43,46 @@ class Controller:
             self.interrupted = "unconfirmed"
         elif self.decoding:
             self.interrupted = "withheld"
-        elif self.request and self.request.voice and not self.task:
-            self.task = Task(self.request.voice)
-            self.interrupted = "queued"
+        elif self.request and self.request.voice:
+            self.park(self.request.voice)
         if self.pending or self.decoding:
             self.rollback = True
         # A pause preserves the task and any unconsumed observation, never the action.
         self.pending = self.decoding = self.request = None
         self.epoch += 1
 
+    def park(self, voice):
+        if not self.task:
+            self.task = Task(voice)
+            self.interrupted = "queued"
+
     def submit(self, voice):
         if self.busy or not voice:
             raise Invalid("Expected an idle controller and a complete turn")
         self.request = Request(voice)
 
+    def stop(self):
+        if self.busy:
+            raise Invalid("Cancel active work before stopping")
+        # Keep the wire sequence and any outstanding receipt. The next
+        # command starts a new model context even when its pixels match.
+        self.task = None
+        self.outcome = self.interrupted = ""
+        self.rollback = False
+        self.reset = True
+        self.stopped_at = self.serial
+
     def begin(self):
         if self.request is None or self.pending or self.decoding:
             raise Invalid("Unexpected decode")
-        job = replace(self.request, outcome=self.outcome, task=self.task, interrupted=self.interrupted)
+        job = replace(
+            self.request,
+            outcome=self.outcome,
+            task=self.task,
+            interrupted=self.interrupted,
+            reset=self.reset,
+        )
+        self.reset = False
         if job.voice and not self.task:
             self.task = Task(job.voice)
         self.decoding = job
@@ -108,7 +132,7 @@ class Controller:
             issued, self.cancelled = self.cancelled, None
             if issued.serial <= self.observed:
                 return False
-            if issued.serial != self.serial or self.task is None:
+            if issued.serial <= self.stopped_at or issued.serial != self.serial or self.task is None:
                 # The client now tags captures with this receipt. Advance the
                 # frame clock without changing a newer input or a terminal turn.
                 self.observed = issued.serial

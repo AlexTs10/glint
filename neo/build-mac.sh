@@ -7,9 +7,23 @@ if [[ -z "$identity" || "$identity" == "-" ]]; then
     echo "Set glint.signingIdentity in Glint's local Git config to an Apple Development identity." >&2
     exit 1
 fi
-swift test --package-path mac
-swift build --package-path mac -c release --product SkydiveNeo
-bin=$(swift build --package-path mac -c release --show-bin-path)
+unset NEO_ORT_ROOT
+options=(--package-path mac)
+product=SkydiveNeo.app
+if [[ "${NEO_LOCAL_DECISIONS:-0}" == 1 ]]; then
+    [[ "$(uname -m)" == arm64 ]] || { echo "The local speech build needs Apple Silicon." >&2; exit 1; }
+    if [[ -x .venv/bin/python ]]; then
+        .venv/bin/python -m evals.decision.assets --stage
+    else
+        uv run --no-project --python 3.12 -m evals.decision.assets --stage
+    fi
+    export NEO_ORT_ROOT="$PWD/artifacts/decision/ort"
+    options+=(--scratch-path "$PWD/artifacts/decision/swift")
+    product=SkydiveNeo-Local.app
+fi
+swift test "${options[@]}"
+swift build "${options[@]}" -c release --product SkydiveNeo
+bin=$(swift build "${options[@]}" -c release --show-bin-path)
 mkdir -p dist
 stage=$(mktemp -d "$PWD/dist/.stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
@@ -18,6 +32,17 @@ mkdir -p "$candidate/Contents/"{MacOS,Resources}
 cp "$bin/SkydiveNeo" "$candidate/Contents/MacOS/"
 cp mac/AppIcon.icns connect.py "$candidate/Contents/Resources/"
 cp mac/Info.plist "$candidate/Contents/"
+if [[ -n "${NEO_ORT_ROOT:-}" ]]; then
+    models="$candidate/Contents/Resources/Decision"
+    frameworks="$candidate/Contents/Frameworks"
+    mkdir -p "$models" "$frameworks"
+    cp artifacts/decision/release/{timing,intent,encoder_model_int8}.onnx "$models/"
+    cp checkpoints/decision/{NOTICE.md,manifest.json} artifacts/decision/moonshine-license "$models/"
+    cp "$NEO_ORT_ROOT"/{LICENSE,ThirdPartyNotices.txt} "$models/"
+    lib=libonnxruntime.1.24.4.dylib
+    cp "$NEO_ORT_ROOT/lib/$lib" "$frameworks/"
+    codesign --force --options runtime --timestamp=none --sign "$identity" "$frameworks/$lib"
+fi
 codesign --force --options runtime --timestamp=none --entitlements mac/Audio.entitlements \
          --sign "$identity" "$candidate"
 codesign --verify --deep --strict -R='identifier "ai.skydiveneo.desktop" and anchor apple generic' "$candidate"
@@ -28,10 +53,10 @@ if [[ -e "$app" ]]; then
     previous=$(codesign -d -r- "$app" 2>&1 | sed -n 's/^# //;s/^designated => //p')
     [[ -n "$previous" ]] && codesign --verify -R="$previous" "$candidate" || exit 1
 fi
-rm -rf dist/SkydiveNeo.app
-mv "$candidate" dist/
+rm -rf "dist/$product"
+mv "$candidate" "dist/$product"
 if [[ "$#" == 0 ]]; then
-    echo "Verified $PWD/dist/SkydiveNeo.app"
+    echo "Verified $PWD/dist/$product"
     exit 0
 fi
 if [[ "$1" != "--install" || "$#" != 2 || -z "$2" ]]; then
@@ -48,7 +73,7 @@ mkdir -p "$dest" "$backups"
 backup=$(mktemp -d "$backups/$(date +%Y%m%d-%H%M%S).XXXXXX")
 incoming=$(mktemp -d "$dest/.install.XXXXXX")
 trap 'rm -rf "$stage" "$incoming"' EXIT
-ditto dist/SkydiveNeo.app "$incoming/SkydiveNeo.app"
+ditto "dist/$product" "$incoming/SkydiveNeo.app"
 codesign --verify --deep --strict "$incoming/SkydiveNeo.app"
 cp 'Start Neo.command' "$incoming/"
 printf '%s\n' "$2" > "$incoming/modal-profile"

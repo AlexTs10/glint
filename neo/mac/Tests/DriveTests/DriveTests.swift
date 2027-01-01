@@ -121,16 +121,22 @@ extension DriveTests {
         let socket = Transport(request: URLRequest(url: url))
         socket.open()
         defer { socket.close() }
-        _ = try state.receive(await socket.receive())
+        let ready = try state.receive(await socket.receive())
+        let local = ProcessInfo.processInfo.environment["NEO_TEST_LOCAL"] == "1"
+        var link = DecisionLink()
+        if local { try socket.send(.string(link.negotiate(ready))) }
         try socket.send(.data(state.screen(jpeg)))
-        for _ in 1...15 {
+        for i in 1...15 {
             try socket.send(.data(state.audio(Data(repeating: 0, count: 1280))))
+            if local && i == 1 { try socket.send(.string(link.begin(1))) }
+            if local && i == 12 { try socket.send(.string(link.finish(.request, first: 1, last: 12))) }
         }
         var intercepted: [CGEvent] = []
         let executor = Executor(allowed: { true }, emit: { intercepted.append($0) })
         while true {
             let event = try state.receive(await socket.receive())
             if event.type == "action" {
+                guard try link.accepts(event) else { throw DriveError.protocolError }
                 let input = try XCTUnwrap(event.action)
                 let status = try await executor.execute(input, in: bounds)
                 try socket.send(.string(state.acknowledge(event, status: status)))

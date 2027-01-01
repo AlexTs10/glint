@@ -8,6 +8,8 @@ public enum DriveError: String, LocalizedError {
     case changed = "Display geometry changed. Restart Drive."
     case screen = "Couldn’t capture the main display."
     case audio = "Couldn’t read the microphone."
+    case speechModel = "Couldn’t run the local speech model. Drive stopped."
+    case speechProtocol = "This server doesn’t support local speech decisions."
     case microphonePermission = "Microphone access is missing. Choose Check Permissions in the Neo menu."
     case screenPermission = "Screen Recording access is missing. Choose Check Permissions in the Neo menu."
     case permissions = "Accessibility access is missing. Choose Check Permissions in the Neo menu."
@@ -42,6 +44,8 @@ public struct Event: Decodable {
     public let text: String?
     public let label: String?
     public let resume: Bool?
+    public let local_decisions: Int?
+    public let turn: UInt64?
     public let `protocol`: String?
 }
 

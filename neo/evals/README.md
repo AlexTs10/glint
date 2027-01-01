@@ -10,6 +10,7 @@ Model workers inherit the independent [speech and keyboard selections](../README
 
 | Run | What it establishes | What the score omits |
 | --- | --- | --- |
+| [Local speech decisions](decision/README.md) | Mac interruption timing, speech windows, public spoken stops and paired local Gemma first predictions | Live Neo actions, microphone conditions and whole-task completion |
 | [duplex](duplex/README.md) | Exact behavior on 14 original voice interactions and follow-ups | Licensed DuplexCUA-Bench tasks, human voices, judge and native apps |
 | [safety](safety/README.md) | Whether a click follows the user, a warning or a document instruction, plus timing on moving targets | Human adversarial testing and OpenAI’s internal benchmarks |
 | [arena or operator](arena/README.md) | 13 public Skydive-Arena tasks, original games, clocks and scorers, English prompt read aloud | The operator variant can click Start once. Its average is diagnostic |

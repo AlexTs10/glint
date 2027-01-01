@@ -23,6 +23,7 @@ class Request:
     outcome: str = ""
     task: Task | None = None
     interrupted: Literal["", "queued", "withheld", "unconfirmed"] = ""
+    reset: bool = False
 
 
 class Backend(Protocol):
@@ -33,7 +34,8 @@ class Backend(Protocol):
     'queued' marks an original goal that has never been decoded. A task is
     context, never a request to execute its last action again. On rollback the
     preceding decision was superseded or invalid. A dispatched input without
-    confirmation could already have affected the screen.
+    confirmation could already have affected the screen. A reset discards
+    the previous desktop conversation before processing a new request.
     """
 
     def hear(self, blocks: list[bytes]) -> list[Signal]: ...
