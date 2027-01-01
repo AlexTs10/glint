@@ -59,3 +59,9 @@ This diagnostic uses no app, screen, action decoder, busy-session bias or live q
 
 Run the CPU tests with `python -m pytest -q evals/hearing` in an environment with PyTorch.
 The Mac client has no additional runtime dependency.
+
+## Comparing learned detectors
+
+The [frozen readout test](../../../docs/research/2027-01-01-neo-turn-readouts.md) runs alongside the paired resolution study. The disposable worker copies the original four-class weights before Glint loads its tuned speech layer. On each packed clip the test applies both output layers to identical acoustic states and verifies that the recomputed tuned decisions match the ones returned by the regular worker. The binary gate sees exactly the same acoustic path. The probe substitutes its end decision only after each four-class detector has opened a turn.
+
+A premature close occurs before the last waveform sample is available. A timely close falls between zero and 480 ms after the final sample, using sample availability alone. A clip with no opening or no end counts as a miss. Only IDs, indices, delays and labels leave the worker. Evaluation never feeds the alternative decisions to the action model. No training is involved.

@@ -73,7 +73,7 @@ def first_segment(signals):
     return None
 
 
-def extract(h, data):
+def extract(h, data, *, observer=None):
     if len(data) % 2:
         raise ValueError("Invalid PCM")
     samples = np.frombuffer(data, dtype="<i2")
@@ -83,7 +83,10 @@ def extract(h, data):
     padded[first : first + len(samples)] = samples
     # One packed acoustic forward pass evaluates the model on the fixed recording.
     # Packed and streaming outputs may differ; no latency or live duplex claims here.
-    signals = Hearing(h).batch(list(audio_blocks(padded)))
+    hearing = Hearing(h)
+    signals = hearing.batch(list(audio_blocks(padded)))
+    if observer:
+        observer(h, hearing.state, signals, data)
     return signals, (0, end + 1)
 
 
@@ -240,16 +243,27 @@ def start(h, host):
         time.sleep(1)
 
 
-def install(path):
-    if path != Path("/opt/neo/neo_drive/web.py"):
-        raise ValueError("Only patch the disposable evaluation image")
+def instrument(src):
     old = "    metadata = {k: info[k]"
-    src = path.read_text()
-    if src.count(old) != 1:
+    checkpoint = '        install(harness, Path(os.environ["NEO_DUPLEX_HEAD"]))'
+    if src.count(old) != 1 or src.count(checkpoint) != 1:
         raise ValueError("Unexpected Neo Drive integration")
+    src = src.replace(
+        checkpoint,
+        '        if os.environ.get("NEO_EVALUATE_OFFLINE") == "paired":\n'
+        "            from evals.hearing.readouts import snapshot\n"
+        "            snapshot(harness)\n" + checkpoint,
+    )
     src = src.replace(
         old, "    from evals.screenspot.native import start\n    start(harness, host)\n" + old
     )
+    return src
+
+
+def install(path):
+    if path != Path("/opt/neo/neo_drive/web.py"):
+        raise ValueError("Only patch the disposable evaluation image")
+    src = instrument(path.read_text())
     compile(src, str(path), "exec")
     path.write_text(src)
 

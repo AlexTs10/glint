@@ -9,6 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
+from evals.hearing import readouts
+
 from .paired import EDGES, N
 from .prepare import annotations
 from .score import compare, hit, proportion, read, summarize, timing
@@ -195,6 +197,7 @@ def quant_run(folders, tasks, out):
     tasks = tasks[-N:]
     cohorts, report = {}, {"arms": {}, "conditions": {}, "resolution": [], "precision": []}
     base = None
+    detectors = {}
     for quant, folder in zip(PRECISIONS, folders, strict=True):
         meta, status = load_run(folder)
         if meta.pop("quantization") != quant or status["quantization"] != quant:
@@ -206,6 +209,12 @@ def quant_run(folders, tasks, out):
         base = meta
         report.update(meta)
         report["arms"][quant] = {k: v for k, v in status.items() if k.endswith("_mib")}
+        if "readout_error" in status:
+            report["arms"][quant]["readout_error"] = status["readout_error"]
+        elif (folder / "readouts.jsonl").exists():
+            lines = (folder / "readouts.jsonl").read_text().splitlines()
+            detectors[quant] = ordered([json.loads(line) for line in lines], tasks)
+            report["arms"][quant]["readouts"] = readouts.summarize(detectors[quant])
         for mode in ("fixed", "text"):
             for edge in EDGES:
                 name = f"{quant}-{mode}-{edge}"
@@ -229,6 +238,25 @@ def quant_run(folders, tasks, out):
             if any(a["bytes"] != b["bytes"] for a, b in zip(*groups, strict=True)):
                 raise ValueError("Mismatched JPEG sizes")
             report["precision"].append(contrast(tasks, *groups))
+    if detectors:
+        out.mkdir(parents=True, exist_ok=True)
+        if len(detectors) == 2:
+            report["readout_repeat_disagreements"] = {
+                k: sum(
+                    readouts.outcome(a[k]) != readouts.outcome(b[k])
+                    for a, b in zip(*detectors.values(), strict=True)
+                )
+                for k in readouts.TYPES
+            }
+        with (out / "detectors.csv").open("w", newline="") as file:
+            writer = csv.writer(file, lineterminator="\n")
+            writer.writerow(["id", "worker", "detector", "outcome", "min_after_speech_ms"])
+            for worker, records in detectors.items():
+                for row in records:
+                    for k in readouts.TYPES:
+                        writer.writerow(
+                            [row["id"], worker, k, readouts.outcome(row[k]), row[k]["min_after_speech_ms"]]
+                        )
     emit(out, "precision", report, tasks, cohorts.values())
 
 

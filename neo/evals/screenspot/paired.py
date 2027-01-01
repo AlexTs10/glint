@@ -6,10 +6,12 @@ import os
 import subprocess
 import time
 from contextlib import ExitStack
+from functools import partial
 from io import BytesIO
 
 from PIL import Image
 
+from evals.hearing.readouts import record
 from neo_drive.protocol import LIMIT, Frame
 
 from .download import BASE
@@ -80,6 +82,16 @@ def run(h, folder, cutoff):
         "media_sha256": data["media_sha256"],
         "after_warmup_mib": memory(),
     }
+    readouts = folder / "readouts.jsonl"
+
+    def observe(*args, uid):
+        if "readout_error" not in status:
+            try:
+                record(*args, path=readouts, uid=uid)
+            except Exception as exc:  # noqa: BLE001 - optional, before the timed decoding interval.
+                status["readout_error"] = type(exc).__name__
+                print("Skipping speech detector comparison", status["readout_error"], flush=True)
+
     for mode in ("fixed", "text"):
         if mode == "text":
             os.environ.update(OSWORLD_PURE_TEXT="1", OSWORLD_REASONING_EFFORT="off")
@@ -94,7 +106,9 @@ def run(h, folder, cutoff):
                     return status
                 uid = task["id"]
                 if mode == "fixed":
-                    signals, span = extract(h, (INPUT / f"{uid}.pcm").read_bytes())
+                    signals, span = extract(
+                        h, (INPUT / f"{uid}.pcm").read_bytes(), observer=partial(observe, uid=uid)
+                    )
                 for order, edge in enumerate(positions(i)):
                     jpeg = (INPUT / f"{uid}-{edge}.jpg").read_bytes()
                     frame = Frame(1, jpeg)

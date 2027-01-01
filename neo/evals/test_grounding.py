@@ -61,8 +61,9 @@ def test_paired_uses_one_recording_per_pair_and_alternates_edges(tmp_path, monke
             path = tmp_path / f"{uid}-{edge}.jpg"
             path.write_bytes(path.stem.encode())
 
-    def extract(h, buf):
+    def extract(h, buf, *, observer):
         heard.append(buf)
+        observer(h, {}, [], buf)
         return buf, (0, 3)
 
     def decode(h, frame, signals, span):
@@ -83,12 +84,14 @@ def test_paired_uses_one_recording_per_pair_and_alternates_edges(tmp_path, monke
         "decode": decode,
         "written": written,
         "memory": lambda: [1, 2],
+        "record": lambda *args, path, uid: path.open("a").write(uid),
     }.items():
         monkeypatch.setattr(paired, key, value)
     monkeypatch.setenv("NEO_EVALUATE_QUANT", "int4")
     monkeypatch.setenv("OSWORLD_PURE_TEXT", "0")
     monkeypatch.setenv("OSWORLD_REASONING_EFFORT", "high")
     status = paired.run(SimpleNamespace(), tmp_path, paired.time.monotonic() + 60)
+    assert (tmp_path / "readouts.jsonl").read_text() == "ab"
     assert heard == [b"a", b"b"]
     assert calls == [b"a-1280", b"a-1920", b"b-1920", b"b-1280"] * 2
     assert status["counts"] == {"fixed": 2, "text": 2}
