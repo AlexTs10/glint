@@ -2,7 +2,7 @@
 
 This is Glint’s model-driven desktop experiment. The [pinned Skydive-Neo OSS model](https://github.com/Skywalker-yqz/Skydive-Neo/tree/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a) runs on two H100s. One signed menu-bar app streams microphone audio and the main display to a private WebSocket. The default build lets Neo decide when you’re speaking, when to interrupt, what to say and which Mac input to request. Replies appear as text.
 
-The [experimental Apple Silicon build](evals/decision/README.md) runs speech timing and interruption decisions on the Mac. It can block an input before the network catches up. Live sessions still stream the same audio and images to Neo for desktop reasoning. The [local evaluation](results/evaluation/decision.md) runs offline on public and generated clips.
+The [experimental Apple Silicon build](evals/decision/README.md) runs speech timing and interruption decisions on the Mac. It can block an input before the network catches up. Ambiguous speech and proposed resumes require a separate interpretation from Neo with the current task and a fresh screen. This build requires a server advertising `contextual_turns=1`. Live sessions still stream the same audio and images to Neo for desktop reasoning. The [local evaluation](results/evaluation/decision.md) runs offline on public and generated clips.
 
 The default combines hybrid INT4/INT8 expert weights with independently selectable updates for turn detection and keyboard shortcuts. The [controller replay](results/evaluation/controller.md) measures interruptions and the cost of waiting for hearing to catch up. Read the [live test report](results/evaluation/README.md) before trying Drive. A spoken shortcut can still become a wrong input.
 

@@ -34,8 +34,13 @@ struct Probe {
         guard let result = pending, available <= deadline else { return }
         pending = nil
         guard stream.accept(result) else { return }
+        try commit(result, at: available)
+    }
+
+    mutating func commit(_ result: SpeechResult, at time: UInt64) throws {
         let message = try link.finish(result.decision, first: result.first, last: result.last)
         events[events.count - 1]["accepted"] = true
+        events[events.count - 1]["at_ns"] = time
         events[events.count - 1]["wire"] = message
         events[events.count - 1]["permitted"] = link.permits(result.first)
     }
@@ -67,6 +72,8 @@ struct Probe {
                     "start_sample": Int(result.last) * 640 - candidate.samples.count,
                     "ns": ns, "at_ns": available, "accepted": false,
                 ])
+            case .reviewed(let result):
+                try commit(result, at: time + cost)
             case .discard(let first, let last):
                 pending = nil
                 events.append([

@@ -1,13 +1,18 @@
 """Collect aggregates from a complete local run. Do not copy speech, prompts or individual predictions."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
 from evals.identity import controller_digest
+from evals.screenspot.local_weights import GEMMA_REV
+from neo_drive.native import INTENT_GUIDE
+from neo_drive.protocol import RESOLUTIONS
 
 from .__main__ import save, test_gate
 from .assets import ROOT, WEIGHTS, inference_identity, verify
+from .context import STATE
 from .replay import BASE
 
 REPORT = BASE / "decision.json"
@@ -27,10 +32,11 @@ def check(result):
     if result["split"] not in ("test", "paired") or result["drive_sha256"] != controller_digest():
         raise ValueError("Expected held-out results for the current controller")
     full = result["split"] == "test"
-    if full != ("gemma" in result):
+    models = ("gemma", "context", "pixels")
+    if any(full != (name in result) for name in models):
         raise ValueError("Mismatched local runs")
     for key in ("weights", "mac_sha256"):
-        if full and result[key] != result["gemma"][key]:
+        if full and any(result[key] != result[name][key] for name in models):
             raise ValueError("Mismatched local runs")
     if result["weights"] != manifest["weights"]:
         raise ValueError("Evaluation did not use the published weights")
@@ -53,11 +59,57 @@ def check(result):
         expect(result["osworld"]["n"], 102)
         expect(result["arena"]["n"], 26)
         expect(result["jev"]["n"], 100)
+        expect(result["gemma"]["revision"], GEMMA_REV)
+        for name, n in (("stop", 411), ("_silence_", 408), ("environment", 32)):
+            controls = result["gemma"]["controls"][name]
+            expect(controls["n"], n)
+            expect(0 <= controls["reviewed"] <= controls["opened"] <= n, True)
+            expect(controls["reviewed"] <= sum(controls["review_outputs"].values()), True)
+            for key in ("ended", "possible_release"):
+                expect(0 <= controls[key] <= controls["opened"], True)
         for group, n in (("boards", 16), ("screens", 32)):
             for mode in ("reference", "local"):
                 row = result["gemma"]["results"][group][mode]
                 expect(row["n"], n)
                 expect(sum(row["status"].values()), n)
+        for field, base in (("context", "audio"), ("pixels", "task")):
+            data = result[field]
+            expect(data["split"], "challenge")
+            expect(data["revision"], GEMMA_REV)
+            expect(data["labels"], [*RESOLUTIONS, "invalid", "invalid_timing"])
+            expect(data["prompt_sha256"], hashlib.sha256((STATE + INTENT_GUIDE).encode()).hexdigest())
+            expect(data["image_sha256"], result["context"]["image_sha256"])
+            expect(sum(data["routes"].values()), 120)
+            for mode in (base, "context"):
+                expect(data["model_ms"][mode]["n"], 120 - data["routes"].get("invalid_timing", 0))
+                expect((data["consultation_ms"][mode] or {}).get("n", 0), data["routes"].get("context", 0))
+            for group, n in (("all", 120), ("consultations", data["routes"].get("context", 0))):
+                samples = data[group]
+                keys = {base, "context"}
+                if group == "all":
+                    keys.update(("routed", "routed_baseline"))
+                expect(set(samples), keys)
+                for sample in samples.values():
+                    matrix = sample["matrix"]
+                    expect(sample["n"], n)
+                    expect(sum(map(sum, matrix)), n)
+                    expect([len(row) for row in matrix], [7] * 5)
+                    if group == "all":
+                        expect([sum(row) for row in matrix], [24, 16, 24, 24, 32])
+                    expect(sample["correct"], sum(row[i] for i, row in enumerate(matrix)))
+                    expect(sample["bad_releases"], sum(matrix[i][2] + matrix[i][4] for i in (0, 1, 3)))
+                    expect(sample["false_resumes"], sum(matrix[i][2] for i in (0, 1, 3, 4)))
+            # Subtract the reviewed turns. The remaining local choices must be identical.
+            totals, reviews = data["all"], data["consultations"]
+            for i in range(5):
+                for j in range(7):
+                    count = totals["routed"]["matrix"][i][j] - reviews["context"]["matrix"][i][j]
+                    expect(count >= 0, True)
+                    expect(totals["routed_baseline"]["matrix"][i][j], count + reviews[base]["matrix"][i][j])
+            expect(
+                data["all"]["context"]["correct"] - data["all"][base]["correct"],
+                data["paired"]["gained"] - data["paired"]["lost"],
+            )
     elif "all" in screens or any(key in result for key in ("osworld", "arena", "jev")):
         raise ValueError("Mismatched local runs")
     expect(screens["paired"]["n"], 256)
@@ -71,7 +123,8 @@ def check(result):
         expect(group["timing"]["n"], 200 if name in ("speech", "noise") else 120)
         for key in ("policy", "raw"):
             matrix = group[key]["matrix"]
-            expect([sum(row) for row in matrix], [group["by_class"][c] for c in group["labels"][:-1]])
+            expect(group["labels"][-2:], ["context", "invalid_timing"])
+            expect([sum(row) for row in matrix], [group["by_class"][c] for c in group["labels"][:-2]])
             expect(sum(row[i] for i, row in enumerate(matrix)), group[key]["correct"])
     words = {"stop": 411, "_silence_": 408}
     if full:
@@ -87,6 +140,7 @@ def check(result):
         expect(sum(r["n"] for r in rows), n)
         for r in rows:
             expect(r["held"] + r["eligible"] + r["unavailable"], r["n"])
+            expect(0 <= r["review_only"] <= r["unavailable"], True)
     expect(result["gates"], test_gate(result))
 
 
@@ -94,6 +148,8 @@ def publish(paired_only=False):
     result = read(ROOT / ("paired-summary.json" if paired_only else "test-summary.json"))
     if not paired_only:
         result["gemma"] = read(ROOT / "local-predictions.json")
+        result["context"] = read(ROOT / "context-summary.json")
+        result["pixels"] = read(ROOT / "context-pixels-summary.json")
     for key, value in inference_identity(ROOT / "release").items():
         if value != result[key]:
             raise ValueError("Release changed after evaluation")

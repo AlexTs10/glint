@@ -1,6 +1,6 @@
 # How well does Neo control a desktop?
 
-**Phase 2, 1 January 2027.** The [local speech evaluation](decision.md) measures the Mac's interruption and timing decisions, background false activations and their effect on a separate local model. The live Neo task scores below are unchanged.
+**1 January 2027.** The [local speech evaluation](decision.md) compares Mac interruption timing and checks whether a local model benefits from an unfinished task and a fresh screen. The live Neo task scores below are unchanged.
 
 **Controller update, 1 January 2027.** The [CPU replay](controller.md) intercepted the 13 recorded obsolete clicks under the original timing assumption. It also held back 9 of 25 wanted follow-ups. The [interactive comparison](dashboard.html) lets you vary audio availability. The task scores below come from the earlier live model runs.
 

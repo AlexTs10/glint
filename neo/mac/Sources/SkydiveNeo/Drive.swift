@@ -163,6 +163,8 @@ final class Drive {
                     if !Task.isCancelled { self?.fail(error) }
                 }
             }
+        case .reviewed(let result):
+            try sendTurn(result.decision, first: result.first, last: result.last)
         case .discard(let first, let last):
             scoring?.cancel()
             try sendTurn(.pause, first: first, last: last)
@@ -171,12 +173,12 @@ final class Drive {
         }
     }
 
-    private func sendTurn(_ decision: SpeechIntent, first: UInt64, last: UInt64) throws {
+    private func sendTurn(_ decision: SpeechRoute, first: UInt64, last: UInt64) throws {
         try transport?.send(.string(link.finish(decision, first: first, last: last)))
         switch decision {
         case .stop: update("Task stopped", "Listening for a new instruction")
         case .pause, .aside: update("Listening", "Waiting for your next instruction")
-        case .resume:
+        case .context:
             // Cancel any capture that began before the new instruction.
             refreshScreen()
         default: break
@@ -244,6 +246,10 @@ final class Drive {
                     if !Task.isCancelled { fail(error) }
                 }
             }
+        case "resolved":
+            working = event.resume == true
+            if working { refreshScreen() }
+            update(working ? "Working" : "Listening", event.text ?? "")
         case "reply", "done", "rejected":
             working = event.resume ?? false
             if !working { executor.releaseAll() }

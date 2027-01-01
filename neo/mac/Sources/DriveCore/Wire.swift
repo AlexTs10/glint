@@ -45,6 +45,8 @@ public struct Event: Decodable {
     public let label: String?
     public let resume: Bool?
     public let local_decisions: Int?
+    public let contextual_turns: Int?
+    public let intent: String?
     public let turn: UInt64?
     public let `protocol`: String?
 }
@@ -120,7 +122,7 @@ public struct Wire {
         case "signal":
             guard let label = event.label, ["hold", "background", "end", "interrupt"].contains(label)
             else { throw DriveError.protocolError }
-        case "reply", "done", "rejected":
+        case "reply", "done", "rejected", "resolved":
             guard working != nil, pending == nil else { throw DriveError.protocolError }
             working = nil
         default:

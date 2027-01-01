@@ -1,7 +1,7 @@
 {
   "scope": "CPU-only isolated proposals, saved detector outputs and synthetic feedback. No new model rollout.",
   "baseline": "074b8ea1f98da30ba4d543d1313c65c27004b7d7",
-  "drive_sha256": "f0fba52af0c4ec130eb9abd99fbe265166d97101c379bdfbf258cd74285a90e1",
+  "drive_sha256": "2d8d36633f0bea42e17a125d909baba3263e735eedcaa5ec0a5be3108bb8bb92",
   "inputs_sha256": {
     "controller-windows.csv": "a6b99b669b97f2445b2d02f3d8ab793cd30987040b74edcfa4c89ab8112daeab",
     "detectors.csv": "177dc0fcabd5b69d8c8dfaca3e1a06df7d8286f87a1a249093b7f78844c61dd2",

@@ -16,6 +16,7 @@ STRIDE = 3_840  # 240 ms
 LOOKAHEAD = 1_440  # 90 ms
 HEADER = struct.Struct("!cQ")
 LABELS = ("hold", "end", "background", "interrupt")
+RESOLUTIONS = ("stop", "pause", "resume", "aside", "request")
 POINTER = {
     "left_click",
     "right_click",
@@ -96,7 +97,17 @@ class Decision:
     resume: bool = False
     awaiting_user: bool = False
 
-    def validate(self):
+    def validate(self, *, contextual=False):
+        if contextual:
+            if (
+                self.kind != "resolved"
+                or self.text not in RESOLUTIONS
+                or self.action is not None
+                or self.resume is not False
+                or self.awaiting_user is not False
+            ):
+                raise Invalid("Unclear instruction. Drive is paused.")
+            return
         if self.kind not in ("action", "reply", "done") or not isinstance(self.text, str):
             raise Invalid("Invalid model decision")
         if type(self.resume) is not bool or type(self.awaiting_user) is not bool:
@@ -197,12 +208,14 @@ def validate_action(args, size=None):
     return args
 
 
-def parse_output(output, size):
+def parse_output(output, size, *, contextual=False):
     """Parse exactly one public Qwen call. Never interpret hidden thoughts or generated code."""
     text = output.strip()
     if not text or "<think>" in text or "</think>" in text:
         raise Invalid("No public output")
     if "<tool_call>" not in text:
+        if contextual:
+            raise Invalid("Expected an intent check")
         if any(tag in text for tag in ("<function", "<parameter", "</tool_call>")):
             raise Invalid("Incomplete tool call")
         return Decision("reply", text)
@@ -232,6 +245,19 @@ def parse_output(output, size):
             except ValueError:
                 raise Invalid("Invalid parameter JSON") from None
         rest = rest[param.end() :]
+    if contextual:
+        # A check has no permission to use a tool, post input or auto-continue.
+        # Only a single public reply with an exact disposition can complete it.
+        if (
+            prose.strip() not in ("", "Action: Reply to the user.")
+            or tool != "reply"
+            or set(args) != {"text", "continue_previous_task"}
+            or args["continue_previous_task"] is not False
+        ):
+            raise Invalid("Unclear instruction. Drive is paused.")
+        result = Decision("resolved", args["text"].strip().lower())
+        result.validate(contextual=True)
+        return result
     if tool == "reply":
         resume = args.get("continue_previous_task", False)
         if (

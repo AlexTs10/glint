@@ -47,7 +47,7 @@ def test_packet_clock_rejects_replayed_delayed_or_partial_commands():
         turns.finish(msg)
     with pytest.raises(Invalid):
         turns.begin({"first": 4})
-    assert not turns.authorized
+    assert not turns.turn
 
 
 @pytest.mark.parametrize("early", [True, False])
@@ -69,7 +69,7 @@ def test_features_match_only_the_candidate_even_if_intent_or_native_hearing_fini
         assert not turns.take()
         turns.add(7)
     assert turns.take() == (4, 5, 6, 7)
-    assert not turns.take() and turns.authorized == 31
+    assert not turns.take() and turns.turn == 31
     assert len(turns.features) <= 3
 
 
@@ -84,7 +84,7 @@ def test_new_speech_before_features_keeps_at_most_one_queued_goal(followup):
     assert not turns.take()
     packets(turns, 13)
     turns.begin({"first": 13})
-    assert not turns.authorized
+    assert not turns.turn
     packets(turns, 24)
     turns.finish({"first": 13, "last": 24, "intent": followup})
     for i in range(2, 5):
@@ -101,3 +101,30 @@ def test_overlong_instruction_never_releases_its_tail():
     with pytest.raises(Invalid):
         packets(turns, 1600)
     assert not turns.take()
+
+
+@pytest.mark.parametrize("v2, invalid", [(False, "context"), (True, "resume")])
+def test_review_does_not_cross_protocol_versions(v2, invalid):
+    turns = LocalTurns(contextual=v2)
+    packets(turns, 1)
+    turns.begin({"first": 1})
+    packets(turns, 12)
+    with pytest.raises(Invalid):
+        turns.finish({"first": 1, "last": 12, "intent": invalid})
+
+
+def test_superseded_consultation_never_becomes_a_queued_goal():
+    turns = LocalTurns(contextual=True)
+    packets(turns, 1)
+    turns.begin({"first": 1})
+    packets(turns, 12)
+    turns.finish({"first": 1, "last": 12, "intent": "context"})
+    assert turns.checking and not turns.take()
+    packets(turns, 13)
+    turns.begin({"first": 13})
+    assert not turns.parked and not turns.checking
+    packets(turns, 24)
+    turns.finish({"first": 13, "last": 24, "intent": "request"})
+    for i in range(1, 5):
+        turns.add(i)
+    assert turns.take() == (3, 4) and not turns.take_parked()

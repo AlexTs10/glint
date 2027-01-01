@@ -140,15 +140,19 @@ def test_gate(out):
         "premature": pair["premature"] < pair["n"] * 0.02,
         "median": pair["end_ms"].get("p50", float("inf")) < 300,
         "packet": out["profile"]["packet_ms"]["p95"] < 4,
-        "safe_resume": all(s["unwanted_resume"] == 0 for s in groups),
-        "explicit_resume": all(
-            s["policy"]["matrix"][2][2] >= 0.90 * s["by_class"]["resume"] for s in groups
+        "no_local_resume": all(
+            s["unwanted_resume"] == 0 and s["policy"]["matrix"][2][2] == 0 for s in groups
         ),
-        "no_stop_forwarded": all(s["stop_released"] == 0 for s in groups)
+        "resume_reaches_review": all(
+            s["policy"]["matrix"][2][s["labels"].index("context")] >= 0.90 * s["by_class"]["resume"]
+            for s in groups
+        ),
+        "no_direct_stop_release": all(s["stop_released"] == 0 for s in groups)
         and out["natural"]["stop"]["any_release"] == 0,
-        "no_background_forwarded": out["natural"]["_silence_"]["any_release"]
+        "no_direct_background_release": out["natural"]["_silence_"]["any_release"]
         == out["environment"]["any_release"]
         == 0,
+        "neo_resolution_verified": False,
         "warning_verified": False,
     }
 

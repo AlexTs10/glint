@@ -5,6 +5,11 @@ public enum SpeechIntent: String, CaseIterable, Sendable {
     case stop, pause, resume, aside, request, fragment
 }
 
+/// A contextual turn lets Neo interpret speech. It cannot authorize input.
+public enum SpeechRoute: String, Sendable {
+    case stop, pause, aside, request, context, fragment
+}
+
 public struct SpeechCandidate: Sendable {
     public let first: UInt64
     public let last: UInt64
@@ -19,14 +24,16 @@ public struct SpeechResult: Sendable {
         SpeechIntent.allCases[scores.indices.max(by: { scores[$0] < scores[$1] })!]
     }
 
-    /// A pause keeps the task, but cannot repeat an input. Even a confident
-    /// resume only forwards the new speech for a fresh desktop decision.
-    public var decision: SpeechIntent {
+    /// Even a high-scoring resume can be a cancellation. Only the desktop
+    /// model knows whether there is an unfinished task and what changed.
+    public var decision: SpeechRoute {
         switch intent {
-        case .resume where scores[2] < 0.90, .stop where scores[0] < 0.60,
-            .request where scores[4] < 0.60:
-            return .pause
-        default: return intent
+        case .fragment: return .fragment
+        case .stop where scores[0] >= 0.60: return .stop
+        case .pause where scores[1] >= 0.90: return .pause
+        case .aside where scores[3] >= 0.90: return .aside
+        case .request where scores[4] >= 0.90: return .request
+        default: return .context
         }
     }
 
@@ -45,43 +52,60 @@ public struct SpeechResult: Sendable {
 public struct DecisionLink {
     public private(set) var enabled = false
     private var current: UInt64 = 0
-    private var open = false
-    private var allowed: UInt64?
+    private enum Phase { case held, open, checking, allowed }
+    private var phase = Phase.held
 
     public init() {}
 
     public mutating func negotiate(_ ready: Event) throws -> String {
-        guard !enabled, ready.type == "ready", ready.local_decisions == 1 else { throw DriveError.speechProtocol }
+        guard !enabled, ready.type == "ready", ready.local_decisions == 1, ready.contextual_turns == 1
+        else { throw DriveError.speechProtocol }
         enabled = true
-        return #"{"type":"local","version":1}"#
+        return #"{"type":"local","version":2}"#
     }
 
     public mutating func begin(_ packet: UInt64) throws -> String {
-        guard !open, current < packet else { throw DriveError.protocolError }
+        guard phase != .open, current < packet else { throw DriveError.protocolError }
         current = packet
-        open = true
-        allowed = nil
+        phase = .open
         return #"{"type":"begin","first":\#(packet)}"#
     }
 
-    public mutating func finish(_ decision: SpeechIntent, first: UInt64, last: UInt64) throws -> String {
-        guard open, first == current, last >= first, decision != .fragment else { throw DriveError.protocolError }
-        open = false
-        if decision == .request || decision == .resume { allowed = first }
+    public mutating func finish(_ decision: SpeechRoute, first: UInt64, last: UInt64) throws -> String {
+        guard phase == .open, first == current, last >= first, decision != .fragment
+        else { throw DriveError.protocolError }
+        phase = decision == .request ? .allowed : decision == .context ? .checking : .held
         return #"{"type":"turn","first":\#(first),"last":\#(last),"intent":"\#(decision.rawValue)"}"#
     }
 
     public func permits(_ turn: UInt64?) -> Bool {
-        guard let allowed else { return false }
-        return turn == allowed
+        phase == .allowed && turn == current
     }
 
-    public func accepts(_ event: Event) throws -> Bool {
+    public mutating func accepts(_ event: Event) throws -> Bool {
         guard enabled else { return true }
         switch event.type {
-        case "working", "action", "reply", "done", "rejected":
+        case "working", "action", "reply", "done", "rejected", "resolved":
             guard let turn = event.turn else { throw DriveError.protocolError }
-            return permits(turn)
+            guard turn == current else { return false }
+            if event.type == "resolved" {
+                guard phase == .checking, let intent = event.intent, let proceed = event.resume,
+                    ["stop", "pause", "aside", "request", "resume"].contains(intent),
+                    proceed == (intent == "request" || intent == "resume")
+                else { throw DriveError.protocolError }
+                phase = proceed ? .allowed : .held
+                return true
+            }
+            if phase == .checking {
+                if event.type == "working" { return true }
+                guard event.type == "rejected" else { throw DriveError.protocolError }
+                phase = .held
+                return true
+            }
+            guard permits(turn) else { return false }
+            if event.type == "done" || event.type == "rejected" ||
+                (event.type == "reply" && event.resume != true) { phase = .held }
+            return true
         default: return true
         }
     }
@@ -91,6 +115,7 @@ public enum SpeechEdge {
     case none
     case began(UInt64)
     case consider(SpeechCandidate)
+    case reviewed(SpeechResult)
     case discard(first: UInt64, last: UInt64)
 }
 
@@ -103,6 +128,7 @@ public struct SpeechStream {
     private var packet: UInt64 = 0
     private var buffer: [Float] = []
     private var pending: UInt64?
+    private var tentative: SpeechResult?
     private var discarding = false
     public private(set) var first: UInt64?
     public init() {}
@@ -123,7 +149,14 @@ public struct SpeechStream {
                 discarding = true
                 return .discard(first: opened, last: packet)
             }
-            if scores[1] >= 0.7 { pending = nil }
+            if scores[1] >= 0.7 {
+                pending = nil
+                tentative = nil
+            }
+            if let result = tentative, packet >= result.last + 3 {
+                clear()
+                return .reviewed(result)
+            }
             if pending == nil && scores[2] >= 0.72 {
                 pending = packet
                 return .consider(SpeechCandidate(first: opened, last: packet, samples: buffer))
@@ -139,6 +172,12 @@ public struct SpeechStream {
 
     public mutating func accept(_ result: SpeechResult) -> Bool {
         guard first == result.first, pending == result.last, result.intent != .fragment else { return false }
+        // On uncertain boundaries let the next 120 ms of audio overlap
+        // scoring. If speech resumes, keep the full recording in one turn.
+        if result.decision == .context && packet < result.last + 3 {
+            tentative = result
+            return false
+        }
         clear()
         return true
     }
@@ -146,6 +185,7 @@ public struct SpeechStream {
     private mutating func clear() {
         first = nil
         pending = nil
+        tentative = nil
         buffer.removeAll(keepingCapacity: false)
     }
 }

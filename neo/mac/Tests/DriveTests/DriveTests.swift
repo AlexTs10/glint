@@ -122,25 +122,46 @@ extension DriveTests {
         socket.open()
         defer { socket.close() }
         let ready = try state.receive(await socket.receive())
-        let local = ProcessInfo.processInfo.environment["NEO_TEST_LOCAL"] == "1"
+        let mode = ProcessInfo.processInfo.environment["NEO_TEST_LOCAL"]
+        let local = mode == "1" || mode == "context" || mode == "resume"
         var link = DecisionLink()
         if local { try socket.send(.string(link.negotiate(ready))) }
         try socket.send(.data(state.screen(jpeg)))
-        for i in 1...15 {
-            try socket.send(.data(state.audio(Data(repeating: 0, count: 1280))))
-            if local && i == 1 { try socket.send(.string(link.begin(1))) }
-            if local && i == 12 { try socket.send(.string(link.finish(.request, first: 1, last: 12))) }
+        func sendVoice(_ first: UInt64, route: SpeechRoute) throws {
+            for i in 1...15 {
+                try socket.send(.data(state.audio(Data(repeating: 0, count: 1280))))
+                if local && i == 1 { try socket.send(.string(link.begin(first))) }
+                if local && i == 12 {
+                    try socket.send(.string(link.finish(route, first: first, last: first + 11)))
+                    if route == .context {
+                        XCTAssertFalse(link.permits(first))
+                        try socket.send(.data(state.screen(jpeg)))
+                    }
+                }
+            }
         }
+        try sendVoice(1, route: mode == "context" ? .context : .request)
         var intercepted: [CGEvent] = []
         let executor = Executor(allowed: { true }, emit: { intercepted.append($0) })
         while true {
             let event = try state.receive(await socket.receive())
+            guard try link.accepts(event) else { throw DriveError.protocolError }
+            if event.type == "resolved" {
+                XCTAssertEqual(event.intent, mode == "resume" ? "resume" : "request")
+                XCTAssertTrue(link.permits(mode == "resume" ? 16 : 1))
+                XCTAssertEqual(intercepted.count, mode == "resume" ? 4 : 0)
+                try socket.send(.data(state.screen(jpeg)))
+            }
             if event.type == "action" {
-                guard try link.accepts(event) else { throw DriveError.protocolError }
                 let input = try XCTUnwrap(event.action)
                 let status = try await executor.execute(input, in: bounds)
                 try socket.send(.string(state.acknowledge(event, status: status)))
-                try socket.send(.data(state.screen(jpeg)))
+                if mode == "resume" && event.id == 1 {
+                    try sendVoice(16, route: .context)
+                    XCTAssertFalse(link.permits(1))
+                } else {
+                    try socket.send(.data(state.screen(jpeg)))
+                }
             }
             if event.type == "done" { break }
         }

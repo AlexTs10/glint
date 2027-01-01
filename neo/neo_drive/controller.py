@@ -43,7 +43,7 @@ class Controller:
             self.interrupted = "unconfirmed"
         elif self.decoding:
             self.interrupted = "withheld"
-        elif self.request and self.request.voice:
+        elif self.request and self.request.voice and self.request.mode != "context":
             self.park(self.request.voice)
         if self.pending or self.decoding:
             self.rollback = True
@@ -56,10 +56,10 @@ class Controller:
             self.task = Task(voice)
             self.interrupted = "queued"
 
-    def submit(self, voice):
+    def submit(self, voice, *, contextual=False):
         if self.busy or not voice:
             raise Invalid("Expected an idle controller and a complete turn")
-        self.request = Request(voice)
+        self.request = Request(voice, mode="context" if contextual else "drive")
 
     def stop(self):
         if self.busy:
@@ -83,7 +83,7 @@ class Controller:
             reset=self.reset,
         )
         self.reset = False
-        if job.voice and not self.task:
+        if job.voice and not self.task and job.mode != "context":
             self.task = Task(job.voice)
         self.decoding = job
         self.request = None
@@ -92,14 +92,39 @@ class Controller:
         return job, rollback
 
     def reject(self):
+        if self.decoding and self.decoding.mode == "context":
+            # A failed check cannot erase a goal or create a resumable one.
+            self.decoding = None
+            self.rollback = True
+            if not self.task:
+                self.stop()
+            return
         self.decoding = self.task = None
         self.outcome = ""
         self.rollback = True
 
+    def resolve(self, decision: Decision):
+        job = self.decoding
+        if not job or job.mode != "context" or not job.voice:
+            raise Invalid("No pending intent check")
+        decision.validate(contextual=True)
+        self.decoding = None
+        self.outcome = ""
+        intent = decision.text
+        if intent == "resume" and not self.task:
+            intent = "pause"
+        if intent == "request":
+            self.task = replace(self.task, instruction=job.voice) if self.task else Task(job.voice)
+        if intent in ("request", "resume"):
+            self.request = Request(None, mode=intent)
+        elif intent == "stop" or not self.task:
+            self.stop()
+        return intent
+
     def finish(self, decision: Decision, frame: int):
         """Only the current epoch may commit a proposal or schedule further work."""
         job = self.decoding
-        if not job or not self.task:
+        if not job or job.mode == "context" or not self.task:
             raise Invalid("No active request")
         self.decoding = None
         self.outcome = ""
@@ -108,7 +133,12 @@ class Controller:
                 self.task = replace(self.task, instruction=job.voice)
             self.serial += 1
             self.pending = Issued(self.epoch, self.serial, frame, decision.action)
-        elif decision.kind == "reply" and decision.resume and job.task and (job.voice or job.outcome):
+        elif (
+            decision.kind == "reply"
+            and decision.resume
+            and job.task
+            and (job.voice or job.outcome or (job.mode == "request" and job.task.instruction))
+        ):
             # Consume a continuation once. A chain of replies without any new
             # instruction or input receipt must not keep scheduling itself.
             self.request = Request(None)
@@ -142,7 +172,7 @@ class Controller:
                 # unissued decision after a new capture, never the older input.
                 newer = self.decoding
                 self.interrupt()
-                self.request = Request(newer.voice)
+                self.request = Request(newer.voice, mode=newer.mode)
             else:
                 self.rollback = False
             self.interrupted = ""

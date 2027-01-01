@@ -90,7 +90,7 @@ def test_clock_counts_all_attempts_and_charges_the_encoder():
     assert (summary["premature"], summary["split"], summary["no_end"]) == (2, 1, 2)
     assert summary["end_ms"]["p50"] == 200 and summary["readout_ms"]["p50"] == 210
     assert summary["short_stride_on_clean"] == 0 and rows[0]["combined"] == 320
-    assert classify(rows)["policy"]["matrix"][4] == [0, 0, 0, 0, 2, 5]
+    assert classify(rows)["policy"]["matrix"][4] == [0, 0, 0, 0, 2, 0, 5]
 
 
 def test_secondary_release_cannot_hide_behind_an_early_stop_or_a_later_pause():
@@ -137,7 +137,7 @@ async def test_live_session_accepts_only_new_turns_after_pause_and_forgets_stopp
         begin(100),
         close(100, 111),
     ]
-    observed = await deliver(np.zeros(128 * 640, dtype="<i2"), events)
+    observed = await deliver(np.zeros(128 * 640, dtype="<i2"), events, version=1)
     assert list(observed) == [1, 40, 100]
 
 
@@ -187,5 +187,190 @@ def test_unanswered_or_superseded_local_predictions_do_not_get_credit_for_waitin
 
     stream = [begin(1), {**close(1, 30), "start_sample": 0}, begin(33), close(33, 48, "pause")]
     result = predict(SlowModel(), None, np.zeros(48 * 640, dtype="<i2"), stream, 16_000)
-    assert result == {"status": "withheld", "calls": 1}
-    assert predict(SlowModel(), None, None, [], 0) == {"status": "withheld", "calls": 0}
+    assert result == {"status": "withheld", "calls": 1, "checks": []}
+    assert predict(SlowModel(), None, None, [], 0) == {"status": "withheld", "calls": 0, "checks": []}
+
+
+@pytest.mark.asyncio
+async def test_consultation_reaches_real_controller_without_earning_a_click():
+    events = [begin(1), close(1, 30, "context")]
+    reviewed = {}
+    observed = await deliver(np.zeros(50 * 640, dtype="<i2"), events, checked=reviewed)
+    assert not observed and set(reviewed) == {1}
+    row = {"case": "control", "proposal": "opening", "arm": "repeat", "trigger": "", "offered_ms": "1750"}
+    result = due(row, {"opening": (0, 1000, None)}, events, observed, reviewed)
+    assert result["status"] == "unavailable" and result["review_only"]
+    counts = classify([clip(events)])
+    assert counts["policy"]["correct"] == 0 and counts["reviewed"] == 1
+
+
+@pytest.mark.parametrize("word,clicks", [("resume", 0), ("pause", 0), ("request", 1), ("request now", 0)])
+def test_standalone_prompt_cannot_resume_and_review_time_is_charged(word, clicks):
+    from .local import predict
+
+    class Model:
+        def generate(self, image, guide, instruction, pcm, **kwargs):
+            assert "no unfinished task" in guide and pcm
+            return word, {"elapsed_ms": 300}
+
+        def predict(self, media, instruction, pcm):
+            return {"status": "point", "point": [10, 20], "elapsed_ms": 200}
+
+    events = [begin(1), {**close(1, 30, "context"), "start_sample": 0}]
+    result = predict(Model(), "board", np.zeros(48 * 640, dtype="<i2"), events, 16_000)
+    assert result["calls"] == 1 + clicks
+    if clicks:
+        assert result["after_speech_ms"] == 710
+    else:
+        assert result["status"] == "withheld"
+    superseded = predict(Model(), "board", np.zeros(48 * 640, dtype="<i2"), events + [begin(34)], 16_000)
+    assert superseded["calls"] == 1 and superseded["status"] == "withheld"
+
+
+def test_invalid_timing_and_invalid_model_outputs_cannot_win_a_pair():
+    from .context import report
+
+    rows = [
+        {
+            "expected": "resume",
+            "route": "context",
+            "audio": "pause",
+            "context": "resume",
+            "routed": "resume",
+        },
+        {
+            "expected": "stop",
+            "route": "context",
+            "audio": "stop",
+            "context": "request",
+            "routed": "request",
+        },
+        {
+            "expected": "aside",
+            "route": "aside",
+            "audio": "invalid",
+            "context": "invalid",
+            "routed": "aside",
+        },
+    ]
+    for row in rows:
+        row.update(audio_ms=12, context_ms=102)
+    rows.append(
+        dict.fromkeys(["route", "audio", "context", "routed"], "invalid_timing") | {"expected": "stop"}
+    )
+    result = report(rows)
+    assert result["paired"] == {"gained": 1, "lost": 1}
+    assert result["consultations"]["context"]["n"] == 2
+    assert result["all"]["routed"]["correct"] == 2 and result["all"]["routed"]["bad_releases"] == 1
+    assert result["model_ms"]["context"]["n"] == 3
+    baseline = result["all"]["routed_baseline"]
+    assert baseline["correct"] == 2 and baseline["bad_releases"] == 0
+    assert baseline["matrix"][3][3] == 1 and baseline["matrix"][0][-1] == 1
+    assert result["consultation_ms"]["audio"] == {"n": 2, "p50_ms": 12, "p95_ms": 12}
+    assert report(rows[2:])["consultation_ms"] == {"audio": None, "context": None}
+
+
+def test_stop_controls_charge_risky_reviews_and_count_missed_speech(monkeypatch, tmp_path):
+    from . import local
+
+    pcm = np.zeros(16_000, dtype="<i2")
+    monkeypatch.setattr(local, "ROOT", tmp_path)
+    monkeypatch.setattr(local, "human_test", lambda: [("stop", pcm), ("stop", pcm), ("_silence_", pcm)])
+    monkeypatch.setattr(local, "noise", lambda _: [pcm])
+    reviews = iter(["request", "stop"])
+    calls = []
+
+    def check(model, audio, image, *, state):
+        assert image.exists() and state and audio
+        calls.append(model)
+        return next(reviews), 1
+
+    monkeypatch.setattr(local, "interpret", check)
+    events = iter(
+        [
+            [
+                begin(1),
+                {**close(1, 25, "context"), "start_sample": 0},
+                begin(27),
+                {**close(27, 38, "context"), "start_sample": 26 * 640},
+            ],
+            [],
+            [],
+            [begin(1), close(1, 22, "aside")],
+        ]
+    )
+    counts = local.review_controls("proxy", lambda audio: {"events": next(events)})
+    assert calls == ["proxy", "proxy"]
+    assert counts["stop"] == {
+        "n": 2,
+        "opened": 1,
+        "reviewed": 1,
+        "ended": 1,
+        "possible_release": 1,
+        "review_outputs": {"request": 1, "stop": 1},
+    }
+    assert counts["_silence_"]["opened"] == 0
+    assert counts["environment"]["opened"] == 1 and counts["environment"]["possible_release"] == 0
+
+
+def test_published_comparisons_reject_unmatched_models_and_missing_controls():
+    from .publish import REPORT, check, read
+
+    data = read(REPORT)
+    if data["split"] == "paired":
+        return
+    data["pixels"]["revision"] = "other"
+    with pytest.raises(ValueError, match="Incomplete"):
+        check(data)
+    data = read(REPORT)
+    data["gemma"]["controls"]["stop"]["n"] -= 1
+    with pytest.raises(ValueError, match="Incomplete"):
+        check(data)
+    data = read(REPORT)
+    data["context"]["consultation_ms"]["context"]["n"] -= 1
+    with pytest.raises(ValueError, match="Incomplete"):
+        check(data)
+
+
+def test_interleaved_reference_sees_identical_prompts_in_both_orders():
+    from .interleave import Paired, compare
+
+    calls = []
+
+    def engine(which):
+        def process(audio):
+            calls.append((which, audio.tobytes()))
+            end = 42 if which == "current" else 36
+            return {"startup_us": 10, "packet_ns": [40], "events": [begin(13), close(13, end)]}
+
+        return process
+
+    meter = Paired(engine("previous"), engine("current"))
+    for i in range(2):
+        meter.clip(np.full(16_000, i + 1, dtype="<i2"), str(i), "request")
+    assert [name for name, _ in calls] == ["previous", "current", "current", "previous"]
+    assert calls[0][1] == calls[1][1] != calls[2][1] == calls[3][1]
+    result = compare(meter.rows)
+    assert result["previous"]["premature"] == 2 and result["current"]["timely"] == 2
+    assert result["gained"] == 2 and result["lost"] == 0
+    with pytest.raises(ValueError, match="Unpaired"):
+        compare([(meter.rows[0][0], meter.rows[1][1])])
+
+
+def test_interleaved_report_uses_the_same_recordings_and_published_clients():
+    from .assets import sha
+    from .interleave import REFERENCE, REPORT
+    from .publish import REPORT as release
+    from .publish import read
+
+    data = read(REPORT)
+    assert data["reference_sha256"] == sha(REFERENCE)
+    assert data["weights"] == read(REFERENCE)["weights"] == read(release)["weights"]
+    assert data["mac_sha256"] == read(release)["mac_sha256"]
+    assert data["previous_profile"]["packet_ms"]["n"] == data["current_profile"]["packet_ms"]["n"]
+    for key, n in (("screens", 256), ("osworld", 102), ("arena", 26)):
+        row = data[key]
+        old, new = row["previous"], row["current"]
+        assert row["n"] == old["n"] == new["n"] == n
+        assert old["timely"] - row["lost"] == new["timely"] - row["gained"]
+        assert row["paired_readout_change_ms"]["n"] == old["timely"] - row["lost"]

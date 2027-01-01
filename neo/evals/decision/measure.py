@@ -76,6 +76,7 @@ def counts(rows):
         "discarded": sum(r["discarded"] for r in rows),
         "readout_under_300": sum(r["ready"] < 300 for r in exact),
         "request_on_time": sum(r["decisions"] == ["request"] and r["ready"] <= 480 for r in timely),
+        "review_on_time": sum(r["decisions"] == ["context"] and r["ready"] <= 480 for r in timely),
         "onset_ms": percentile([r["start"] for r in rows if r["start"] is not None]),
         "end_ms": percentile([r["end"] for r in exact]),
         "readout_ms": percentile([r["ready"] for r in exact]),
@@ -86,13 +87,13 @@ def counts(rows):
 
 
 def classify(rows):
-    labels = [*GROUPS, "invalid_timing"]
+    labels = [*GROUPS, "context", "invalid_timing"]
 
     def confusion(key):
         matrix = [[0] * len(labels) for _ in GROUPS]
         for r in rows:
             expected = GROUPS.index(r["expected"])
-            observed = labels.index(r[key][0]) if r["timely"] else len(GROUPS)
+            observed = labels.index(r[key][0]) if r["timely"] else labels.index("invalid_timing")
             matrix[expected][observed] += 1
         return {"correct": sum(row[i] for i, row in enumerate(matrix)), "matrix": matrix}
 
@@ -101,6 +102,7 @@ def classify(rows):
         "timing": counts(rows),
         "raw": confusion("predictions"),
         "policy": confusion("decisions"),
+        "reviewed": sum("context" in r["decisions"] for r in rows),
         "unwanted_resume": sum(r["expected"] != "resume" and "resume" in r["decisions"] for r in rows),
         "stop_or_request_to_resume": sum(
             r["expected"] in ("request", "stop") and "resume" in r["decisions"] for r in rows
@@ -135,6 +137,7 @@ def words(rows):
             "raw_stop": sum(r["predictions"] == ["stop"] and r["single"] for r in group),
             "any_stop": sum("stop" in r["decisions"] for r in group),
             "any_release": sum(bool({"request", "resume"}.intersection(r["decisions"])) for r in group),
+            "any_review": sum("context" in r["decisions"] for r in group),
             "any_resume": sum("resume" in r["decisions"] for r in group),
             "single": dict(Counter(single(r) for r in group)),
         }

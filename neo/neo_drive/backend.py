@@ -24,6 +24,7 @@ class Request:
     task: Task | None = None
     interrupted: Literal["", "queued", "withheld", "unconfirmed"] = ""
     reset: bool = False
+    mode: Literal["drive", "context", "request", "resume"] = "drive"
 
 
 class Backend(Protocol):
@@ -36,6 +37,9 @@ class Backend(Protocol):
     preceding decision was superseded or invalid. A dispatched input without
     confirmation could already have affected the screen. A reset discards
     the previous desktop conversation before processing a new request.
+    In context mode only a resolution is valid. The subsequent request or
+    resume mode consumes that choice against a new frame, without repeating
+    the audio. The task retains the goal and latest accepted instruction.
     """
 
     def hear(self, blocks: list[bytes]) -> list[Signal]: ...

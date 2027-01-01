@@ -85,10 +85,10 @@ class Session:
                 self.local
                 or b"A" in self.counters
                 or type(msg.get("version")) is not int
-                or msg["version"] != 1
+                or msg["version"] not in (1, 2)
             ):
                 raise Invalid("Cannot change decision mode")
-            self.local = LocalTurns()
+            self.local = LocalTurns(contextual=msg["version"] == 2)
             return
         if not self.local:
             raise Invalid("Local decisions not negotiated")
@@ -100,6 +100,10 @@ class Session:
         intent = self.local.finish(msg)
         if intent == "stop":
             self.control.stop()
+        elif intent == "context":
+            # Do not let a frame captured before the correction stand in for
+            # the user's current screen, even if audio features arrive late.
+            self.frame = None
         elif intent == "resume":
             if not self.control.task and not self.local.parked:
                 self.local.clear()
@@ -112,7 +116,7 @@ class Session:
         if parked := self.local.take_parked():
             self.control.park(parked)
         if voice := self.local.take():
-            self.control.submit(voice)
+            self.control.submit(voice, contextual=self.local.checking)
             self.work.set()
 
     async def cancel(self):
@@ -194,21 +198,39 @@ class Session:
             if not self.frame or control.pending:
                 continue
             if not control.request:
-                speaking = self.voice or (self.local and self.local.first)
+                speaking = self.voice or (self.local and self.local.first and not self.local.checking)
                 if speaking and not control.rollback and not control.outcome and not control.reset:
                     await asyncio.to_thread(self.engine.prepare, self.frame)
                 continue
             epoch, frame = control.epoch, self.frame
             job, rollback = control.begin()
-            tag = {"turn": self.local.authorized} if self.local else {}
+            tag = {"turn": self.local.turn} if self.local else {}
             await self.send("working", frame=frame.number, **tag)
             try:
                 decision = await asyncio.to_thread(self.engine.decode, frame, job, rollback)
-                decision.validate()
+                decision.validate(contextual=job.mode == "context")
             except Invalid as exc:
                 if epoch == control.epoch:
                     control.reject()
-                    await self.send("rejected", text=str(exc), **tag)
+                    text = "Unclear instruction. Drive is paused." if job.mode == "context" else str(exc)
+                    await self.send("rejected", text=text, **tag)
+                continue
+
+            if epoch != control.epoch:
+                continue
+            if job.mode == "context":
+                intent = control.resolve(decision)
+                proceed = control.request is not None
+                if proceed:
+                    self.frame = None
+                text = {
+                    "stop": "Task stopped",
+                    "pause": "Waiting for your next instruction",
+                    "aside": "Listening",
+                    "resume": "Continuing your task",
+                    "request": "Following your latest instruction",
+                }[intent]
+                await self.send("resolved", intent=intent, resume=proceed, text=text, **tag)
                 continue
 
             # Freeze the audio frontier once. Hearing runs concurrently, and may
@@ -243,7 +265,7 @@ class Session:
                 await self.send(decision.kind, text=decision.text, resume=resume, **tag)
 
     async def run(self):
-        await self.send("ready", protocol=VERSION, local_decisions=1)
+        await self.send("ready", protocol=VERSION, local_decisions=1, contextual_turns=1)
         workers = [asyncio.create_task(fn()) for fn in (self.receive, self.hearing, self.decoder)]
         try:
             done, _ = await asyncio.wait(workers, return_when=asyncio.FIRST_COMPLETED)

@@ -84,37 +84,41 @@ class LocalGemma:
             raise ValueError("This probe supplies 16 kHz audio")
 
     def predict(self, media, instruction, pcm):
-        start = time.perf_counter()
-        spoken = pcm is not None
-        if spoken == bool(instruction):
-            raise ValueError("Supply exactly one instruction modality")
         guide = (
             "Given this screenshot and the user's request, return only the center of the next click as "
             "[y, x], integers 0 to 1000, relative to the whole image. Return null if no click is appropriate."
         )
+        answer, profile = self.generate(media, guide, instruction, pcm)
+        return {**parse(answer), **profile}
+
+    def generate(self, media, guide, instruction, pcm, *, max_tokens=20):
+        start = time.perf_counter()
+        spoken = pcm is not None
+        if spoken == bool(instruction):
+            raise ValueError("Supply exactly one instruction modality")
         media_part = {"type": "audio"} if spoken else {"type": "text", "text": instruction}
-        content = [{"type": "image"}, {"type": "text", "text": guide + "\n"}, media_part]
+        content = [{"type": "image"}] if media is not None else []
+        content.extend([{"type": "text", "text": guide + "\n"}, media_part])
         prompt = self.processor.apply_chat_template(
             [{"role": "user", "content": content}],
             tokenize=False,
             add_generation_prompt=True,
         )
-        if prompt.count("<|audio|>") != int(spoken) or prompt.count("<|image|>") != 1:
+        if prompt.count("<|audio|>") != int(spoken) or prompt.count("<|image|>") != int(media is not None):
             raise ValueError("Missing or repeated media token")
         clips = [np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768] if spoken else None
         result = self.vlm.generate(
             self.model,
             self.processor,
             prompt,
-            image=[str(media)],
+            image=[str(media)] if media is not None else None,
             audio=clips,
             temperature=0.0,
-            max_tokens=20,
+            max_tokens=max_tokens,
             verbose=False,
         )
         self.mx.synchronize()
-        return {
-            **parse(result.text),
+        return result.text, {
             "elapsed_ms": round(1000 * (time.perf_counter() - start), 2),
             "input_tokens": result.prompt_tokens,
             "output_tokens": result.generation_tokens,

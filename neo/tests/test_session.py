@@ -179,8 +179,8 @@ async def test_silence_and_bad_packets():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("local", [False, True])
-async def test_swift_wire(local):
+@pytest.mark.parametrize("mode", ["0", "1", "context", "resume"])
+async def test_swift_wire(mode):
     import os
     import sys
 
@@ -192,9 +192,12 @@ async def test_swift_wire(local):
     class Inputs(Fake):
         def decode(self, frame, job, rollback):
             self.calls.append((frame.number, job, rollback))
-            if len(self.calls) == 1:
+            if job.mode == "context":
+                return Decision("resolved", "resume" if mode == "resume" else "request")
+            step = sum(j.mode != "context" for _, j, _ in self.calls)
+            if step == 1:
                 return parse_output(tool_body(["cmd", "space"]), (1280, 720))
-            if len(self.calls) == 2:
+            if step == 2:
                 return parse_output(
                     "<tool_call><function=computer_use><parameter=action>left_click</parameter>"
                     "<parameter=coordinate>[486,500]</parameter></function></tool_call>",
@@ -202,9 +205,9 @@ async def test_swift_wire(local):
                 )
             return Decision("done", "Complete")
 
-    engine = Inputs(["background", "background"] if local else ["hold", "end"])
+    engine = Inputs(["background"] * 4 if mode != "0" else ["hold", "end"])
     async with server(engine) as (_, url):
-        env = dict(os.environ, NEO_TEST_URL=url.replace("http://", "ws://"), NEO_TEST_LOCAL=str(int(local)))
+        env = dict(os.environ, NEO_TEST_URL=url.replace("http://", "ws://"), NEO_TEST_LOCAL=mode)
         task = await asyncio.create_subprocess_exec(
             "swift",
             "test",
@@ -219,11 +222,15 @@ async def test_swift_wire(local):
         try:
             stdout, _ = await asyncio.wait_for(task.communicate(), 120)
             assert task.returncode == 0, stdout.decode()[-1500:]
-            assert [(frame, job.outcome) for frame, job, _ in engine.calls] == [
-                (1, ""),
-                (2, "posted"),
-                (3, "posted"),
-            ], stdout.decode()[-1000:]
+            expected = [(1, ""), (2, "posted"), (3, "posted")]
+            if mode == "context":
+                expected = [(2, ""), (3, ""), (4, "posted"), (5, "posted")]
+                assert [job.mode for _, job, _ in engine.calls] == ["context", "request", "drive", "drive"]
+            if mode == "resume":
+                expected = [(1, ""), (2, "posted"), (3, ""), (4, "posted")]
+                assert [job.mode for _, job, _ in engine.calls] == ["drive", "context", "resume", "drive"]
+                assert engine.calls[2][1].task.goal == (1, 2) and engine.calls[2][1].task.steps == 1
+            assert [(f, job.outcome) for f, job, _ in engine.calls] == expected, stdout.decode()[-1000:]
         finally:
             if task.returncode is None:
                 task.kill()
@@ -381,9 +388,10 @@ async def test_missed_interruption_end_drops_only_the_fragment_and_keeps_a_pause
         assert newer.task.goal == (1, 2) and newer.task.status == "posted"
 
 
-async def start_local(ws):
-    assert (await until(ws, "ready"))["local_decisions"] == 1
-    await ws.send_json({"type": "local", "version": 1})
+async def start_local(ws, *, version=1):
+    ready = await until(ws, "ready")
+    assert ready["local_decisions"] == ready["contextual_turns"] == 1
+    await ws.send_json({"type": "local", "version": version})
     await frame(ws)
 
 
@@ -495,3 +503,148 @@ async def test_local_capability_is_strictly_opt_in_before_pcm(case):
             await ws.send_json({**message, "version": True if case == "version" else 1})
         assert (await ws.receive(timeout=2)).data == 1008
         assert not engine.calls
+
+
+class Interpret(Fake):
+    """Script the public model response. Only the server chooses whether to issue another job."""
+
+    def __init__(self, *answers):
+        super().__init__(["background"] * 48)
+        self.answers = iter(answers)
+
+    def decode(self, frame, job, rollback):
+        self.calls.append((frame.number, job, rollback))
+        if job.mode == "context":
+            self.entered.set()
+            if not self.release.wait(timeout=5):
+                raise TimeoutError("Intent check stalled")
+            answer = next(self.answers)
+            if isinstance(answer, Decision):
+                return answer
+            return Decision("resolved", answer)
+        return Decision("action", action={"action": "screenshot"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("intent", ["request", "resume"])
+async def test_context_needs_fresh_observations_and_a_separate_input_decision(intent):
+    engine = Interpret(intent)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws, version=2)
+        await local_turn(ws, 1, "request")
+        old = await until(ws, "action")
+        await local_turn(ws, 16, "pause")
+        await frame(ws, 2)
+        await local_turn(ws, 31, "context")
+        # No inference on a screen from before the end of the new instruction.
+        for i in range(46, 52):
+            await ws.send_bytes(HEADER.pack(b"A", i) + bytes(1280))
+        while (await until(ws, "signal"))["index"] < 8:
+            pass
+        assert len(engine.calls) == 1
+        await frame(ws, 3)
+        check = await until(ws, "resolved")
+        assert check["resume"] and check["intent"] == intent and check["turn"] == 31
+        assert len(engine.calls) == 2
+        n, job, rollback = engine.calls[-1]
+        assert n == 3 and job.mode == "context" and job.voice == (5, 6, 7)
+        assert rollback and job.task.goal == (1, 2) and job.interrupted == "unconfirmed"
+        # Even identical pixels must be observed again. Never replay the old input.
+        await ws.send_bytes(HEADER.pack(b"R", 4) + AFTER.pack(0))
+        action = await until(ws, "action")
+        assert action["id"] == old["id"] + 1 and action["turn"] == 31 and action["frame"] == 4
+        _, next_job, rollback = engine.calls[-1]
+        assert not rollback and next_job.mode == intent and next_job.voice is None
+        assert next_job.task.goal == (1, 2)
+        assert next_job.task.instruction == (job.voice if intent == "request" else None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("first", ["stop", "pause", "aside", "resume"])
+async def test_ambiguous_standalone_speech_does_not_invent_a_task(first):
+    engine = Interpret(first, "resume", "request")
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws, version=2)
+        for i in range(3):
+            await local_turn(ws, 1 + 15 * i, "context")
+            await frame(ws, i + 2)
+            result = await until(ws, "resolved")
+            assert result["resume"] == (i == 2)
+            assert engine.calls[i][1].task is None
+        await frame(ws, 5)
+        assert (await until(ws, "action"))["turn"] == 31
+        assert engine.calls[-1][1].task.goal == engine.calls[2][1].voice
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("hold", ["pause", "aside", "stop"])
+async def test_held_context_maintains_only_resumable_goals(hold):
+    engine = Interpret(hold, "resume")
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws, version=2)
+        await local_turn(ws, 1, "request")
+        await until(ws, "action")
+        await local_turn(ws, 16, "context")
+        await frame(ws, 2)
+        assert not (await until(ws, "resolved"))["resume"]
+        await local_turn(ws, 31, "context")
+        await frame(ws, 3)
+        checked = await until(ws, "resolved")
+        assert checked["resume"] == (hold != "stop")
+        job = engine.calls[-1][1]
+        assert job.reset == (hold == "stop")
+        assert (job.task is None) == (hold == "stop")
+        if job.task:
+            assert job.task.goal == (1, 2) and job.task.instruction is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bad",
+    [
+        Decision("action", action={"action": "screenshot"}),
+        Decision("reply", "request", resume=True),
+        Decision("resolved", "invalid"),
+        Decision("resolved", "resume", action={"action": "screenshot"}),
+    ],
+)
+async def test_untrusted_checks_cannot_dispatch_or_erase_prior_goal(bad):
+    engine = Interpret(bad, "resume")
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws, version=2)
+        await local_turn(ws, 1, "request")
+        await until(ws, "action")
+        await local_turn(ws, 16, "context")
+        await frame(ws, 2)
+        assert (await until(ws, "rejected"))["turn"] == 16
+        await local_turn(ws, 31, "context")
+        await frame(ws, 3)
+        assert (await until(ws, "resolved"))["resume"]
+        assert engine.calls[-1][1].task.goal == (1, 2) and engine.calls[-1][2]
+        await frame(ws, 4)
+        assert (await until(ws, "action"))["id"] == 2
+
+
+@pytest.mark.asyncio
+async def test_new_speech_invalidates_inflight_interpretation():
+    engine = Interpret("request")
+    engine.release.clear()
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await start_local(ws, version=2)
+        await local_turn(ws, 1, "context")
+        await frame(ws, 2)
+        assert (await until(ws, "working"))["turn"] == 1
+        assert await asyncio.to_thread(engine.entered.wait, 2)
+        try:
+            await local_turn(ws, 16, "stop")
+            await frame(ws, 3)
+        finally:
+            engine.release.set()
+        await local_turn(ws, 31, "request")
+        while True:
+            result = await ws.receive_json(timeout=4)
+            assert result["type"] != "resolved"
+            if result["type"] == "action":
+                assert result["turn"] == 31 and result["id"] == 1
+                break
+        assert len(engine.calls) == 2 and engine.calls[-1][1].reset

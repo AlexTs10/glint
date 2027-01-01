@@ -25,8 +25,10 @@ class LocalTurns:
     Keep one such unfinished goal as context only. A stop discards both.
     """
 
-    def __init__(self):
-        self.packets = self.index = self.first = self.target = self.authorized = 0
+    def __init__(self, *, contextual=False):
+        self.contextual = contextual
+        self.checking = False
+        self.packets = self.index = self.first = self.target = self.turn = 0
         self.last = 0
         self.lower = 1
         self.parked = None
@@ -48,18 +50,20 @@ class LocalTurns:
             or (self.first and not self.target)
         ):
             raise Invalid("Invalid local onset")
-        if self.target and not self.parked:
+        if self.target and not self.checking and not self.parked:
             self.parked = self.lower, self.target
         # Include up to two blocks of onset context, without replaying the
         # previous command. A block crossing the boundary stays available.
         self.lower = max(1 + self.last * PACKET // STRIDE, ((first - 1) * PACKET) // STRIDE - 1)
         self.first = first
-        self.authorized = self.target = 0
+        self.checking = False
+        self.turn = self.target = 0
         self.trim()
 
     def finish(self, message):
         first, last = message.get("first"), message.get("last")
         intent = message.get("intent")
+        continuation = "context" if self.contextual else "resume"
         if (
             type(first) is not int
             or type(last) is not int
@@ -67,12 +71,13 @@ class LocalTurns:
             or first != self.first
             or not first <= last <= self.packets
             or self.target
-            or intent not in ("request", "resume", "aside", "stop", "pause")
+            or intent not in ("request", "aside", "stop", "pause", continuation)
         ):
             raise Invalid("Invalid local decision")
         self.last = last
-        if intent in ("request", "resume"):
-            self.authorized = first
+        if intent in ("request", "resume", "context"):
+            self.checking = intent == "context"
+            self.turn = first
             self.target = max(self.lower, feature_end(last))
         else:
             if intent == "stop":

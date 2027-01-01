@@ -30,13 +30,17 @@ class Observer:
     def decode(self, frame, job, rollback):
         if not job.voice:
             raise ValueError("Unexpected autonomous action")
+        if job.mode == "context":
+            # There is no desktop model in this replay. A consultation
+            # never earns an action or a recovered-task success.
+            return Decision("resolved", "pause")
         return Decision("action", action={"action": "screenshot"})
 
     def close(self):
         pass
 
 
-async def deliver(audio, events):
+async def deliver(audio, events, *, checked=None, version=2):
     """Send real Swift control messages and all PCM through the production Session.
 
     Advance virtual time only after workers process due blocks. No microphone,
@@ -44,12 +48,21 @@ async def deliver(audio, events):
     """
     wire = Wire()
     server = Session(wire, Observer())
-    wire.packets.append({"type": "local", "version": 1})
+    wire.packets.append({"type": "local", "version": version})
     by_packet = defaultdict(list)
     for event in events:
         if "wire" in event:
             by_packet[event["at_ns"] // 40_000_000].append(json.loads(event["wire"]))
     issued = {}
+
+    def observe(event, ms):
+        if event["type"] == "resolved" and checked is not None:
+            checked[event["turn"]] = ms
+        if event["type"] == "action":
+            if event["turn"] in issued:
+                raise ValueError("Duplicate action from a single turn")
+            issued[event["turn"]] = ms
+
     workers = [asyncio.create_task(fn()) for fn in (server.hearing, server.decoder)]
     try:
         async with asyncio.timeout(10):
@@ -64,15 +77,9 @@ async def deliver(audio, events):
                     or (server.control.request and server.frame)
                     or server.control.decoding
                 ):
-                    event = await wire.events.get()
-                    if event["type"] == "action":
-                        if event["turn"] in issued:
-                            raise ValueError("Duplicate action from a single turn")
-                        issued[event["turn"]] = i * 40
+                    observe(await wire.events.get(), i * 40)
                 while not wire.events.empty():
-                    event = wire.events.get_nowait()
-                    if event["type"] == "action":
-                        issued[event["turn"]] = i * 40
+                    observe(wire.events.get_nowait(), i * 40)
         if server.local.packets != len(audio) // 640 or server.heard != server.received:
             raise ValueError("Missing PCM")
         return issued
@@ -103,7 +110,7 @@ def continuous(row, recordings, latest):
     return audio, clips
 
 
-def due(row, clips, events, issued):
+def due(row, clips, events, issued, checked=None):
     """A missing source request is a dropout, never a successful veto."""
     time = float(row["offered_ms"])
     source = "opening"
@@ -118,6 +125,11 @@ def due(row, clips, events, issued):
         if v["packet"] * 40 >= end and v["permitted"] and issued.get(v["first"], float("inf")) < time
     ]
     eligible = len(opening) == 1 and len(valid) == 1
+    reviewed = (
+        len(opening) == 1
+        and opening[0]["packet"] * 40 >= end
+        and (checked or {}).get(opening[0]["first"], float("inf")) < time
+    )
     # A proposal can never transfer to a different speech turn, even when
     # its replacement was accepted before the old action reached the machine.
     newer = [v for v in ready if v["event"] == "begin" and v["packet"] * 40 > end]
@@ -134,6 +146,7 @@ def due(row, clips, events, issued):
         "proposal": row["proposal"],
         "source": source,
         "status": status,
+        "review_only": reviewed and not newer and not eligible,
         "hold_ms": round(delay, 3) if delay is not None else None,
         "margin_ms": round(time - clips["followup"][0] - delay, 3) if delay is not None else None,
     }
@@ -149,6 +162,7 @@ def counts(records):
             "eligible": c["eligible"],
             "held": c["held"],
             "unavailable": c["unavailable"],
+            "review_only": sum(r["review_only"] for r in rows),
         }
     return answer
 
@@ -167,9 +181,12 @@ def replay(evaluate):
         matches = [r for r in rows if r["arm"] == row["arm"] and r["case"] == row["case"]]
         audio, clips = continuous(row, recordings, max([float(r["offered_ms"]) for r in matches] or [0]))
         events = evaluate(audio)["events"]
-        issued = asyncio.run(deliver(audio, events))
-        runs.append({"arm": row["arm"], "case": row["case"], "events": events, "issued": issued})
-        records.extend(due(r, clips, events, issued) for r in matches)
+        checked = {}
+        issued = asyncio.run(deliver(audio, events, checked=checked))
+        runs.append(
+            {"arm": row["arm"], "case": row["case"], "events": events, "issued": issued, "checked": checked}
+        )
+        records.extend(due(r, clips, events, issued, checked) for r in matches)
     if len(records) != len(rows):
         raise ValueError("Missing proposals")
     main = [r for r in records if r["arm"] != "interrupted"]
