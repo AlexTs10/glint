@@ -83,6 +83,45 @@ def reports(path, name):
     return raw
 
 
+def bounds(trials):
+    """Best and worst possible full-suite means with every missing game in [0, 1000]."""
+    scores = [r["score"] for r in trials.values() if r["status"] == "completed"]
+    missing = [k for k in TASKS if trials.get(k, {}).get("status") != "completed"]
+    if len(scores) + len(missing) != len(TASKS) or any(not 0 <= v <= 1000 for v in scores):
+        raise ValueError("Invalid game count or score")
+    return {
+        "completed": len(scores),
+        "missing": missing,
+        "score_sum": sum(scores),
+        "min_possible_mean": round(sum(scores) / len(TASKS), 2),
+        "max_possible_mean": round((sum(scores) + 1000 * len(missing)) / len(TASKS), 2),
+    }
+
+
+def fill_unscored(first, retry):
+    """Preserve every original score, including zero. Accept one retry per unscored game."""
+    from .run import summarize
+
+    original, later = first["tasks"], retry["tasks"]
+    if first["settings"] != retry["settings"] or first["settings"]["mode"] != "operator_fallback":
+        raise ValueError("Different game settings")
+    if original.keys() != TASKS.keys() or set(bounds(original)["missing"]) != later.keys():
+        raise ValueError("Retry must cover exactly the unscored first attempts")
+    for game, row in later.items():
+        if not original[game].get("prompt") or row.get("prompt") != original[game]["prompt"]:
+            raise ValueError("Changed speech prompt")
+    tasks = {**original, **later}
+    return {**first, "tasks": tasks, "summary": summarize(tasks, first["settings"])}
+
+
+def identity(run):
+    settings = json.loads((run / "run.json").read_bytes())
+    worker = json.loads((run / "worker.json").read_bytes())
+    return tuple(settings[k] for k in ("checkpoint_sha256", "neo_code", "weights", "quantization")) + (
+        worker["hardware"],
+    )
+
+
 def diagnostic(model, control):
     trials, idle = model["tasks"], control["tasks"]
     if (
@@ -114,6 +153,8 @@ def diagnostic(model, control):
     after = sum(r["seconds_after_cancel_until_next_work"] for r in rows)
     result = {
         "revision": REVISION,
+        "model_coverage": bounds(trials),
+        "idle_coverage": bounds(idle),
         "full": full,
         "paired_tasks": len(rows),
         "model_starts": sum(r["launcher"] == "model" for r in rows),
@@ -141,9 +182,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("control", type=Path)
+    parser.add_argument("--retry", type=Path, help="One separate rerun of precisely the missing games")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    data = diagnostic(reports(args.run, "operator"), reports(args.control, "idle"))
+    original, idle = reports(args.run, "operator"), reports(args.control, "idle")
+    if args.retry:
+        if identity(args.run) != identity(args.retry):
+            raise ValueError("Different checkpoint, inference settings or hardware")
+        later = reports(args.retry, "operator")
+        data = diagnostic(fill_unscored(original, later), idle)
+        data["first_attempt_coverage"] = bounds(original["tasks"])
+        data["retry"] = {
+            game: {
+                "first_status": original["tasks"][game]["status"],
+                "status": row["status"],
+                "score": row["score"],
+                "launcher": row.get("launcher"),
+            }
+            for game, row in later["tasks"].items()
+        }
+    else:
+        data = diagnostic(original, idle)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
     print({k: v for k, v in data.items() if k != "rows"})

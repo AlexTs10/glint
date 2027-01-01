@@ -144,3 +144,15 @@ The [sound diagnostic](../../../docs/research/2027-01-01-neo-arena-sound.md) rep
 python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
   --seconds 1770 --max-compute-usd 4.92 sound
 ```
+
+## Check incomplete ladders
+
+Keep the first-attempt report, even when a game ends without a score. The audit reports a range for the mean by assigning all missing games their lowest and highest possible scores. Neither endpoint estimates the missing games. A completed zero is final.
+
+If there were any unscored games, run exactly those once more under the same settings. For example, pass `--game courier` before `operator` to the same worker to rerun only Courier. The second command below verifies the model, hardware, prompt and game identities before filling gaps. It refuses to overwrite an existing score. Use a distinct output path for the second report.
+
+```sh
+python -m evals.arena.activity "$MODEL" "$IDLE" --out results/evaluation/arena.json
+python -m evals.arena.activity "$MODEL" "$IDLE" --retry "$RETRY" \
+  --out results/evaluation/arena-with-retry.json
+```

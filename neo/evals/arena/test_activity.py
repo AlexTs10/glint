@@ -1,6 +1,7 @@
 import pytest
 
-from .activity import activity, diagnostic
+from . import TASKS
+from .activity import activity, bounds, diagnostic, fill_unscored
 from .sound_study import ORDER, summary
 
 
@@ -58,3 +59,21 @@ def test_diagnostic_can_report_matched_coverage_without_a_partial_mean():
     assert data["games_below_idle"] == 1 and data["paired_tasks"] == 1
     assert data["operator_starts"] == 1 and data["model_starts"] == 0
     assert "model_mean" not in data and data["percent_after_cancel_until_next_work"] == 66.67
+
+
+def test_zero_is_a_score_and_only_unscored_replays_can_fill_gaps():
+    pytest.importorskip("playwright")
+    row = {"status": "completed", "score": 0, "prompt": {"pcm_sha256": "same"}, "launcher": "model"}
+    tasks = dict.fromkeys(TASKS, row)
+    tasks["courier"] = dict(row, status="aborted", score=None)
+    origin = {"tasks": tasks, "settings": {"mode": "operator_fallback", "level": None}}
+    later = dict(origin, tasks={"courier": dict(row, score=130)})
+    assert bounds(tasks)["max_possible_mean"] == 76.92
+    result = fill_unscored(origin, later)
+    assert result["summary"]["diagnostic_ladder_mean"] == 10
+    assert result["summary"]["official_ladder_mean"] is None
+    assert tasks["courier"]["score"] is None
+    with pytest.raises(ValueError, match="exactly"):
+        fill_unscored(origin, dict(later, tasks={**later["tasks"], "cups": row}))
+    with pytest.raises(ValueError, match="prompt"):
+        fill_unscored(origin, dict(later, tasks={"courier": dict(row, prompt={"pcm_sha256": "changed"})}))
