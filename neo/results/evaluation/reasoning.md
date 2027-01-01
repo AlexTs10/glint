@@ -16,6 +16,23 @@ The comparison uses each task’s selected attempt. We verified the [archive has
 - The higher-effort run recorded 18,708 of its 27,976 call seconds on tasks that received zero credit. A progress check before another expensive attempt could matter more for cost than squeezing a few percent out of a single step.
 - The dedicated 50- and 100-step runs each beat the other on seven tasks. Their one-point aggregate difference changed sign when excluding some domains. More allowed steps alone have weak support here.
 
+## Would these runs fit a short deadline?
+
+We checked this after the Glint desktop runs stopped. For each of the authors' selected attempts, we summed the numbered server calls. At a given time budget we counted only complete sequences whose **entire sum of calls** fit. The percentage is the share of the run's eventual credit found in those complete sequences. Partial attempts have no recorded intermediate score.
+
+| Time available for all calls | Standard 100, within 64 | Share of its credit | Extended 100, within 64 | Share of its credit | Extended 100, within 359 | Share of its credit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 30 s | 45 | 90.53% | 12 | 23.15% | 55 | 26.40% |
+| 60 s | 53 | 94.15% | 23 | 46.29% | 95 | 42.46% |
+| 95 s | 60 | 100.00% | 29 | 63.65% | 131 | 56.23% |
+| 120 s | 64 | 100.00% | 34 | 66.55% | 149 | 60.22% |
+| 300 s | 64 | 100.00% | 44 | 75.22% | 207 | 73.25% |
+| 600 s | 64 | 100.00% | 48 | 83.90% | 244 | 84.18% |
+
+Two of the 361 release rows had errors and no numbered calls. They remain zero in the full public reference mean of 48.12%. The other 359 selected attempts used **61.57 hours of recorded calls** in total. Tasks that earned zero accounted for **46.51 hours (75.54%)**. These are accumulated model call durations, excluding other attempts and environment time. They are not GPU-hours, an account charge or a wall-clock duration for our run.
+
+Glint's 95-second timeout includes speech, screenshots and input. Only 29 of the 64 recorded higher-effort sequences would fit even if all that overhead were free. Switching the entire session to high effort under a tight deadline is unlikely to reproduce the higher published average. The table cannot tell us what a shorter trajectory would have earned. In particular, some tasks might already have been solved before the agent stopped.
+
 ## How much room is there for a decision model?
 
 If a chooser knew the scores in advance, it could pick the higher-effort run only on the ten tasks it won and use the dedicated 100-step run otherwise. It would earn **58.78%** at 4,398 recorded call seconds. Trying both on every task took 29,686 seconds in total. The ideal chooser uses the answer key. Its result illustrates the upper bound on choosing one of these two recorded responses for each task. A trained decision model would face uncertainty and have its own costs.

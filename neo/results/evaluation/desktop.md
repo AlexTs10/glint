@@ -32,6 +32,19 @@ The [instrumented client](../../evals/osworld/drive.py) now records two booleans
 
 The wire protocol sent 1,002 full images and 2,120 references to unchanged images, totaling 244.0 MB over 714.81 seconds (2.73 Mbit/s for image packets). The client always sends a complete image after acknowledgement. A reference records exact consecutive JPEG equality where reuse is allowed. These measurements exclude the voice channel and transport overhead, and the worker ran on loopback. A remote desktop would add upload time.
 
+## What the model hears back after a repeated action
+
+The [Drive adapter](../../neo_drive/native.py) and [upstream Neo](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/oss/server/live_server.py#L542-L601) attach different messages to the next screenshot. We exercised the actual feedback functions on CPU with two identical mouse clicks, two identical keyboard shortcuts, or two identical text entries. Each 1,280 × 800 frame inverted the specified number of black or white pixels. The table shows the second message in each pair.
+
+| Pixels changed | Upstream click | Upstream shortcut | Upstream text | Drive, all three |
+| ---: | --- | --- | --- | --- |
+| 0 | Repetition warning | Repetition warning | Repetition warning | Posted |
+| 32 | Repetition warning | Repetition warning | Repetition warning | Posted |
+| 400 | Repetition warning | Repetition warning | No note | Posted |
+| 1,200 | No note | No note | No note | Posted |
+
+This [component test](feedback.json) confirms a difference in the prompt given to the model. There were no model calls. The actual screenshots and action arguments are unavailable for the nine recorded trials. We cannot infer whether a warning would have appeared there, or whether the model would have recovered. The next controlled comparison should change only the feedback, keep the same model and budget, and score the resulting file. A neutral alternative is to supply observations of change and let the model judge progress.
+
 ## Adaptations and coverage
 
 - We ran generated English speech (Samantha, 170 words per minute) and continuous screenshots on fresh 1,920 × 1,080 Ubuntu desktops under Xvfb and Openbox. The public file scorers ran after the evaluator's save shortcut. The agent got no file contents, answer key or reference document.

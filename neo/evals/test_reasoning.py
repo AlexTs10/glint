@@ -2,7 +2,15 @@ from decimal import Decimal
 
 import pytest
 
-from evals.reasoning import compare, union
+from evals.reasoning import compare, horizons, union
+
+
+def test_call_budget_includes_exact_boundary_and_retains_fractional_credit():
+    rows = [{"ms": 95000, "reward": Decimal("0.5")}, {"ms": 95001, "reward": Decimal(1)}]
+    record = next(r for r in horizons(rows) if r["call_budget_s"] == 95)
+    assert record["recorded_sequences_within_budget"] == record["longer_sequences"] == 1
+    assert record["share_of_total_recorded_credit_pct"] == 33.33
+    assert horizons([{"ms": 1000, "reward": 0}])[0]["share_of_total_recorded_credit_pct"] is None
 
 
 def test_paired_ceilings_keep_fractional_rewards_and_ties():

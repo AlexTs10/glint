@@ -55,6 +55,10 @@ The audit reproduces eight published run averages and verifies the [OSWorld 2.1 
 
 [Clean-40](https://arxiv.org/abs/2612.36607) is based on a specific speech audit of 64 tasks. The [public archive](https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/DATA.md) omits audio and provides no Clean-40 membership file. Retain the original audited mapping and audio as prerequisites for comparable results. Regenerating 40 prompts would define a different evaluation.
 
+## Compare the feedback functions
+
+The [synthetic comparison](../../results/evaluation/desktop.md#what-the-model-hears-back-after-a-repeated-action) needs a local copy of the [pinned source](https://github.com/Skywalker-yqz/Skydive-Neo/tree/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a) and CPU PyTorch. From the Neo directory run `python -m evals.osworld.feedback "$NEO_UPSTREAM"` in a fresh process. The script validates both source hashes, stages only those two files, substitutes unused GPU dependencies, and invokes the classification and screen feedback methods with synthetic pixel tensors. The tokenizer returns its input for categorization. No socket, model, desktop, files from a task or input events are used.
+
 ## Full OSWorld 2.1 prerequisites
 
 The release contains 108 task hashes. Obtain authorized access to the [task classes](https://huggingface.co/datasets/xlangai/osworld_v2_tasks) and [complete assets](https://huggingface.co/datasets/xlangai/osworld_v2_assets_gated), then follow the [official release instructions](https://github.com/xlang-ai/OSWorld-V2/tree/osworld-v2.1). Pin `osworld-v2.1` for the controller, tasks, assets and self-hosted web services. The official Docker provider uses a 14.89 GB x86 Ubuntu image. The full suite also requires the isolated website and GitLab services. Before executing reviewed cases, verify the local class files using `python -m evals.osworld.audit --tasks /path/to/evaluation_examples/task_class`. The audit reads hashes only, executes no task code and reports missing or mismatched files. A clean audit verifies input integrity and does not produce a model score.

@@ -31,6 +31,175 @@
       "call_seconds_per_reward": 809.407
     }
   },
+  "timing_audit": {
+    "interpretation": "Post hoc. A full recorded sequence must fit before its credit is counted. No scoring of interrupted trajectories.",
+    "matched": {
+      "short": [
+        {
+          "call_budget_s": 30,
+          "recorded_sequences_within_budget": 52,
+          "share_of_total_recorded_credit_pct": 95.54,
+          "longer_sequences": 12
+        },
+        {
+          "call_budget_s": 60,
+          "recorded_sequences_within_budget": 63,
+          "share_of_total_recorded_credit_pct": 96.46,
+          "longer_sequences": 1
+        },
+        {
+          "call_budget_s": 95,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        },
+        {
+          "call_budget_s": 120,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        },
+        {
+          "call_budget_s": 300,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        },
+        {
+          "call_budget_s": 600,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        }
+      ],
+      "standard": [
+        {
+          "call_budget_s": 30,
+          "recorded_sequences_within_budget": 45,
+          "share_of_total_recorded_credit_pct": 90.53,
+          "longer_sequences": 19
+        },
+        {
+          "call_budget_s": 60,
+          "recorded_sequences_within_budget": 53,
+          "share_of_total_recorded_credit_pct": 94.15,
+          "longer_sequences": 11
+        },
+        {
+          "call_budget_s": 95,
+          "recorded_sequences_within_budget": 60,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 4
+        },
+        {
+          "call_budget_s": 120,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        },
+        {
+          "call_budget_s": 300,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        },
+        {
+          "call_budget_s": 600,
+          "recorded_sequences_within_budget": 64,
+          "share_of_total_recorded_credit_pct": 100.0,
+          "longer_sequences": 0
+        }
+      ],
+      "extended": [
+        {
+          "call_budget_s": 30,
+          "recorded_sequences_within_budget": 12,
+          "share_of_total_recorded_credit_pct": 23.15,
+          "longer_sequences": 52
+        },
+        {
+          "call_budget_s": 60,
+          "recorded_sequences_within_budget": 23,
+          "share_of_total_recorded_credit_pct": 46.29,
+          "longer_sequences": 41
+        },
+        {
+          "call_budget_s": 95,
+          "recorded_sequences_within_budget": 29,
+          "share_of_total_recorded_credit_pct": 63.65,
+          "longer_sequences": 35
+        },
+        {
+          "call_budget_s": 120,
+          "recorded_sequences_within_budget": 34,
+          "share_of_total_recorded_credit_pct": 66.55,
+          "longer_sequences": 30
+        },
+        {
+          "call_budget_s": 300,
+          "recorded_sequences_within_budget": 44,
+          "share_of_total_recorded_credit_pct": 75.22,
+          "longer_sequences": 20
+        },
+        {
+          "call_budget_s": 600,
+          "recorded_sequences_within_budget": 48,
+          "share_of_total_recorded_credit_pct": 83.9,
+          "longer_sequences": 16
+        }
+      ]
+    },
+    "extended_361": {
+      "errors_without_steps": 2,
+      "completed_attempts": {
+        "n": 359,
+        "mean_reward_pct": 48.3841,
+        "numbered_calls": 16270,
+        "sum_call_s": 221639.84,
+        "call_s_on_zero_reward": 167425.224,
+        "median_task_call_s": 171.831,
+        "call_seconds_per_reward": 1275.999
+      },
+      "timed_sequences": [
+        {
+          "call_budget_s": 30,
+          "recorded_sequences_within_budget": 55,
+          "share_of_total_recorded_credit_pct": 26.4,
+          "longer_sequences": 304
+        },
+        {
+          "call_budget_s": 60,
+          "recorded_sequences_within_budget": 95,
+          "share_of_total_recorded_credit_pct": 42.46,
+          "longer_sequences": 264
+        },
+        {
+          "call_budget_s": 95,
+          "recorded_sequences_within_budget": 131,
+          "share_of_total_recorded_credit_pct": 56.23,
+          "longer_sequences": 228
+        },
+        {
+          "call_budget_s": 120,
+          "recorded_sequences_within_budget": 149,
+          "share_of_total_recorded_credit_pct": 60.22,
+          "longer_sequences": 210
+        },
+        {
+          "call_budget_s": 300,
+          "recorded_sequences_within_budget": 207,
+          "share_of_total_recorded_credit_pct": 73.25,
+          "longer_sequences": 152
+        },
+        {
+          "call_budget_s": 600,
+          "recorded_sequences_within_budget": 244,
+          "share_of_total_recorded_credit_pct": 84.18,
+          "longer_sequences": 115
+        }
+      ]
+    }
+  },
   "matched": [
     {
       "runs": [

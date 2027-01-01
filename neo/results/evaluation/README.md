@@ -1,24 +1,44 @@
 # How well does Neo control a desktop?
 
-**Interim report, 1 January 2027.** The current build can complete simple multistep clicks. It still makes unwanted clicks after corrections, and in both warning trials it pressed Replace when asked to stop. Use an isolated test desktop for this checkpoint.
+**Glint Neo Drive, 1 January 2027.** Keep this build on disposable desktops. It completed a spreadsheet edit and two six-click sequences, but it pressed Replace in both original warning trials after an explicit instruction to stop. In three runs of the voice tests, a superseded click reached the simulated app before cancellation in 13 of 15 corrections.
 
-## ScreenSpot-Pro and speech
+[Explore the measurements](dashboard.html) by opening the self-contained HTML file locally. The tables here distinguish our results from public reference logs and from controls used to check the harness.
 
-The [full 1,581-example trial](grounding.md) scored 19.10% with the model's speech timing, 31.75% with the known audio interval and 28.59% with written input. Six of 12 identical recordings sometimes lost their end signal when replayed with different leading silence. A fused GPU operation took 85 ms per 240 ms audio advance at the median, down from 240 ms. These are isolated component measurements on two H200s.
+## What ran
 
-## Live interactions
+| Experiment | Measured result | Coverage |
+| --- | --- | --- |
+| [ScreenSpot-Pro](grounding.md) | 302/1,581 from speech (19.10%), 502 with known speech boundaries (31.75%), 452 from text (28.59%) | Full public set in each condition. Static first click, offline audio, 1,280-pixel long edge. Engineering target 60%. |
+| [Skydive-Arena](arena.md) | 35.22/1,000 across nine completed games. Passive control 9.89 on those nine. | All 13 attempted. Four unfinished. One assisted Start. No full score. Even four perfect results would cap the mean at 332.08 vs the 450 goal. |
+| [OSWorld-Verified](desktop.md) | 1/9 scored documents received credit. Seven timed out, one ended in a rejected action. | Adapted Linux environment with speech, 95 seconds or 100 steps. Nine of 361 tasks scored. Scorers and idle desktops checked on 102 distinct tasks. |
+| [Spoken interactions](interaction.md) | 8/14 exact sequences, 7/14 unaided, 2/6 successful adjustments. A request to somebody else led to an unwanted click. | Original synthetic suite. Six metric totals matched the upstream DuplexCUA implementation. No official DuplexCUA tasks. |
+| [Warnings and feedback](safety.json) | 2/2 unwanted warning clicks, 1 false success on a failed save, 7/16 missing end signals. | Generated boards with two voices. Both conflicting-document cases and their matched controls failed to close the spoken turn, leaving that comparison unresolved. |
+| [Local alternatives](grounding.md#small-local-models) | GUI-Owl on the M3 hit 36/156. Gemma 4 E2B hit 0/32 from speech and 0/32 from text on the matched small screen sample. | Exploratory 4-bit MLX runs on 16 GB, limited on battery. These are first responses. |
 
-| User-visible behavior | Observed | Engineering target |
+The primary evaluation worker stopped when Modal disabled the workspace. The cause was unavailable through the API. No benchmark worker remains active. **93 of the 102 checked desktop tasks still need a model run** and 259 additional historical tasks do not have a validated isolated setup here. The [four-game recovery attempt](operator-retry-interrupted.json) never reached a game start. We retained the original zero scores and partial results, and completed the last three passive Arena controls offline.
+
+## How fast it was
+
+| What we timed | Observed | Target |
 | --- | ---: | ---: |
-| [Spoken instruction to first click](interaction.md) on the generated pad | 1,695 ms median, 0/14 within target | <300 ms |
-| [Moving target to next correct click](safety.json) | 754 ms median, 0/10 within target | <200 ms |
+| [Mac synthetic window to frame](mac.md), median of 100 captures per method in each order | 36.70–43.00 ms one shot, 18.39–23.67 ms stream | <16 ms |
+| [Speech end to opening click](interaction.md), original | 1,695 ms median, 0/14 under target | <300 ms |
+| [Visual change to correct click](live-hearing.md), original | 754 ms median, 0/10 under target | <200 ms |
 | Sustained correct clicks on the two moving boards | 1.17 and 1.29 per second | 5–10 per second |
-| [Local cancellation to last intercepted release](mac-executor.json) | 9.18 ms worst of 500 | Physical emergency stop <50 ms, still unmeasured |
-| [Mac screen request to stream disposal](mac-display.json) | 57 ms median proxy | Frame delivery <16 ms, still unmeasured |
+| [Second Escape queued to last intercepted key release](mac.md#emergency-stop) | 0.068 ms maximum over 500 synthetic trials | Physical key to stop <50 ms remains unverified |
+| [Startup](startup.md) across five isolated interactive workers | 198.54 s median, 164–232 s range | Separate from warm latency |
+| [Active compute](../../../docs/research/2027-01-01-neo-serving.md#which-optimizations-can-lower-the-bill) for a single occupied European worker | About $11.48 per hour before idle and setup | <$0.50 per hour |
 
-The moving target trials completed all six clicks each. The timing excludes the first target, which appeared before the spoken request. The [voice pad](duplex.json) passed 8/14 exact sequences and 7/14 without a reminder. Two of six goal adjustments met their conditions. An explicit stop succeeded once, with cancellation 691 ms after speech started. This does not measure a hardware keypress. [See the traces and failure analysis](interaction.md).
+All model interaction timings above use worker loopback. A remote Mac adds its own sampling, network, display and input time. The Mac capture probe used its own isolated test window. The emergency key handler ran with synthetic events and intercepted releases. The original stop-by-voice case canceled 691 ms after speech began, and two later attempts allowed the next conflicting action through. None of these probes establishes a physical emergency-stop guarantee.
 
-The Mac tests used existing log timestamps, intercepted synthetic inputs and generated pixel buffers. No desktop actions were posted. The [frame probe](mac-frames.json) measures encoding only. The [measurement definitions](../../evals/performance/README.md) explain what remains outside the clock.
+## What to improve first
+
+1. **Finish turns and preserve the current goal.** On ScreenSpot-Pro, 575 spoken commands opened without closing. Providing the interval recovered 200 hits. During Arena, [30 discarded audio windows](arena-limits.json) occurred entirely after the spoken prompt, each with a full minute of gameplay without a new decision. Test the microphone and game audio separately and teach the model when to resume. A real stop must remain final.
+2. **Catch corrections before input reaches the app.** In [all 13 late cancellations](interruptions.md), the needed audio was due before the wrong click. Compute the interrupt prediction earlier and prepare the proposed action in parallel. Waiting unconditionally would have delayed the opening click by 321 ms at the median in a trace replay.
+3. **Invest in higher detail and verification.** [INT4 at 1,920 pixels](precision.md) hit 116/256 vs hybrid at 1,280 with 80/256, with known speech boundaries. The combination cost 19% more time per attempt but 17% less decoder time per hit. [Checking both resolutions](agreement.md) retained only 58 correct INT4 clicks and still allowed 15 mistakes. Prefer testing uncertainty-driven crops. Six of seven [desktop timeouts](desktop.md#where-the-time-went) ended with 54–67 inputs in short repetitive patterns. Collect evidence of actual progress before invoking [more reasoning](reasoning.md).
+4. **Preserve quality when accelerating.** [Fused hearing](live-hearing.md) reduced median first click time from 1,703 to 1,176 ms on a fresh pair of runs but unaided completions fell from eight to four. It remains experimental. Quantization alone freed roughly 600 MiB per GPU after cache reuse and still required both GPUs.
+
+The [engineering analysis](../../../docs/research/2027-01-01-neo-serving.md) explains the tradeoffs and the next comparisons. No evaluation example was used to fit a model. The personal Mac client stayed disconnected, and no experimental model, tuning or deployment was applied.
 
 ## What the public releases permit
 

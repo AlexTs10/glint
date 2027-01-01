@@ -16,9 +16,19 @@ from neo_drive.session import Session
 
 from .__main__ import save, select
 from .drive import run
+from .feedback import HASHES, pinned
 from .office import Office, require_isolated, shortcut
 from .prepare import CALC, IMPRESS, ROOT, inventory
 from .scoring import reward
+
+
+def test_feedback_probe_rejects_modified_source_before_import(tmp_path):
+    server = tmp_path / "oss/server"
+    server.mkdir(parents=True)
+    for name in HASHES:
+        (server / name).write_text("raise AssertionError('must never be imported')")
+    with pytest.raises(ValueError, match="must match"):
+        pinned(tmp_path)
 
 
 class Engine:
