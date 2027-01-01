@@ -16,6 +16,8 @@ The recorded prompts use Moira at 175 words per minute. The English prefix is â€
 
 ### Missed speech endings
 
+The [timing audit](alignment.md) found the most misses near the two edges of a 240 ms block. The effect appeared on both the full set of recorded commands and a separate streaming replay.
+
 All 1,581 recordings triggered an opening. In 575 cases the four-class detector failed to close the first turn within the provided audio and padding. Of these, **200 became correct clicks** when the known interval was supplied. Among the 1,006 closed turns, the interval change gained three correct clicks and lost three. The overall gain of 12.65 percentage points stayed between 11.42 and 13.32 points when excluding each application in turn. Timings and error rates can differ under the live scheduling of [Drive](interaction.md).
 
 In a separate [streaming replay](endpoints.json), 12 distinct recordings of the generated board instructions played once each at four alignments. Four closed every time, two never closed, and six changed outcome. There were 30 complete turns, 18 missed ends and no premature endings. Both warning clips closed with 500, 560 or 620 ms of initial silence, then missed with 680 ms. A change of alignment or ordinary numerical variation could contribute. All samples were preserved. Speaker, recognition difficulty and intent vary in real conversations.

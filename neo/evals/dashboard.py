@@ -122,6 +122,11 @@ def facts(base):
         times["fast_motion"] = board["reactions_under_200_ms"]
         speed[name] = times
     correction = read(base, "interruptions")["all"]
+    alignment = read(base, "alignment")
+    offsets = alignment["by_offset_ms"]
+    if sum(r["missing"] for r in offsets.values()) != data["turns"]["started_but_not_ended"]:
+        raise ValueError("Inconsistent missing speech endings")
+    replay = alignment["exploratory_boundary_comparison"]["separate_streaming_replay"]
     work = []
     desktop = read(base, "desktop")["statistics"]
     for k, v in desktop.items():
@@ -158,6 +163,8 @@ def facts(base):
         "rescued": data["turns"]["recovered_missing_turn"],
         "speed": speed,
         "probes": list(PROBES.values()),
+        "offsets": [[k, r["missing"], r["n"]] for k, r in offsets.items()],
+        "replay": [replay["near_missing"], replay["near_n"], replay["middle_missing"], replay["middle_n"]],
         "corrections": [correction["superseded_clicks"], correction["corrections"]],
         "work": work,
         "desktop": {

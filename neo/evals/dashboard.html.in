@@ -104,6 +104,7 @@ h2{font-size:15px}
 <option value="motion">Moving target to click</option>
 <option value="success">Spoken tasks completed</option>
 <option value="probes">Results by command</option>
+<option value="offsets">Missed speech endings</option>
 </select></header>
 <div class="keys" id="timekeys">
 <span class="key" style="--dot:var(--a)">Wait for audio</span>
@@ -222,6 +223,11 @@ metric.onchange=()=>{
   }
   id("time").replaceChildren(matrix);
   id("timing").textContent=independent+" of "+facts.probes.length+" scenarios passed unaided in all three runs. Help means success after a reminder. Each run used the same recordings.";
+ }else if(metric.value==="offsets"){
+  id("timekeys").innerHTML="<small>Time from clip end to the next 240 ms audio boundary</small>";
+  id("time").innerHTML=facts.offsets.map(([group,miss,n])=>bar(group+" ms",miss+" / "+n+" missed",pct(100*miss/n),[100*miss/n],null)).join("");
+  const [a,b,c,d]=facts.replay;
+  id("timing").textContent="Across 1,581 recorded prompts, misses clustered near block edges. A separate replay shifted the same 12 clips in time. It missed "+a+"/"+b+" endings near the edges and "+c+"/"+d+" in the middle.";
  }else if(metric.value==="motion"){
   const top=500*Math.ceil(Math.max(...arms.map(([,v])=>v.motion.p95_ms))/500);
   id("timekeys").innerHTML='<small>Median response</small><small class="aim">200 ms goal</small>';
