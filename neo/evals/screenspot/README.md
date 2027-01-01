@@ -66,3 +66,29 @@ python -m evals.screenspot.score "$root/text.jsonl" artifacts/local/grounding.js
 ```
 
 The scorer projects normalized coordinates into the annotated image and includes the box edges. For Neo only a parsed click with a point qualifies. For GUI-Owl it requires one parsed left click in the documented format. A reply, wait, malformed action or missing point counts as a miss. Each cohort lists attempts and missing IDs separately. Two cohorts also produce a paired table over the intersection. The optional Wilson intervals describe a hypothetical sample of similar items and cannot account for shared screenshots or annotation errors. These are product-resolution measurements. A model’s published score at another resolution or with another prompt is a different experiment.
+
+## Resolution and expert precision
+
+[The study design](../../../docs/research/2027-01-01-neo-resolution-quantization.md) fixes the final 256 IDs in seed order. The worker alternates the order of the 1,280 and 1,920 pixel inputs. A single packed audio pass supplies both known-boundary decodes. Each call starts a fresh conversation. The timed interval includes the JPEG and model path but excludes the shared hearing pass and transport. The written adapter runs independently. Decoder quantization changes the eligible expert weights, leaving the hearing encoder and the rest of the model in their original formats. Report memory from both GPUs, including caching and workspace.
+
+The current [live vision path](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/oss/server/live_server.py#L154-L186) adjusts its visual patch count to the input dimensions. The [written adapter](https://github.com/Skywalker-yqz/Skydive-Neo/blob/aabcd1e0e9033a4f63216bbdd80cfabbf0b95c7a/oss/server/duplex.py#L2588) has a separate pixel budget. The edge labels describe the supplied JPEG. Increasing that cap cannot recover detail from a smaller original.
+
+Each of the following GPU invocations has its own cost. The worker checks that the requested workspace matches the active Modal profile and declines automatic H200 upgrades.
+
+```sh
+python -m evals.screenspot.paired
+for precision in hybrid int4
+do
+  python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
+    --quant "$precision" --seconds 1750 --max-compute-usd 4.86 paired
+done
+```
+
+Generate tables after successful runs. The local comparison is optional and requires all 32 common IDs in each local file. For the January run only, add `--interrupted-owl inventor_windows_8` to exclude a timing interrupted by a manual pause. Every attempted prediction still counts toward accuracy. A separate range shows the paired difference after dropping each application in turn. This checks how strongly individual applications affect the result.
+
+```sh
+python -m evals.screenspot.analyze --grounding "artifacts/evaluation/$RUN_UUID" \
+  --local artifacts/local --out results/evaluation
+python -m evals.screenspot.analyze --out results/evaluation \
+  --paired "artifacts/evaluation/$HYBRID_UUID" "artifacts/evaluation/$INT4_UUID"
+```

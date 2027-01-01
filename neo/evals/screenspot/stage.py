@@ -40,17 +40,22 @@ def validate():
 
 def pack():
     media = validate()
-    out = BASE / "inputs.tar"
+    return archive(BASE / "inputs.tar", [(path, path.name) for path in media])
+
+
+def archive(out, members):
     tmp = out.with_suffix(".tmp")
     with tarfile.open(tmp, "w", format=tarfile.USTAR_FORMAT) as tar:
-        for p in media:
-            info = tar.gettarinfo(str(p), arcname=p.name)
+        for p, name in members:
+            if p.is_symlink() or not p.is_file() or "/" in name or name in (".", ".."):
+                raise ValueError("Invalid media member")
+            info = tar.gettarinfo(str(p), arcname=name)
             info.mtime = info.uid = info.gid = 0
             info.uname = info.gname = ""
             with p.open("rb") as f:
                 tar.addfile(info, f)
     tmp.replace(out)
-    print("Packed", len(media), "files,", out.stat().st_size, "bytes", flush=True)
+    print("Packed", len(members), "files,", out.stat().st_size, "bytes", flush=True)
     return out
 
 

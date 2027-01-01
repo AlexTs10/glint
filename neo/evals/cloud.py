@@ -28,8 +28,9 @@ SUITES = (
     "text",
     "voice",
     "endpoints",
+    "paired",
 )
-OFFLINE = {"text", "voice", "endpoints"}
+OFFLINE = {"text", "voice", "endpoints", "paired"}
 # Fixed limits for wall time. One call, no pool of idle warm containers.
 GPU_HOURLY = (2 * 0.001192 + 8 * 0.0000131 + 128 * 0.00000222) * 3600
 CPU_HOURLY = (4 * 0.0000131 + 12 * 0.00000222) * 3600
@@ -104,8 +105,13 @@ def image_for(names):
         )
     if set(names) & OFFLINE and set(names) - OFFLINE:
         raise ValueError("Use a separate, single-tenant job for offline grounding")
-    if set(names) & {"text", "voice"}:
-        from .screenspot.stage import pack
+    if "paired" in names and len(names) != 1:
+        raise ValueError("The paired resolution study runs independently")
+    if set(names) & {"text", "voice", "paired"}:
+        if "paired" in names:
+            from .screenspot.paired import pack
+        else:
+            from .screenspot.stage import pack
 
         bundle = pack()
         image = image.add_local_file(bundle, "/opt/screenspot.tar", copy=True).run_commands(
@@ -137,6 +143,8 @@ def run(args):
         raise ValueError("This run bills two H100s. Use --gpu and set --seconds explicitly")
     if (args.gpu or args.exact_h100) and not gpu:
         raise ValueError("CPU tests never require GPU flags")
+    if "paired" in names and not args.exact_h100:
+        raise ValueError("Run paired quantization tests on matching GPUs with --exact-h100")
     hourly = GPU_HOURLY if gpu else CPU_HOURLY
     if names != ["preflight"] and (
         not math.isfinite(args.max_compute_usd) or args.max_compute_usd < hourly * seconds / 3600

@@ -43,15 +43,15 @@ def speech(row):
     tmp.replace(target)
 
 
-def resize(row):
+def resize(row, *, output=INPUT, max_edge=1280):
     src = RAW / "images" / row["img_filename"]
     if not src.resolve().is_relative_to((RAW / "images").resolve()):
         raise ValueError("Unexpected source path")
-    target = INPUT / (row["id"] + ".jpg")
+    target = output / (row["id"] + ".jpg")
     if target.is_file():
         return
     with Image.open(src) as orig:
-        scale = min(1.0, 1280 / max(orig.size))
+        scale = min(1.0, max_edge / max(orig.size))
         size = tuple(round(v * scale) for v in orig.size)
         if list(orig.size) != row["img_size"]:
             print("Annotation size mismatch", row["id"], orig.size, row["img_size"])

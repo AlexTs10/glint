@@ -46,6 +46,59 @@ def test_spoken_missed_endpoint_remains_a_miss(monkeypatch):
     assert result["voice-boundary"]["point"] == [10, 20]
 
 
+def test_paired_uses_one_recording_per_pair_and_alternates_edges(tmp_path, monkeypatch):
+    from evals.screenspot import paired
+    from evals.screenspot.score import read
+
+    calls = []
+    heard = []
+    tasks = [{"id": uid, "instruction": uid.upper()} for uid in ("a", "b")]
+    (tmp_path / "tasks.json").write_text(json.dumps({"tasks": tasks, "media_sha256": "abc"}))
+    for task in tasks:
+        uid = task["id"]
+        (tmp_path / (uid + ".pcm")).write_bytes(uid.encode())
+        for edge in paired.EDGES:
+            path = tmp_path / f"{uid}-{edge}.jpg"
+            path.write_bytes(path.stem.encode())
+
+    def extract(h, buf):
+        heard.append(buf)
+        return buf, (0, 3)
+
+    def decode(h, frame, signals, span):
+        assert span == (0, 3)
+        assert frame.jpeg.startswith(signals)
+        calls.append(frame.jpeg)
+        return {"status": "reply"}
+
+    def written(h, frame, instruction):
+        assert frame.jpeg.startswith(instruction.lower().encode())
+        calls.append(frame.jpeg)
+        return {"status": "wait"}
+
+    for key, value in {
+        "N": 2,
+        "INPUT": tmp_path,
+        "extract": extract,
+        "decode": decode,
+        "written": written,
+        "memory": lambda: [1, 2],
+    }.items():
+        monkeypatch.setattr(paired, key, value)
+    monkeypatch.setenv("NEO_EVALUATE_QUANT", "int4")
+    monkeypatch.setenv("OSWORLD_PURE_TEXT", "0")
+    monkeypatch.setenv("OSWORLD_REASONING_EFFORT", "high")
+    status = paired.run(SimpleNamespace(), tmp_path, paired.time.monotonic() + 60)
+    assert heard == [b"a", b"b"]
+    assert calls == [b"a-1280", b"a-1920", b"b-1920", b"b-1280"] * 2
+    assert status["counts"] == {"fixed": 2, "text": 2}
+    for mode in ("fixed", "text"):
+        for edge in paired.EDGES:
+            rows = read(tmp_path / f"{mode}-{edge}.jsonl")
+            assert [r["second"] for r in rows] == [edge == 1920, edge == 1280]
+            assert all(r["variant"] == f"int4-{mode}-{edge}" for r in rows)
+
+
 def test_parse_mlx_only_accepts_one_valid_action():
     def tool(point):
         data = {"name": "computer_use", "arguments": {"action": "left_click", "coordinate": point}}

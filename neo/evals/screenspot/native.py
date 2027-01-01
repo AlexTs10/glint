@@ -134,6 +134,10 @@ def write(path, payload):
 
 
 def run(h, folder, requested, cutoff):
+    if requested == ["paired"]:
+        from .paired import run as paired
+
+        return paired(h, folder, cutoff)
     endpoints = "endpoints" in requested
     requested = [mode for mode in requested if mode != "endpoints"]
     doc = (
