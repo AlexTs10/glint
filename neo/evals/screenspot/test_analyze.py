@@ -2,7 +2,17 @@ from dataclasses import dataclass
 
 import pytest
 
-from evals.screenspot.analyze import boundary, contrast, detail, ordered, pair
+from evals.screenspot.analyze import boundary, contrast, detail, miss_category, ordered, pair
+
+
+def test_distance_keeps_nearby_misses_separate_from_credit():
+    box = {"img_size": [2560, 1440], "bbox": [256, 144, 512, 288]}
+    assert miss_category(box, [200, 200]) == "hit"
+    assert miss_category(box, [201, 200]) == "<=4"
+    assert miss_category(box, [210, 200]) == "4-16"
+    assert miss_category(box, [250, 200]) == "16-64"
+    assert miss_category(box, [250, 201]) == ">64"
+    assert miss_category(box, None) == "absent"
 
 
 @dataclass

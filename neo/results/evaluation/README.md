@@ -2,6 +2,10 @@
 
 **Interim report, 1 January 2027.** The current build can complete simple multistep clicks. It still makes unwanted clicks after corrections, and in both warning trials it pressed Replace when asked to stop. Use an isolated test desktop for this checkpoint.
 
+## ScreenSpot-Pro and speech
+
+The [full 1,581-example trial](grounding.md) scored 19.10% with the model's speech timing, 31.75% with the known audio interval and 28.59% with written input. Six of 12 identical recordings sometimes lost their end signal when replayed with different leading silence. A fused GPU operation took 85 ms per 240 ms audio advance at the median, down from 240 ms. These are isolated component measurements on two H200s.
+
 ## Live interactions
 
 | User-visible behavior | Observed | Engineering target |

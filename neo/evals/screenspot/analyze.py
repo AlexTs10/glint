@@ -3,6 +3,7 @@
 import argparse
 import csv
 import json
+import math
 from collections import Counter
 from itertools import combinations
 from pathlib import Path
@@ -28,6 +29,19 @@ def size_bin(task):
     x, y, x1, y1 = task["bbox"]
     short = min(x1 - x, y1 - y) * min(1.0, 1280 / max(task["img_size"]))
     return "<=8" if short <= 8 else "8-16" if short <= 16 else ">16"
+
+
+def miss_category(task, point):
+    """Approximate nearest distance to the annotated rectangle on the 1280px display."""
+    if point is None:
+        return "absent"
+    if hit(task, point):
+        return "hit"
+    w, h = task["img_size"]
+    a, b, c, d = task["bbox"]
+    x, y = point[0] * w / 1000, point[1] * h / 1000
+    dist = math.hypot(max(a - x, x - c, 0), max(b - y, y - d, 0)) * min(1.0, 1280 / max(w, h))
+    return "<=4" if dist <= 4 else "4-16" if dist <= 16 else "16-64" if dist <= 64 else ">64"
 
 
 def pair(tasks, baseline, candidate):
@@ -69,6 +83,9 @@ def detail(tasks, rows, *, exclude=()):
         if p := lookup.get(task["id"]):
             by_size.setdefault(size_bin(task), []).append(hit(task, p.get("point")))
     info["short_side_at_1280_px"] = {k: proportion(sum(v), len(v)) for k, v in sorted(by_size.items())}
+    info["distance_to_box_at_1280_px"] = dict(
+        Counter(miss_category(t, lookup[t["id"]].get("point")) for t in tasks if t["id"] in lookup)
+    )
     return info
 
 

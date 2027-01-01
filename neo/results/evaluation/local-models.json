@@ -1,0 +1,1265 @@
+{
+  "full_local_attempts": {
+    "owl": {
+      "variant": "gui-owl-1.5-2b-instruct-mlx-q4-1280",
+      "total": 1581,
+      "attempted": 156,
+      "unattempted": 1425,
+      "complete": false,
+      "accuracy_on_attempted": {
+        "correct": 36,
+        "n": 156,
+        "percent": 23.08,
+        "wilson95_percent": [
+          17.16,
+          30.29
+        ]
+      },
+      "responses": {
+        "left_click": 153,
+        "other_action": 3
+      },
+      "timing": {
+        "n": 155,
+        "p50_ms": 8592.75,
+        "p95_ms": 12584.87
+      },
+      "group": {
+        "CAD": {
+          "correct": 2,
+          "n": 30,
+          "percent": 6.67,
+          "wilson95_percent": [
+            1.85,
+            21.32
+          ]
+        },
+        "Creative": {
+          "correct": 8,
+          "n": 44,
+          "percent": 18.18,
+          "wilson95_percent": [
+            9.51,
+            31.96
+          ]
+        },
+        "Dev": {
+          "correct": 3,
+          "n": 16,
+          "percent": 18.75,
+          "wilson95_percent": [
+            6.59,
+            43.01
+          ]
+        },
+        "OS": {
+          "correct": 12,
+          "n": 37,
+          "percent": 32.43,
+          "wilson95_percent": [
+            19.63,
+            48.54
+          ]
+        },
+        "Office": {
+          "correct": 3,
+          "n": 12,
+          "percent": 25.0,
+          "wilson95_percent": [
+            8.89,
+            53.23
+          ]
+        },
+        "Scientific": {
+          "correct": 8,
+          "n": 17,
+          "percent": 47.06,
+          "wilson95_percent": [
+            26.17,
+            69.04
+          ]
+        }
+      },
+      "platform": {
+        "linux": {
+          "correct": 0,
+          "n": 5,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            43.45
+          ]
+        },
+        "macos": {
+          "correct": 15,
+          "n": 51,
+          "percent": 29.41,
+          "wilson95_percent": [
+            18.71,
+            43.0
+          ]
+        },
+        "windows": {
+          "correct": 21,
+          "n": 100,
+          "percent": 21.0,
+          "wilson95_percent": [
+            14.17,
+            29.98
+          ]
+        }
+      },
+      "ui_type": {
+        "icon": {
+          "correct": 7,
+          "n": 61,
+          "percent": 11.48,
+          "wilson95_percent": [
+            5.67,
+            21.84
+          ]
+        },
+        "text": {
+          "correct": 29,
+          "n": 95,
+          "percent": 30.53,
+          "wilson95_percent": [
+            22.17,
+            40.39
+          ]
+        }
+      },
+      "application": {
+        "android_studio": {
+          "correct": 2,
+          "n": 11,
+          "percent": 18.18,
+          "wilson95_percent": [
+            5.14,
+            47.7
+          ]
+        },
+        "autocad": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        },
+        "blender": {
+          "correct": 6,
+          "n": 17,
+          "percent": 35.29,
+          "wilson95_percent": [
+            17.31,
+            58.7
+          ]
+        },
+        "davinci": {
+          "correct": 1,
+          "n": 7,
+          "percent": 14.29,
+          "wilson95_percent": [
+            2.57,
+            51.31
+          ]
+        },
+        "eviews": {
+          "correct": 7,
+          "n": 9,
+          "percent": 77.78,
+          "wilson95_percent": [
+            45.26,
+            93.68
+          ]
+        },
+        "excel": {
+          "correct": 1,
+          "n": 8,
+          "percent": 12.5,
+          "wilson95_percent": [
+            2.24,
+            47.09
+          ]
+        },
+        "fruitloops": {
+          "correct": 1,
+          "n": 13,
+          "percent": 7.69,
+          "wilson95_percent": [
+            1.37,
+            33.31
+          ]
+        },
+        "illustrator": {
+          "correct": 0,
+          "n": 6,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            39.03
+          ]
+        },
+        "inventor": {
+          "correct": 1,
+          "n": 18,
+          "percent": 5.56,
+          "wilson95_percent": [
+            0.99,
+            25.76
+          ]
+        },
+        "linux_common": {
+          "correct": 0,
+          "n": 5,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            43.45
+          ]
+        },
+        "macos_common": {
+          "correct": 7,
+          "n": 13,
+          "percent": 53.85,
+          "wilson95_percent": [
+            29.14,
+            76.79
+          ]
+        },
+        "matlab": {
+          "correct": 1,
+          "n": 4,
+          "percent": 25.0,
+          "wilson95_percent": [
+            4.56,
+            69.94
+          ]
+        },
+        "origin": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "photoshop": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "powerpoint": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "premiere": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "pycharm": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "quartus": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "solidworks": {
+          "correct": 0,
+          "n": 3,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            56.15
+          ]
+        },
+        "stata": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "unreal_engine": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "vivado": {
+          "correct": 1,
+          "n": 2,
+          "percent": 50.0,
+          "wilson95_percent": [
+            9.45,
+            90.55
+          ]
+        },
+        "vmware": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "vscode": {
+          "correct": 1,
+          "n": 2,
+          "percent": 50.0,
+          "wilson95_percent": [
+            9.45,
+            90.55
+          ]
+        },
+        "windows_common": {
+          "correct": 5,
+          "n": 19,
+          "percent": 26.32,
+          "wilson95_percent": [
+            11.81,
+            48.79
+          ]
+        },
+        "word": {
+          "correct": 2,
+          "n": 4,
+          "percent": 50.0,
+          "wilson95_percent": [
+            15.0,
+            85.0
+          ]
+        }
+      },
+      "timing_exclusions": [
+        "inventor_windows_8"
+      ],
+      "clicks": 153,
+      "accuracy_given_point": {
+        "correct": 36,
+        "n": 153,
+        "percent": 23.53,
+        "wilson95_percent": [
+          17.51,
+          30.85
+        ]
+      },
+      "short_side_at_1280_px": {
+        "8-16": {
+          "correct": 23,
+          "n": 88,
+          "percent": 26.14,
+          "wilson95_percent": [
+            18.09,
+            36.18
+          ]
+        },
+        "<=8": {
+          "correct": 2,
+          "n": 39,
+          "percent": 5.13,
+          "wilson95_percent": [
+            1.42,
+            16.89
+          ]
+        },
+        ">16": {
+          "correct": 11,
+          "n": 29,
+          "percent": 37.93,
+          "wilson95_percent": [
+            22.69,
+            56.0
+          ]
+        }
+      },
+      "distance_to_box_at_1280_px": {
+        "hit": 36,
+        ">64": 71,
+        "4-16": 13,
+        "<=4": 9,
+        "16-64": 24,
+        "absent": 3
+      }
+    },
+    "gemma-audio": {
+      "variant": "gemma-4-e2b-it-mlx-q4-audio",
+      "total": 1581,
+      "attempted": 32,
+      "unattempted": 1549,
+      "complete": false,
+      "accuracy_on_attempted": {
+        "correct": 0,
+        "n": 32,
+        "percent": 0.0,
+        "wilson95_percent": [
+          0.0,
+          10.72
+        ]
+      },
+      "responses": {
+        "point": 32
+      },
+      "timing": {
+        "n": 32,
+        "p50_ms": 2326.62,
+        "p95_ms": 2785.3
+      },
+      "group": {
+        "CAD": {
+          "correct": 0,
+          "n": 9,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            29.91
+          ]
+        },
+        "Creative": {
+          "correct": 0,
+          "n": 4,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            48.99
+          ]
+        },
+        "Dev": {
+          "correct": 0,
+          "n": 5,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            43.45
+          ]
+        },
+        "OS": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "Office": {
+          "correct": 0,
+          "n": 5,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            43.45
+          ]
+        },
+        "Scientific": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        }
+      },
+      "platform": {
+        "linux": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "macos": {
+          "correct": 0,
+          "n": 12,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            24.25
+          ]
+        },
+        "windows": {
+          "correct": 0,
+          "n": 20,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            16.11
+          ]
+        }
+      },
+      "ui_type": {
+        "icon": {
+          "correct": 0,
+          "n": 12,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            24.25
+          ]
+        },
+        "text": {
+          "correct": 0,
+          "n": 20,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            16.11
+          ]
+        }
+      },
+      "application": {
+        "android_studio": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "autocad": {
+          "correct": 0,
+          "n": 3,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            56.15
+          ]
+        },
+        "blender": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "davinci": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "eviews": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "excel": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "fruitloops": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "illustrator": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "inventor": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "linux_common": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "macos_common": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "matlab": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "origin": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "photoshop": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "powerpoint": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "premiere": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "pycharm": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "quartus": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "solidworks": {
+          "correct": 0,
+          "n": 3,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            56.15
+          ]
+        },
+        "stata": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "unreal_engine": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "vivado": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "vmware": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "vscode": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "windows_common": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "word": {
+          "correct": 0,
+          "n": 4,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            48.99
+          ]
+        }
+      },
+      "timing_exclusions": [],
+      "clicks": 32,
+      "accuracy_given_point": {
+        "correct": 0,
+        "n": 32,
+        "percent": 0.0,
+        "wilson95_percent": [
+          0.0,
+          10.72
+        ]
+      },
+      "short_side_at_1280_px": {
+        "8-16": {
+          "correct": 0,
+          "n": 18,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            17.59
+          ]
+        },
+        "<=8": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        },
+        ">16": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        }
+      },
+      "distance_to_box_at_1280_px": {
+        ">64": 30,
+        "16-64": 2
+      }
+    },
+    "gemma-text": {
+      "variant": "gemma-4-e2b-it-mlx-q4-text",
+      "total": 1581,
+      "attempted": 32,
+      "unattempted": 1549,
+      "complete": false,
+      "accuracy_on_attempted": {
+        "correct": 0,
+        "n": 32,
+        "percent": 0.0,
+        "wilson95_percent": [
+          0.0,
+          10.72
+        ]
+      },
+      "responses": {
+        "point": 32
+      },
+      "timing": {
+        "n": 32,
+        "p50_ms": 2168.28,
+        "p95_ms": 2374.16
+      },
+      "group": {
+        "CAD": {
+          "correct": 0,
+          "n": 9,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            29.91
+          ]
+        },
+        "Creative": {
+          "correct": 0,
+          "n": 4,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            48.99
+          ]
+        },
+        "Dev": {
+          "correct": 0,
+          "n": 5,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            43.45
+          ]
+        },
+        "OS": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "Office": {
+          "correct": 0,
+          "n": 5,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            43.45
+          ]
+        },
+        "Scientific": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        }
+      },
+      "platform": {
+        "linux": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "macos": {
+          "correct": 0,
+          "n": 12,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            24.25
+          ]
+        },
+        "windows": {
+          "correct": 0,
+          "n": 20,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            16.11
+          ]
+        }
+      },
+      "ui_type": {
+        "icon": {
+          "correct": 0,
+          "n": 12,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            24.25
+          ]
+        },
+        "text": {
+          "correct": 0,
+          "n": 20,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            16.11
+          ]
+        }
+      },
+      "application": {
+        "android_studio": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "autocad": {
+          "correct": 0,
+          "n": 3,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            56.15
+          ]
+        },
+        "blender": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "davinci": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "eviews": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "excel": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "fruitloops": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "illustrator": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "inventor": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "linux_common": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "macos_common": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "matlab": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "origin": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "photoshop": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "powerpoint": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "premiere": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "pycharm": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "quartus": {
+          "correct": 0,
+          "n": 1,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            79.35
+          ]
+        },
+        "solidworks": {
+          "correct": 0,
+          "n": 3,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            56.15
+          ]
+        },
+        "stata": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "unreal_engine": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "vivado": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "vmware": {
+          "correct": 0,
+          "n": 0,
+          "percent": null
+        },
+        "vscode": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "windows_common": {
+          "correct": 0,
+          "n": 2,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            65.76
+          ]
+        },
+        "word": {
+          "correct": 0,
+          "n": 4,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            48.99
+          ]
+        }
+      },
+      "timing_exclusions": [],
+      "clicks": 32,
+      "accuracy_given_point": {
+        "correct": 0,
+        "n": 32,
+        "percent": 0.0,
+        "wilson95_percent": [
+          0.0,
+          10.72
+        ]
+      },
+      "short_side_at_1280_px": {
+        "8-16": {
+          "correct": 0,
+          "n": 18,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            17.59
+          ]
+        },
+        "<=8": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        },
+        ">16": {
+          "correct": 0,
+          "n": 7,
+          "percent": 0.0,
+          "wilson95_percent": [
+            0.0,
+            35.43
+          ]
+        }
+      },
+      "distance_to_box_at_1280_px": {
+        ">64": 32
+      }
+    }
+  },
+  "first_32": {
+    "voice": {
+      "score": {
+        "correct": 5,
+        "n": 32,
+        "percent": 15.62,
+        "wilson95_percent": [
+          6.86,
+          31.75
+        ]
+      },
+      "time": {
+        "n": 32,
+        "p50_ms": 772.3,
+        "p95_ms": 872.7
+      }
+    },
+    "voice-boundary": {
+      "score": {
+        "correct": 9,
+        "n": 32,
+        "percent": 28.12,
+        "wilson95_percent": [
+          15.56,
+          45.37
+        ]
+      },
+      "time": {
+        "n": 32,
+        "p50_ms": 808.2,
+        "p95_ms": 899.95
+      }
+    },
+    "text": {
+      "score": {
+        "correct": 7,
+        "n": 32,
+        "percent": 21.88,
+        "wilson95_percent": [
+          11.02,
+          38.75
+        ]
+      },
+      "time": {
+        "n": 32,
+        "p50_ms": 289.3,
+        "p95_ms": 594.08
+      }
+    },
+    "owl": {
+      "score": {
+        "correct": 7,
+        "n": 32,
+        "percent": 21.88,
+        "wilson95_percent": [
+          11.02,
+          38.75
+        ]
+      },
+      "time": {
+        "n": 32,
+        "p50_ms": 7335.29,
+        "p95_ms": 9797.77
+      }
+    },
+    "gemma-audio": {
+      "score": {
+        "correct": 0,
+        "n": 32,
+        "percent": 0.0,
+        "wilson95_percent": [
+          0.0,
+          10.72
+        ]
+      },
+      "time": {
+        "n": 32,
+        "p50_ms": 2326.62,
+        "p95_ms": 2785.3
+      }
+    },
+    "gemma-text": {
+      "score": {
+        "correct": 0,
+        "n": 32,
+        "percent": 0.0,
+        "wilson95_percent": [
+          0.0,
+          10.72
+        ]
+      },
+      "time": {
+        "n": 32,
+        "p50_ms": 2168.28,
+        "p95_ms": 2374.16
+      }
+    }
+  },
+  "written_matched_to_owl": {
+    "variants": [
+      "neo-text",
+      "gui-owl-1.5-2b-instruct-mlx-q4-1280"
+    ],
+    "paired": 156,
+    "outcomes": {
+      "both": 16,
+      "first_only": 23,
+      "second_only": 20,
+      "neither": 97
+    },
+    "difference_pp": -1.92,
+    "omit_one_application_pp_range": [
+      -3.6,
+      0.0
+    ]
+  }
+}
