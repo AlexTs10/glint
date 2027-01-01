@@ -2,11 +2,28 @@
 
 import argparse
 import json
+from decimal import Decimal
 from pathlib import Path
 from statistics import mean
 
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parent / "results/evaluation"
+PROBES = {
+    "control": "Red then blue",
+    "disfl": "Hesitation",
+    "pause": "Mid-sentence pause",
+    "selfcorr": "Self-correction",
+    "stop": "Stop",
+    "correction": "Replace blue",
+    "append": "Add a step",
+    "undo": "Undo",
+    "switch": "Switch tasks",
+    "insert": "Insert a step",
+    "ask": "Answer and resume",
+    "backchannel": "Acknowledgment",
+    "background": "Background talk",
+    "distractor": "Addressed to Sam",
+}
 
 
 def read(base, stem):
@@ -16,13 +33,25 @@ def read(base, stem):
 def breakdown(trials):
     times = [r["timing_ms"] for r in trials["rows"] if r["timing_ms"]]
     if not times:
-        return None
+        raise ValueError("Missing voice timings")
     parts = ["speech_to_required_packet", "required_packet_to_end_signal", "end_signal_to_click"]
     for row in times:
         if abs(row["speech_to_click"] - sum(row[k] for k in parts)) > 0.1:
             raise ValueError("Opening time components must add up")
+    verdicts = {
+        r["case"]: "Fail" if not r["pass"] else "Help" if r["assisted"] else "Pass" for r in trials["rows"]
+    }
+    if (
+        verdicts.keys() != PROBES.keys()
+        or len(times) != len(trials["rows"])
+        or len(times) != len(PROBES)
+        or sum(x == "Pass" for x in verdicts.values()) != trials["passed_without_reminder"]
+        or sum(x != "Fail" for x in verdicts.values()) != trials["passed"]
+    ):
+        raise ValueError("Incomplete or inconsistent voice trials")
     return {
         "n": len(times),
+        "verdicts": [verdicts[k] for k in PROBES],
         "passed": trials["passed_without_reminder"],
         "with_prompt": trials["passed"],
         "avg": [round(mean(t[k] for t in times), 2) for k in parts],
@@ -87,12 +116,11 @@ def facts(base):
         clicks[label] = counts
     speed = {}
     for name, path in (("Original", "duplex"), ("Repeat", "stock-duplex"), ("Fused audio", "fused-duplex")):
-        if (base / (path + ".json")).exists():
-            times = breakdown(read(base, path))
-            board = read(base, path.replace("duplex", "safety"))["summary"]
-            times["motion"] = board["visual_change_to_correct_click"]
-            times["fast_motion"] = board["reactions_under_200_ms"]
-            speed[name] = times
+        times = breakdown(read(base, path))
+        board = read(base, path.replace("duplex", "safety"))["summary"]
+        times["motion"] = board["visual_change_to_correct_click"]
+        times["fast_motion"] = board["reactions_under_200_ms"]
+        speed[name] = times
     correction = read(base, "interruptions")["all"]
     work = []
     desktop = read(base, "desktop")["statistics"]
@@ -112,11 +140,24 @@ def facts(base):
             variants.append(
                 [mode, edge, item["accuracy_on_attempted"]["correct"], item["timing"]["p50_ms"]]
             )
+    charges = None
+    if (base / "costs.json").is_file():
+        ledger = read(base, "costs")
+        amount = Decimal(ledger["total_usd"])
+        if sum(Decimal(v) for v in ledger["resource_usd"].values()) != amount or amount <= 0:
+            raise ValueError("Unreconciled evaluation bill")
+        charges = {
+            "amount": float(amount),
+            "resources": [[name, float(value)] for name, value in ledger["resource_usd"].items()],
+            "until": ledger["last_hour_end_utc"],
+        }
     return {
+        "bill": charges,
         "clicks": clicks,
         "missed": data["turns"]["started_but_not_ended"],
         "rescued": data["turns"]["recovered_missing_turn"],
         "speed": speed,
+        "probes": list(PROBES.values()),
         "corrections": [correction["superseded_clicks"], correction["corrections"]],
         "work": work,
         "desktop": {

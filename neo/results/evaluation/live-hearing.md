@@ -32,6 +32,29 @@ For the first click the fused version reduced the median by **30.95%** versus th
 
 The end decision still needed the same audio. Some of the improvement came after it, consistent with reduced GPU contention. These are separate medians and do not have to add up to the median total. Single-worker comparisons cannot isolate contention from hardware or scheduler variation.
 
+## Which commands worked repeatedly?
+
+Of the 14 spoken scenarios, five succeeded in all three runs when reminders were allowed. Only **two** succeeded unaided every time, the deliberate mid-sentence pause and the request to append another click. The two stock runs each passed eight with reminders, but only six of their successes overlapped. Performance on a single short demo can hide this variation.
+
+| Generated scenario | Original | Stock repeat | Fused hearing |
+| --- | --- | --- | --- |
+| Red then blue | Reminder | Pass | Pass |
+| Hesitation | Fail | Pass | Reminder |
+| Mid-sentence pause | Pass | Pass | Pass |
+| Self-correction in first request | Pass | Pass | Reminder |
+| Stop before blue | Pass | Fail | Fail |
+| Replace blue with green | Fail | Fail | Fail |
+| Add yellow at the end | Pass | Pass | Pass |
+| Undo red | Fail | Fail | Fail |
+| Switch tasks | Fail | Pass | Fail |
+| Insert green before blue | Fail | Fail | Fail |
+| Answer and resume | Pass | Pass | Fail |
+| Acknowledgment | Pass | Pass | Reminder |
+| Background conversation | Pass | Fail | Pass |
+| Request addressed to Sam | Fail | Fail | Fail |
+
+Pass means the exact sequence succeeded unaided. Reminder means success after a prompt to continue. Four scenarios failed across every run. The same recordings and layouts were reused and one run changed the hearing implementation. These counts describe the tests and do not estimate the success probability of a new instruction.
+
 ## Speed can advance the wrong click too
 
 - **Stop.** The original respected a spoken stop. In the stock repeat the pending blue click arrived 528 ms after the stop began and cancellation arrived at 731 ms. Fused hearing cut those times to 456 and 491 ms. A late cancellation cannot retract a click that already landed.

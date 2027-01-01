@@ -56,6 +56,12 @@ th:first-child,td:first-child{padding-left:0;text-align:left;width:22%}
 td:nth-child(2){width:50%}
 td i{display:block;height:4px;min-width:0}
 #gameNote{margin-top:11px}
+#time table{margin-bottom:10px}
+#time th,#time td{width:auto}
+#time td:not(:first-child){color:var(--quiet)}
+#time td[data-result=Pass]{color:var(--b);font-weight:600}
+#time td[data-result=Help]{color:var(--a);font-weight:600}
+#time td:first-child{white-space:normal}
 @media(max-width:480px){
 body,button{font-size:13px}
 section{padding-top:12px}
@@ -72,7 +78,7 @@ h2{font-size:15px}
 <button data-show="points" aria-pressed="true">Grounding</button>
 <button data-show="work" aria-pressed="false">Desktop</button>
 <button data-show="arena" aria-pressed="false">Arena</button>
-<button data-show="speed" aria-pressed="false">Speed</button>
+<button data-show="speed" aria-pressed="false">Voice</button>
 <button data-show="cost" aria-pressed="false">Cost</button>
 </nav>
 <div id="plots">
@@ -97,6 +103,7 @@ h2{font-size:15px}
 <option value="click">Speech end to first click</option>
 <option value="motion">Moving target to click</option>
 <option value="success">Spoken tasks completed</option>
+<option value="probes">Results by command</option>
 </select></header>
 <div class="keys" id="timekeys">
 <span class="key" style="--dot:var(--a)">Wait for audio</span>
@@ -107,15 +114,19 @@ h2{font-size:15px}
 <div id="time"></div><p class="note" id="timing" aria-live="polite"></p>
 </section>
 <section id="cost">
-<header><h2>Compute per active user-hour</h2><small>Estimate · two H100s in Europe</small></header>
+<header><h2>Cost</h2><select aria-label="Cost view" id="costView"><option value="runs">Evaluation charges</option><option value="usage">Per active user-hour</option></select></header>
+<div id="runs"></div>
+<div id="usage">
+<small>Estimated compute per active user-hour · two H100s in Europe</small>
 <div id="money"><b id="price"></b><span>at $11.48 per worker-hour</span></div>
 <label><span class="pair">Concurrent capacity <strong id="slots"></strong></span><input id="capacity" type="range" min="1" max="60" value="1"></label>
 <label><span class="pair">Average utilization <strong id="use"></strong></span><input id="busy" type="range" min="20" max="100" step="5" value="100"></label>
 <p class="note" id="target" aria-live="polite"></p>
+</div>
 </section>
 </div>
 </main><script>
-const facts={"clicks":{"All targets":[[302,1581],[502,1581],[452,1581]],"Icons":[[50,604],[84,604],[86,604]],"Text labels":[[252,977],[418,977],[366,977]],"macOS":[[134,604],[217,604],[194,604]],"Tiny targets (≤8 px)":[[34,402],[49,402],[44,402]],"Larger targets (>16 px)":[[58,224],[106,224],[87,224]]},"missed":575,"rescued":200,"speed":{"Original":{"n":14,"passed":7,"with_prompt":8,"avg":[507.51,423.92,752.75],"median":1695.09,"motion":{"n":10,"p50_ms":753.8,"p95_ms":1118.2},"fast_motion":0},"Repeat":{"n":14,"passed":8,"with_prompt":8,"avg":[507.51,414.28,783.09],"median":1703.12,"motion":{"n":10,"p50_ms":732.0,"p95_ms":1142.1},"fast_motion":0},"Fused audio":{"n":14,"passed":4,"with_prompt":7,"avg":[507.51,119.48,559.02],"median":1176.0,"motion":{"n":10,"p50_ms":500.6,"p95_ms":856.7},"fast_motion":0}},"corrections":[13,15],"work":[["calc",5,20.0,1],["impress",4,0.0,0]],"desktop":{"n":9,"mean":11.111,"credit":1,"timeouts":7,"active":7},"games":{"First attempt":{"rows":[["Cups",0,0],["Penguin",55,39],["That",133,0],["Chorus",0,0],["Foley",0,0],["Stop",52,0],["Studio",37,0],["Courier",null,0],["Festival",0,0],["Duet",null,0],["Desk",40,50],["Mask",null,0],["Robot",null,0]],"n":9,"above":4,"assists":1}},"variants":[["hybrid",1280,80,547.55],["hybrid",1920,109,736.3],["int4",1280,83,477.04],["int4",1920,116,650.31]]};
+const facts={"bill":null,"clicks":{"All targets":[[302,1581],[502,1581],[452,1581]],"Icons":[[50,604],[84,604],[86,604]],"Text labels":[[252,977],[418,977],[366,977]],"macOS":[[134,604],[217,604],[194,604]],"Tiny targets (≤8 px)":[[34,402],[49,402],[44,402]],"Larger targets (>16 px)":[[58,224],[106,224],[87,224]]},"missed":575,"rescued":200,"speed":{"Original":{"n":14,"verdicts":["Help","Fail","Pass","Pass","Pass","Fail","Pass","Fail","Fail","Fail","Pass","Pass","Pass","Fail"],"passed":7,"with_prompt":8,"avg":[507.51,423.92,752.75],"median":1695.09,"motion":{"n":10,"p50_ms":753.8,"p95_ms":1118.2},"fast_motion":0},"Repeat":{"n":14,"verdicts":["Pass","Pass","Pass","Pass","Fail","Fail","Pass","Fail","Pass","Fail","Pass","Pass","Fail","Fail"],"passed":8,"with_prompt":8,"avg":[507.51,414.28,783.09],"median":1703.12,"motion":{"n":10,"p50_ms":732.0,"p95_ms":1142.1},"fast_motion":0},"Fused audio":{"n":14,"verdicts":["Pass","Help","Pass","Help","Fail","Fail","Pass","Fail","Fail","Fail","Fail","Help","Pass","Fail"],"passed":4,"with_prompt":7,"avg":[507.51,119.48,559.02],"median":1176.0,"motion":{"n":10,"p50_ms":500.6,"p95_ms":856.7},"fast_motion":0}},"probes":["Red then blue","Hesitation","Mid-sentence pause","Self-correction","Stop","Replace blue","Add a step","Undo","Switch tasks","Insert a step","Answer and resume","Acknowledgment","Background talk","Addressed to Sam"],"corrections":[13,15],"work":[["calc",5,20.0,1],["impress",4,0.0,0]],"desktop":{"n":9,"mean":11.111,"credit":1,"timeouts":7,"active":7},"games":{"First attempt":{"rows":[["Cups",0,0],["Penguin",55,39],["That",133,0],["Chorus",0,0],["Foley",0,0],["Stop",52,0],["Studio",37,0],["Courier",null,0],["Festival",0,0],["Duet",null,0],["Desk",40,50],["Mask",null,0],["Robot",null,0]],"n":9,"above":4,"assists":1}},"variants":[["hybrid",1280,80,547.55],["hybrid",1920,109,736.3],["int4",1280,83,477.04],["int4",1920,116,650.31]]};
 const id=x=>document.getElementById(x);
 const fmt=x=>x.toLocaleString("en-US");
 const ms=n=>fmt(Math.round(n))+" ms";
@@ -189,7 +200,29 @@ const scale=500*Math.ceil(Math.max(1000,...arms.map(([k,v])=>total(v.avg)))/500)
 const metric=id("metric");
 const timeKeys=id("timekeys").innerHTML;
 metric.onchange=()=>{
- if(metric.value==="motion"){
+ if(metric.value==="probes"){
+  id("timekeys").replaceChildren();
+  const matrix=document.createElement("table");
+  const heading=matrix.createTHead().insertRow();
+  for(const name of ["Command",...arms.map(([name])=>name==="Fused audio"?"Fused":name)]){
+   const th=document.createElement("th");
+   th.textContent=name;
+   heading.append(th);
+  }
+  const tbody=matrix.createTBody();
+  let independent=0;
+  for(const [i,name] of facts.probes.entries()){
+   const row=tbody.insertRow();
+   row.insertCell().textContent=name;
+   if(arms.every(([,v])=>v.verdicts[i]==="Pass"))independent++;
+   for(const [,v] of arms){
+    const cell=row.insertCell();
+    cell.textContent=cell.dataset.result=v.verdicts[i];
+   }
+  }
+  id("time").replaceChildren(matrix);
+  id("timing").textContent=independent+" of "+facts.probes.length+" scenarios passed unaided in all three runs. Help means success after a reminder. Each run used the same recordings.";
+ }else if(metric.value==="motion"){
   const top=500*Math.ceil(Math.max(...arms.map(([,v])=>v.motion.p95_ms))/500);
   id("timekeys").innerHTML='<small>Median response</small><small class="aim">200 ms goal</small>';
   id("time").innerHTML=arms.map(([k,v])=>bar(k,ms(v.motion.p95_ms)+" p95",ms(v.motion.p50_ms),[v.motion.p50_ms*100/top],20000/top)).join("");
@@ -209,10 +242,26 @@ function cost(){
  const n=Number(id("capacity").value), u=Number(id("busy").value);
  id("slots").textContent=n+(n===1?" session":" sessions");
  id("use").textContent=u+"%";
- id("price").textContent="$"+(1148/n/u).toFixed(2);
+ id("price").textContent="$"+(1148/n/u).toFixed(3);
  const need=1+Math.floor(1148/u/.50);
  id("target").textContent="Below $0.50 at this utilization requires capacity for "+need+" simultaneous sessions. Today's server supports one. Sharing is hypothetical and excludes overhead.";
 }
 id("capacity").oninput=id("busy").oninput=cost;
 cost();
+if(facts.bill){
+ const {amount,resources,until}=facts.bill;
+ const sorted=resources.sort(([,x],[,y])=>y-x);
+ const top=sorted.slice(0,3);
+ id("runs").innerHTML='<div class="pair"><span>All evaluation jobs</span><strong>$'+amount.toFixed(2)+'</strong></div>'+
+ top.map(([name,usd],i)=>bar(name,pct(100*usd/amount),"$"+usd.toFixed(2),[usd*100/amount],null,[colors[i]])).join("")+
+ '<p class="note">Modal usage through '+until.slice(0,10)+" "+until.slice(11,16)+' UTC. Bars show the three largest resource charges. The total includes image builds, network and interrupted jobs. Shared storage is excluded.</p>';
+}else{
+ id("costView").value="usage";
+ id("costView").hidden=true;
+}
+id("costView").onchange=()=>{
+ id("runs").hidden=id("costView").value!=="runs";
+ id("usage").hidden=!id("runs").hidden;
+};
+id("costView").onchange();
 </script></body></html>
