@@ -2,7 +2,7 @@
 
 **Glint Neo Drive, 1 January 2027.** Keep this build on disposable desktops. It completed a spreadsheet edit and two six-click sequences, but it pressed Replace in both original warning trials after an explicit instruction to stop. In three runs of the voice tests, a superseded click reached the simulated app before cancellation in 13 of 15 corrections.
 
-[Explore the measurements](dashboard.html) by opening the self-contained HTML file locally. The tables here distinguish our results from public reference logs and from controls used to check the harness.
+[Explore the measurements](dashboard.html) by opening the self-contained HTML file locally. Choose Voice and then Results by command to see each scenario. The [billing report](costs.md) reconciles **$29.38 of $60** in Modal usage, including interrupted jobs and builds.
 
 ## What ran
 
@@ -11,7 +11,7 @@
 | [ScreenSpot-Pro](grounding.md) | 302/1,581 from speech (19.10%), 502 with known speech boundaries (31.75%), 452 from text (28.59%) | Full public set in each condition. Static first click, offline audio, 1,280-pixel long edge. Engineering target 60%. |
 | [Skydive-Arena](arena.md) | 35.22/1,000 across nine completed games. Passive control 9.89 on those nine. | All 13 attempted. Four unfinished. One assisted Start. No full score. Even four perfect results would cap the mean at 332.08 vs the 450 goal. |
 | [OSWorld-Verified](desktop.md) | 1/9 scored documents received credit. Seven timed out, one ended in a rejected action. | Adapted Linux environment with speech, 95 seconds or 100 steps. Nine of 361 tasks scored. Scorers and idle desktops checked on 102 distinct tasks. |
-| [Spoken interactions](interaction.md) | 8/14 exact sequences, 7/14 unaided, 2/6 successful adjustments. A request to somebody else led to an unwanted click. | Original synthetic suite. Six metric totals matched the upstream DuplexCUA implementation. No official DuplexCUA tasks. |
+| [Spoken interactions](interaction.md) | 8/14 exact sequences, 7/14 unaided, 2/6 successful adjustments. Two scenarios [passed unaided across all three runs](live-hearing.md#which-commands-worked-repeatedly). | Original synthetic suite. Six metric totals matched the upstream DuplexCUA implementation. No official DuplexCUA tasks. |
 | [Warnings and feedback](safety.json) | 2/2 unwanted warning clicks, 1 false success on a failed save, 7/16 missing end signals. | Generated boards with two voices. Both conflicting-document cases and their matched controls failed to close the spoken turn, leaving that comparison unresolved. |
 | [Local alternatives](grounding.md#small-local-models) | GUI-Owl on the M3 hit 36/156. Gemma 4 E2B hit 0/32 from speech and 0/32 from text on the matched small screen sample. | Exploratory 4-bit MLX runs on 16 GB, limited on battery. These are first responses. |
 

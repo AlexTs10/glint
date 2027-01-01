@@ -1,0 +1,186 @@
+{
+  "scope": "Modal hourly evaluation and image build charges. Shared volumes and personal apps excluded.",
+  "last_hour_end_utc": "2027-01-01T04:00:00",
+  "total_usd": "29.38050284",
+  "resource_usd": {
+    "CPU": "1.22940372",
+    "H100": "25.10088707",
+    "Memory": "3.05001998",
+    "Network Egress": "0.00019207"
+  },
+  "hour_utc_usd": {
+    "2027-01-01T01:00:00": "3.61940239",
+    "2027-01-01T02:00:00": "21.51397458",
+    "2027-01-01T03:00:00": "4.24712587"
+  },
+  "auxiliary_usd": {
+    "builds": "0.00444647",
+    "unmatched_evaluation_charges": "0.00225584"
+  },
+  "jobs": [
+    {
+      "suites": [
+        "duplex",
+        "safety",
+        "operator",
+        "office"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "stock",
+      "client_call_s": null,
+      "client_returncode": null,
+      "usd": "14.05295897"
+    },
+    {
+      "suites": [
+        "voice",
+        "text",
+        "endpoints"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "stock",
+      "client_call_s": 2235.7,
+      "client_returncode": 0,
+      "usd": "6.19343358"
+    },
+    {
+      "suites": [
+        "paired"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "stock",
+      "client_call_s": 833.0,
+      "client_returncode": 0,
+      "usd": "2.30356125"
+    },
+    {
+      "suites": [
+        "paired"
+      ],
+      "gpu_count": 2,
+      "quantization": "int4",
+      "hearing": "stock",
+      "client_call_s": 743.0,
+      "client_returncode": 0,
+      "usd": "2.06044952"
+    },
+    {
+      "suites": [
+        "duplex",
+        "safety"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "stock",
+      "client_call_s": 570.2,
+      "client_returncode": 0,
+      "usd": "1.57724699"
+    },
+    {
+      "suites": [
+        "duplex",
+        "safety"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "fused",
+      "client_call_s": 537.6,
+      "client_returncode": 0,
+      "usd": "1.48751190"
+    },
+    {
+      "suites": [
+        "duplex",
+        "safety",
+        "arena",
+        "office"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "stock",
+      "client_call_s": null,
+      "client_returncode": null,
+      "usd": "0.98530648"
+    },
+    {
+      "suites": [
+        "operator"
+      ],
+      "gpu_count": 2,
+      "quantization": "hybrid",
+      "hearing": "stock",
+      "client_call_s": null,
+      "client_returncode": null,
+      "usd": "0.54912088"
+    },
+    {
+      "suites": [
+        "idle"
+      ],
+      "gpu_count": 0,
+      "quantization": null,
+      "hearing": null,
+      "client_call_s": null,
+      "client_returncode": null,
+      "usd": "0.13848248"
+    },
+    {
+      "suites": [
+        "office-controls"
+      ],
+      "gpu_count": 0,
+      "quantization": null,
+      "hearing": null,
+      "client_call_s": 305.7,
+      "client_returncode": 0,
+      "usd": "0.01199262"
+    },
+    {
+      "suites": [
+        "extra-controls"
+      ],
+      "gpu_count": 0,
+      "quantization": null,
+      "hearing": null,
+      "client_call_s": 218.4,
+      "client_returncode": 0,
+      "usd": "0.00860772"
+    },
+    {
+      "suites": [
+        "apps-controls"
+      ],
+      "gpu_count": 0,
+      "quantization": null,
+      "hearing": null,
+      "client_call_s": 98.9,
+      "client_returncode": 0,
+      "usd": "0.00382656"
+    },
+    {
+      "suites": [
+        "preflight"
+      ],
+      "gpu_count": 0,
+      "quantization": null,
+      "hearing": null,
+      "client_call_s": 23.8,
+      "client_returncode": 0,
+      "usd": "0.00083377"
+    },
+    {
+      "suites": [
+        "apps-smoke"
+      ],
+      "gpu_count": 0,
+      "quantization": null,
+      "hearing": null,
+      "client_call_s": 13.0,
+      "client_returncode": 0,
+      "usd": "0.00046781"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import csv
 import json
 from collections import defaultdict
+from decimal import Decimal
 from statistics import median
 
 import pytest
@@ -15,8 +16,25 @@ def test_embedded_data_follow_measured_counts_and_speeds():
     assert facts["clicks"]["All targets"] == [[302, 1581], [502, 1581], [452, 1581]]
     assert facts["speed"]["Original"]["n"] == 14 and facts["rescued"] == 200
     assert facts["corrections"] == [13, 15]
+    outcomes = list(zip(*(arm["verdicts"] for arm in facts["speed"].values()), strict=True))
+    assert len(outcomes) == 14
+    assert sum(set(row) == {"Pass"} for row in outcomes) == 2
+    assert sum(set(row) == {"Fail"} for row in outcomes) == 4
+    assert facts["replay"] == [12, 24, 6, 24]
     assert (RESULTS / "dashboard.html").read_text() == html
     assert "__FACTS__" not in html and "https://" not in html
+
+
+def test_published_charges_reconcile_by_resource_hour_and_job():
+    ledger = read(RESULTS, "costs")
+    total = Decimal(ledger["total_usd"])
+    assert sum(map(Decimal, ledger["hour_utc_usd"].values())) == total
+    assert sum(map(Decimal, ledger["resource_usd"].values())) == total
+    assert (
+        sum(Decimal(r["usd"]) for r in ledger["jobs"]) + sum(map(Decimal, ledger["auxiliary_usd"].values()))
+        == total
+    )
+    assert all(Decimal(r["usd"]) > 0 for r in ledger["jobs"] if r["gpu_count"])
 
 
 @pytest.mark.parametrize(("study", "size"), [("screenspot", 1581), ("precision", 256)])
