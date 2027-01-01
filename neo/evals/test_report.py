@@ -90,3 +90,22 @@ def test_office_reports_failures_separately_and_keeps_fractional_reward():
     data["results"].append(data["results"][0])
     with pytest.raises(ValueError):
         office(data)
+
+
+def test_office_timing_counts_applied_inputs_only():
+    raw = {"id": "a", "domain": "calc", "posted": 2, "reward": 1, "duration_s": 2.3, "stop": "done"}
+    raw["events"] = [
+        {"type": "action", "ms": 100, "applied_ms": 180, "status": "posted", "text": "exclude"},
+        {"type": "cancel", "ms": 200},
+        {"type": "action", "ms": 315, "applied_ms": 380, "status": "posted"},
+        {"type": "action", "ms": 390, "status": "failed"},
+    ]
+    result = office({"results": [raw]})["rows"][0]
+    assert "exclude" not in repr(result)
+    assert result["timing"]["application_ms"]["p50"] == 72.5
+    assert result["timing"]["rate_after_first_hz"] == 5
+    assert result["timing"]["after_last_input_s"] == 1.92
+    assert result["timing"]["cancel_count"] == 1
+    raw["posted"] = 3
+    with pytest.raises(ValueError, match="Posted action"):
+        office({"results": [raw]})

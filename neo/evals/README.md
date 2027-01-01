@@ -100,3 +100,19 @@ python -m evals.cloud --workspace "$WORKSPACE" --gpu --exact-h100 \
 ```
 
 Inspect `apps-controls.json`, `apps-smoke.json` and any blocked postconditions before reporting. A blocked GIMP exit can still be scored on a saved setting if the original task only checks that setting. The dock configuration needs a successful exit and a saved session. A VLC task requiring a restart needs the application to reopen.
+
+## Reconcile the desktop results and costs
+
+The following steps run locally. The desktop summary needs the pinned public logs. The last two commands read a billing export and the public aggregates respectively. Neither starts a worker.
+
+```sh
+python -m evals.report "$APPS_SAVE" --out results/evaluation --suites apps-controls
+python -m evals.report "$APPS_RUN" --out results/evaluation --suites apps
+python -m evals.osworld.summary --suites office extra apps
+python -m evals.costs
+python -m evals.dashboard
+```
+
+The summary checks task identity against each no-input control and keeps unscored tasks separate. It looks up published results on exactly the same IDs. Those results used different budgets and software. Input rate measures the intervals between completed input applications within each task. A single input supplies no interval. The whole-session rate also counts time spent waiting for input. A negative first-action time identifies an action before the final speech sample.
+
+For cost accounting, save one hourly Modal JSON billing export for the experiment window with resource detail in the ignored file `artifacts/evaluation/billing.json`. Include only `glint-neo-evaluation` and `glint-neo-eval-image` in the main environment. Restrict the export to the relevant dates and check that other experiments did not reuse those names. The report matches local run IDs, separates builds and unmatched charges, and omits account and job identifiers. Inspect the final billed hour and active workers before treating this as a total. A missing client return code can indicate a disconnected runner. The provider may still bill its remote work. Shared storage and non-evaluation applications fall outside this export.

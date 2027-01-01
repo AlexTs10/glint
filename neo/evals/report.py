@@ -1,6 +1,7 @@
 """Build shareable measurement tables from the isolated runner. Never publish raw logs."""
 
 import argparse
+import itertools
 import json
 import math
 from collections import Counter
@@ -140,6 +141,28 @@ def safety(data):
     return {"source": "Glint synthetic board", "official": False, "summary": summary, "rows": rows}
 
 
+def posted_timing(raw):
+    """Keep actuator timing separate from model output. Never include typed content."""
+    events = [e for e in raw["events"] if e.get("status") == "posted"]
+    if len(events) != raw["posted"] or any(e["type"] != "action" for e in events):
+        raise ValueError("Posted action count disagrees with trace")
+    apply = [e["applied_ms"] - e["ms"] for e in events]
+    gaps = [b["applied_ms"] - a["applied_ms"] for a, b in itertools.pairwise(events)]
+    if any(t < 0 for t in apply) or any(t <= 0 for t in gaps):
+        raise ValueError("Invalid input timing")
+    tail = raw["duration_s"] - events[-1]["applied_ms"] / 1000 if events else None
+    if tail is not None and tail < -0.001:
+        raise ValueError("An input ran past the measured task")
+    return {
+        "after_last_input_s": round(max(0, tail), 3) if events else None,
+        "cancel_count": sum(e["type"] == "cancel" for e in raw["events"]),
+        "application_ms": dist(apply),
+        "posted_gap_ms": dist(gaps),
+        "span_ms": round(sum(gaps), 1),
+        "rate_after_first_hz": round(1000 * len(gaps) / sum(gaps), 4) if gaps else None,
+    }
+
+
 def office(data):
     if data.get("benchmark") in {"office_unchanged_files_after_save", "apps_no_input"}:
         raise ValueError("A scorer control cannot be used as a model result")
@@ -164,6 +187,9 @@ def office(data):
         "reward",
     )
     rows = [{k: r[k] for k in fields if k in r} for r in data["results"]]
+    for row, raw in zip(rows, data["results"], strict=True):
+        if "reward" in row and "events" in raw:
+            row["timing"] = posted_timing(raw)
     if len({r["id"] for r in rows}) != len(rows):
         raise ValueError("Repeated Office task")
     scored = [r for r in rows if "reward" in r]

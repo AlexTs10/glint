@@ -102,6 +102,15 @@ def summary(loaded, ref):
         first = [r["first_action_after_speech_ms"] for r in posted]
         if any(t is None for t in first):
             raise ValueError("Missing time for a posted input")
+        # A single action supplies no rate and contributes no interval.
+        series = [r for r in posted if r["posted"] >= 2 and "timing" in r]
+        intervals = sum(r["posted"] - 1 for r in series)
+        observation_ms = sum(r["timing"]["span_ms"] for r in series)
+        rates = [r["timing"]["rate_after_first_hz"] for r in series]
+        median_apply = [r["timing"]["application_ms"]["p50"] for r in posted if "timing" in r]
+        captures = [r.get("xvfb_capture_and_jpeg_median_ms") for r in rows]
+        timed_out = [r for r in rows if r["stop"] == "timeout"]
+        tails = [r["timing"]["after_last_input_s"] for r in timed_out if r["posted"] and "timing" in r]
         return {
             "n": len(rows),
             "first_turn_observation": summarize(rows),
@@ -115,9 +124,25 @@ def summary(loaded, ref):
             "done": len(done),
             "done_zero_credit": sum(r["reward"] == 0 for r in done),
             "end_states": dict(Counter(r["stop"] for r in rows)),
+            "timeout_without_input": sum(not r["posted"] for r in timed_out),
+            "timeout_posted_in_final_2s": sum(t <= 2 for t in tails),
+            "timeout_last_input_to_cutoff_s": dist(tails),
+            "posted_inputs": sum(r["posted"] for r in rows),
+            "session_rate_hz": round(
+                sum(r["posted"] for r in rows) / sum(r["duration_s"] for r in rows), 4
+            ),
             "under_300_ms_after_speech": sum(0 <= t < 300 for t in first),
             "before_speech_end": sum(t < 0 for t in first),
             "first_input_ms": dist(first),
+            "first_applied_ms": dist([r.get("first_applied_after_speech_ms") for r in posted]),
+            "task_median_apply_ms": dist(median_apply),
+            "task_median_xvfb_capture_and_jpeg_ms": dist(captures),
+            "task_rates_after_first_hz": dist(rates),
+            "tasks_at_least_5_hz": sum(t >= 5 for t in rates),
+            "input_intervals": intervals,
+            "pooled_rate_after_first_hz": round(1000 * intervals / observation_ms, 4)
+            if observation_ms
+            else None,
             "duration_s": dist([r["duration_s"] for r in rows]),
             "posted_actions": dist([r["posted"] for r in rows]),
             "author_same_ids": {
