@@ -74,7 +74,28 @@ async def frame(ws, seq=1, after=0):
 
 async def samples(ws, number, first=1):
     for seq in range(first, first + number):
-        await ws.send_bytes(HEADER.pack(b"A", seq) + bytes([seq]) * (STRIDE * 2))
+        await ws.send_bytes(HEADER.pack(b"A", seq) + bytes([seq % 256]) * (STRIDE * 2))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overrun", ["hold", "background"])
+async def test_missed_end_of_speech_does_not_disconnect_or_execute_a_fragment(overrun):
+    labels = ["hold"] + [overrun] * 256 + ["hold", "end", "background", "hold", "end"]
+    # A model-labelled background at the limit is already a fresh boundary.
+    if overrun == "background":
+        labels[257:259] = ["background", "background"]
+    engine = Fake(labels)
+    async with server(engine) as (client, url), client.ws_connect(url) as ws:
+        await until(ws, "ready")
+        await frame(ws)
+        await samples(ws, 1)
+        for index in range(1, len(labels) + 1):
+            await samples(ws, 1, index + 1)
+            assert (await until(ws, "signal"))["index"] == index
+        await until(ws, "action")
+        assert len(engine.calls) == 1
+        assert engine.calls[0][1].voice[-2:] == (261, 262)
+        assert min(engine.calls[0][1].voice) >= 258
 
 
 @pytest.mark.asyncio

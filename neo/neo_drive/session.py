@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import struct
 from collections import deque
 from dataclasses import dataclass, replace
@@ -12,6 +13,8 @@ from .protocol import LOOKAHEAD, STRIDE, VERSION, Frame, Invalid, unpack
 
 # Each frame identifies the exact action whose result was captured, or zero initially.
 AFTER = struct.Struct("!Q")
+MAX_TURN_BLOCKS = 256
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -106,6 +109,7 @@ class Session:
 
     async def hearing(self):
         index = 0
+        discarding = False
         while True:
             # Drain only bytes that have already arrived. Never wait to fill a batch.
             blocks = [await self.blocks.get()]
@@ -119,7 +123,7 @@ class Session:
                     signal = replace(signal, probabilities=signal.busy_probabilities)
                 label = signal.label
                 index += 1
-                if label == "interrupt" and not self.interrupted:
+                if label == "interrupt" and not self.interrupted and not discarding:
                     self.interrupted = True
                     await self.cancel()
                 await self.send(
@@ -130,6 +134,10 @@ class Session:
                     end=signal.end_probability,
                     speaker=signal.speaker_probability,
                 )
+                if discarding:
+                    # Do not let the tail of an overlong command execute on its own.
+                    discarding = label not in ("background", "end")
+                    continue
                 if not self.voice:
                     if label in ("background", "end"):
                         # An isolated EOT is not an utterance, even if repeated indefinitely.
@@ -139,8 +147,15 @@ class Session:
                     self.pre.clear()
                 self.voice.append(signal.features)
                 self.work.set()
-                if len(self.voice) > 256:
-                    raise Invalid("Model failed to end a turn within the audio context")
+                if len(self.voice) > MAX_TURN_BLOCKS:
+                    # A missed end-of-turn is a model outcome, not a corrupt media stream.
+                    logger.warning("Dropped unfinished turn at audio context limit (block %d)", index)
+                    self.voice.clear()
+                    self.pre.clear()
+                    self.interrupted = False
+                    discarding = label not in ("background", "end")
+                    await self.cancel()
+                    continue
                 if label != "end":
                     continue
                 if self.pending or self.request or (self.decoding and not self.interrupted):

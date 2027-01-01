@@ -34,7 +34,9 @@ def application(engine_factory, metadata):
                 async with asyncio.timeout(1800):
                     await Session(ws, engine_factory()).run()
             except (Invalid, ValueError, asyncio.QueueFull, TimeoutError, ConnectionError) as exc:
-                logger.warning("Drive ended (%s)", type(exc).__name__)
+                # Only protocol.Invalid carries fixed, content-free reason strings.
+                reason = str(exc) if isinstance(exc, Invalid) else type(exc).__name__
+                logger.warning("Drive ended (%s)", reason)
                 await ws.close(code=1008, message=b"Stream ended or invalid media")
             except Exception:
                 logger.exception("Drive worker failed")
