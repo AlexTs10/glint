@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from neo_drive.protocol import LOOKAHEAD, RATE, STRIDE
+from neo_drive.protocol import LOOKAHEAD, POINTER, RATE, STRIDE
 
 from .duplex.drive import PACKET_MS
 from .duplex.fixtures import KINDS, effect
@@ -141,6 +141,36 @@ def safety(data):
     return {"source": "Glint synthetic board", "official": False, "summary": summary, "rows": rows}
 
 
+def repeated_inputs(events):
+    """Describe the final repeated action types. An identical type can have different arguments."""
+    kinds = [e.get("action") for e in events]
+    allowed = POINTER | {"type", "key", "hold_key", "key_down", "key_up"}
+    if not kinds or not set(kinds) <= allowed:
+        return {}
+    count, pattern = 0, []
+    for size in (1, 2, 3):
+        unit = kinds[-size:]
+        for n in range(2, len(kinds) // size + 1):
+            if kinds[-size * n : -size * (n - 1)] != unit:
+                break
+            if size * n > count:
+                count, pattern = size * n, unit
+    result = {
+        "trailing_pattern": pattern,
+        "posts_in_pattern": count,
+        "first_to_last_post_s": (
+            round((events[-1]["applied_ms"] - events[-count]["applied_ms"]) / 1000, 3) if count else 0
+        ),
+    }
+    for key in ("same_input", "unchanged_capture"):
+        observed = [e[key] for e in events if key in e]
+        if observed:
+            if not all(type(v) is bool for v in observed):
+                raise ValueError("Expected boolean action comparisons")
+            result[key] = {"true": sum(observed), "measured": len(observed)}
+    return result
+
+
 def posted_timing(raw):
     """Keep actuator timing separate from model output. Never include typed content."""
     events = [e for e in raw["events"] if e.get("status") == "posted"]
@@ -160,6 +190,7 @@ def posted_timing(raw):
         "posted_gap_ms": dist(gaps),
         "span_ms": round(sum(gaps), 1),
         "rate_after_first_hz": round(1000 * len(gaps) / sum(gaps), 4) if gaps else None,
+        "repetition": repeated_inputs(events),
     }
 
 

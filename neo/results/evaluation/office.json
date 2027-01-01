@@ -131,7 +131,14 @@
           "max": 5520.0
         },
         "span_ms": 83791.2,
-        "rate_after_first_hz": 0.7877
+        "rate_after_first_hz": 0.7877,
+        "repetition": {
+          "trailing_pattern": [
+            "left_click"
+          ],
+          "posts_in_pattern": 61,
+          "first_to_last_post_s": 77.331
+        }
       }
     },
     {
@@ -174,7 +181,14 @@
           "max": 5872.2
         },
         "span_ms": 81720.7,
-        "rate_after_first_hz": 0.7709
+        "rate_after_first_hz": 0.7709,
+        "repetition": {
+          "trailing_pattern": [
+            "key"
+          ],
+          "posts_in_pattern": 56,
+          "first_to_last_post_s": 73.011
+        }
       }
     },
     {
@@ -216,7 +230,12 @@
           "max": 5634.7
         },
         "span_ms": 79695.5,
-        "rate_after_first_hz": 0.7529
+        "rate_after_first_hz": 0.7529,
+        "repetition": {
+          "trailing_pattern": [],
+          "posts_in_pattern": 0,
+          "first_to_last_post_s": 0
+        }
       }
     },
     {
@@ -258,7 +277,14 @@
           "max": 5898.9
         },
         "span_ms": 89328.2,
-        "rate_after_first_hz": 0.7724
+        "rate_after_first_hz": 0.7724,
+        "repetition": {
+          "trailing_pattern": [
+            "key"
+          ],
+          "posts_in_pattern": 67,
+          "first_to_last_post_s": 86.195
+        }
       }
     },
     {
@@ -301,7 +327,14 @@
           "max": 1077.0
         },
         "span_ms": 2115.0,
-        "rate_after_first_hz": 0.9456
+        "rate_after_first_hz": 0.9456,
+        "repetition": {
+          "trailing_pattern": [
+            "left_click"
+          ],
+          "posts_in_pattern": 3,
+          "first_to_last_post_s": 2.115
+        }
       }
     },
     {
@@ -343,7 +376,16 @@
           "max": 6041.0
         },
         "span_ms": 90199.6,
-        "rate_after_first_hz": 0.765
+        "rate_after_first_hz": 0.765,
+        "repetition": {
+          "trailing_pattern": [
+            "left_click",
+            "mouse_move",
+            "left_click_drag"
+          ],
+          "posts_in_pattern": 66,
+          "first_to_last_post_s": 85.992
+        }
       }
     },
     {
@@ -385,7 +427,16 @@
           "max": 5660.6
         },
         "span_ms": 34283.6,
-        "rate_after_first_hz": 0.7875
+        "rate_after_first_hz": 0.7875,
+        "repetition": {
+          "trailing_pattern": [
+            "left_click",
+            "key",
+            "key"
+          ],
+          "posts_in_pattern": 6,
+          "first_to_last_post_s": 9.822
+        }
       }
     },
     {
@@ -427,7 +478,14 @@
           "max": 5664.9
         },
         "span_ms": 88351.0,
-        "rate_after_first_hz": 0.7583
+        "rate_after_first_hz": 0.7583,
+        "repetition": {
+          "trailing_pattern": [
+            "left_click"
+          ],
+          "posts_in_pattern": 66,
+          "first_to_last_post_s": 86.23
+        }
       }
     },
     {
@@ -469,7 +527,14 @@
           "max": 6208.5
         },
         "span_ms": 87575.1,
-        "rate_after_first_hz": 0.7308
+        "rate_after_first_hz": 0.7308,
+        "repetition": {
+          "trailing_pattern": [
+            "left_click"
+          ],
+          "posts_in_pattern": 54,
+          "first_to_last_post_s": 74.934
+        }
       }
     }
   ]

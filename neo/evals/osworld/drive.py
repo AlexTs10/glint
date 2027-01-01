@@ -72,6 +72,7 @@ async def run(client, url, desktop, pcm, *, steps=100, seconds=180):
 
         async def receive():
             nonlocal observed, last
+            previous_post = None
             async for msg in ws:
                 if msg.type != WSMsgType.TEXT:
                     raise ConnectionError("Unexpected Drive transport event")
@@ -107,6 +108,10 @@ async def run(client, url, desktop, pcm, *, steps=100, seconds=180):
                         raise
                     entry["status"] = status
                     entry["applied_ms"] = round((time.monotonic() - started) * 1000, 1)
+                    if status == "posted":
+                        if previous_post is not None:
+                            entry["same_input"] = action == previous_post
+                        previous_post = action
                     observed = event["id"]
                     await ws.send_json(
                         {
@@ -117,8 +122,12 @@ async def run(client, url, desktop, pcm, *, steps=100, seconds=180):
                             "status": status,
                         }
                     )
+                    after = await observe()
+                    if status == "posted":
+                        # Compare adjacent captures locally. Never log text, keys, coordinates or pixels.
+                        entry["unchanged_capture"] = after == last
                     last = None  # The server clears the image on every acknowledgement.
-                    await frame(await observe())
+                    await frame(after)
                 if status == "failed":
                     return "unsupported_action"
                 if sum("action" in item for item in events) >= steps:

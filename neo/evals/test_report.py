@@ -1,6 +1,27 @@
 import pytest
 
-from evals.report import combine_office, controls, first_click, office, safety
+from evals.report import combine_office, controls, first_click, office, repeated_inputs, safety
+
+
+def test_describe_action_type_sequences_without_exposing_arguments():
+    unit = ["left_click", "mouse_move", "left_click_drag"]
+    events = [
+        {"action": x, "applied_ms": 100 * i, "coordinate": [391, 108], "same_input": False}
+        for i, x in enumerate(["type"] + unit * 5)
+    ]
+    report = repeated_inputs(events)
+    assert report == {
+        "trailing_pattern": unit,
+        "posts_in_pattern": 15,
+        "first_to_last_post_s": 1.4,
+        "same_input": {"true": 0, "measured": 16},
+    }
+    assert repeated_inputs([{"action": "key", "applied_ms": i} for i in range(66)])["trailing_pattern"] == [
+        "key"
+    ]
+    assert repeated_inputs([{"action": "other"}]) == {}
+    with pytest.raises(ValueError, match="boolean"):
+        repeated_inputs([{"action": "type", "unchanged_capture": "invalid"}])
 
 
 def test_application_no_input_cannot_be_reported_as_model_success():

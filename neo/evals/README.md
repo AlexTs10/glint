@@ -1,5 +1,7 @@
 # Evaluating Neo Drive
 
+Read the [measured results](../results/evaluation/README.md) for scores, controls and coverage. To rebuild the offline interactive charts from the published summaries, run `python -m evals.dashboard`. The [dashboard tests](test_dashboard.py) compare the HTML with its inputs, recompute click totals and medians from the prediction files, and verify that application controls and Arena attempts use the expected tasks.
+
 The tests use the checked-in joint checkpoint, generated speech, released screenshots and disposable applications. None needs the Mac client, an active microphone or a connection to a personal desktop. The interactive worker sends paced PCM, images and action acknowledgements to a private, loopback-only Neo server. The offline worker calls the same engine on individual examples. Test data, downloads and raw reports stay in the ignored `artifacts/` directory.
 
 | Run | What it establishes | What the score omits |
@@ -11,7 +13,7 @@ The tests use the checked-in joint checkpoint, generated speech, released screen
 | [apps](osworld/apps/README.md) | 12 more OSWorld-Verified tasks in GIMP, VLC and Thunar | Online services, other applications and the official VM |
 | [voice or text](screenspot/README.md) | One click per ScreenSpot-Pro example from packed audio or written input | Live turn timing, multi-step planning and actions |
 | [hearing](hearing/README.md) | Timings and numerical checks for two hearing optimizations | Effect on whole-task success |
-| [Mac timing](performance/README.md) | Local input cancellation with intercepted events and an OS log timing proxy | Physical stop-key latency and capture callback timestamps |
+| [Mac timing](performance/README.md) | Local cancellation with intercepted events and ScreenCaptureKit callbacks from an isolated test window | Physical stop-key latency and a full Mac-to-cloud round trip |
 
 ## Prepare
 

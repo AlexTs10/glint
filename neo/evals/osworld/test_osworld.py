@@ -83,6 +83,37 @@ async def test_real_drive_handshake_pcm_action_fresh_frame_and_done():
     assert desktop.received == [{"action": "key", "keys": ["ctrl", "s"]}]
     assert value["steps"] == 1
     assert engine.closed
+    assert value["events"][0]["unchanged_capture"] is False
+    assert "same_input" not in value["events"][0]
+
+
+@pytest.mark.asyncio
+async def test_same_input_and_unchanged_observation_are_independent():
+    class Repeats(Engine):
+        def decode(self, frame, job, _rollback):
+            self.frames.append(frame.number)
+            if len(self.frames) == 4:
+                return Decision("done", "Complete")
+            return Decision(
+                "action", action={"action": "key", "keys": ["ctrl", "s" if len(self.frames) < 3 else "z"]}
+            )
+
+    async def drive(request):
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        await Session(ws, Repeats()).run()
+        return ws
+
+    app = web.Application()
+    app.router.add_get("/v1/drive", drive)
+    async with TestServer(app) as server, ClientSession() as client:
+        value = await run(
+            client, str(server.make_url("/v1/drive")), DesktopFixture(), bytes(16000), seconds=6
+        )
+    posts = [e for e in value["events"] if e.get("status") == "posted"]
+    assert [r.get("same_input") for r in posts] == [None, True, False]
+    assert [r["unchanged_capture"] for r in posts] == [False, True, True]
+    assert "ctrl" not in repr(posts)
 
 
 def test_reject_inherited_or_mac_desktop(monkeypatch):

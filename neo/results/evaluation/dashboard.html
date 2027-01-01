@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glint · Neo Drive measurements</title>
+<style>
+:root{
+ --ink:var(--foreground,CanvasText); --line:var(--border, color-mix(in srgb, CanvasText 18%, transparent));
+ --quiet:var(--muted-foreground, color-mix(in srgb, CanvasText 70%, Canvas));
+ --a:var(--chart-1,teal); --b:var(--chart-2,darkorange); --c:var(--chart-3,slateblue);
+ --wash:color-mix(in srgb, var(--ink) 7%, transparent)
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:14px/1.45 var(--font-sans,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+main{max-width:820px;margin:auto}
+button,select,input{font:inherit;color:inherit;cursor:pointer}
+nav{display:flex;gap:clamp(12px,4%,32px);border-bottom:1px solid var(--line)}
+button{border:none;background:none;border-bottom:2px solid transparent;padding:8px 0 10px;color:var(--quiet);font-weight:550}
+button[aria-pressed=true]{border-bottom-color:var(--ink);color:inherit}
+select{max-width:100%;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--background,Canvas)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ring,Highlight);outline-offset:3px}
+#plots{display:grid}
+section{grid-area:1/1;min-width:0;padding:16px 0 0;visibility:hidden}
+section.active{visibility:visible}
+header,.pair,.note,.keys{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+header{margin-bottom:13px}
+h2{font-size:16px;letter-spacing:-.25px;line-height:1.3;margin:0;font-weight:625}
+p{margin:0;color:var(--quiet);font-size:13px}
+.key,small{font-size:12px;color:var(--quiet)}
+.keys{justify-content:flex-start;gap:6px 16px}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key:before{content:"";height:9px;width:9px;background:var(--dot);border-radius:2px}
+.metric{margin:13px 0 17px}
+strong{font-weight:620;font-size:16px}
+.pair{flex-wrap:nowrap}
+.pair span{min-width:0}
+.value{white-space:nowrap;display:flex;gap:10px;align-items:baseline}
+.track{height:13px;position:relative;background:var(--wash);border-radius:3px;display:flex;margin-top:5px}
+.track>i{display:block;height:100%}
+.track>i:first-child{border-radius:3px 0 0 3px}
+.mark{position:absolute;height:21px;top:-4px;width:1.5px;background:var(--ink);opacity:.85}
+.note{padding-top:11px;border-top:1px solid var(--line);font-size:13px}
+.note span{color:var(--quiet)}
+.aim{display:inline-flex;gap:5px;align-items:center}
+.aim:before{content:"";display:inline-block;background:currentColor;width:1.5px;height:12px}
+#money{display:flex;align-items:baseline;gap:7px;margin:12px 0}
+#money b{font-size:30px;font-weight:600;letter-spacing:-1px}
+label{display:block;margin:16px 0}
+input[type=range]{width:100%;margin:12px 0 0;accent-color:var(--a)}
+#work .metric{margin:7px 0}
+#work .track{height:8px;margin-top:3px}
+#work strong{font-size:14px}
+#work .note{margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.55}
+th,td{text-align:right;font-weight:450;padding:0 0 0 8px;white-space:nowrap}
+th{color:var(--quiet);font-size:11.5px}
+th:first-child,td:first-child{padding-left:0;text-align:left;width:22%}
+td:nth-child(2){width:50%}
+td i{display:block;height:4px;min-width:0}
+#gameNote{margin-top:11px}
+@media(max-width:480px){
+body,button{font-size:13px}
+section{padding-top:12px}
+header{gap:9px}
+nav{justify-content:space-between;gap:6px;flex-wrap:wrap}
+h2{font-size:15px}
+.value{gap:6px}strong{font-size:15px}
+.keys{gap:4px 10px}
+.key,small{font-size:11.5px}
+}
+</style></head>
+<body><main>
+<nav aria-label="Measurement">
+<button data-show="points" aria-pressed="true">Grounding</button>
+<button data-show="work" aria-pressed="false">Desktop</button>
+<button data-show="arena" aria-pressed="false">Arena</button>
+<button data-show="speed" aria-pressed="false">Speed</button>
+<button data-show="cost" aria-pressed="false">Cost</button>
+</nav>
+<div id="plots">
+<section id="points" class="active">
+<header><h2>ScreenSpot-Pro · clicks on target</h2><select aria-label="ScreenSpot-Pro subset" id="subset"></select></header>
+<div class="pair"><small>One attempt per target</small><small class="aim">60% goal</small></div>
+<div id="clicks" aria-live="polite"></div><p class="note" id="turns"></p>
+</section>
+<section id="work">
+<header><h2>OSWorld-Verified · adapted subset</h2><small id="count"></small></header>
+<div class="pair"><small>Mean reward by application</small><small>Full credit / tasks · reward</small></div>
+<div id="tasks"></div><p class="note" id="desktopNote"></p>
+</section>
+<section id="arena">
+<header><h2>Skydive-Arena</h2><select aria-label="Arena attempts" id="attempt"></select></header>
+<table><thead><tr><th>Game</th><th id="gameScale"></th><th><span class="key" style="--dot:var(--a)">Neo</span></th><th><span class="key" style="--dot:var(--b)">Idle</span></th></tr></thead>
+<tbody id="games"></tbody></table>
+<p class="note" id="gameNote" aria-live="polite"></p>
+</section>
+<section id="speed">
+<header><h2>Live control</h2><select aria-label="Live control metric" id="metric">
+<option value="click">Speech end to first click</option>
+<option value="motion">Moving target to click</option>
+<option value="success">Spoken tasks completed</option>
+</select></header>
+<div class="keys" id="timekeys">
+<span class="key" style="--dot:var(--a)">Wait for audio</span>
+<span class="key" style="--dot:var(--b)">Process speech</span>
+<span class="key" style="--dot:var(--c)">Generate click</span>
+<small class="aim">300 ms goal</small>
+</div>
+<div id="time"></div><p class="note" id="timing" aria-live="polite"></p>
+</section>
+<section id="cost">
+<header><h2>Compute per active user-hour</h2><small>Estimate · two H100s in Europe</small></header>
+<div id="money"><b id="price"></b><span>at $11.48 per worker-hour</span></div>
+<label><span class="pair">Concurrent capacity <strong id="slots"></strong></span><input id="capacity" type="range" min="1" max="60" value="1"></label>
+<label><span class="pair">Average utilization <strong id="use"></strong></span><input id="busy" type="range" min="20" max="100" step="5" value="100"></label>
+<p class="note" id="target" aria-live="polite"></p>
+</section>
+</div>
+</main><script>
+const facts={"clicks":{"All targets":[[302,1581],[502,1581],[452,1581]],"Icons":[[50,604],[84,604],[86,604]],"Text labels":[[252,977],[418,977],[366,977]],"macOS":[[134,604],[217,604],[194,604]],"Tiny targets (≤8 px)":[[34,402],[49,402],[44,402]],"Larger targets (>16 px)":[[58,224],[106,224],[87,224]]},"missed":575,"rescued":200,"speed":{"Original":{"n":14,"passed":7,"with_prompt":8,"avg":[507.51,423.92,752.75],"median":1695.09,"motion":{"n":10,"p50_ms":753.8,"p95_ms":1118.2},"fast_motion":0},"Repeat":{"n":14,"passed":8,"with_prompt":8,"avg":[507.51,414.28,783.09],"median":1703.12,"motion":{"n":10,"p50_ms":732.0,"p95_ms":1142.1},"fast_motion":0},"Fused audio":{"n":14,"passed":4,"with_prompt":7,"avg":[507.51,119.48,559.02],"median":1176.0,"motion":{"n":10,"p50_ms":500.6,"p95_ms":856.7},"fast_motion":0}},"corrections":[13,15],"work":[["calc",5,20.0,1],["impress",4,0.0,0]],"desktop":{"n":9,"mean":11.111,"credit":1,"timeouts":7,"active":7},"games":{"First attempt":{"rows":[["Cups",0,0],["Penguin",55,39],["That",133,0],["Chorus",0,0],["Foley",0,0],["Stop",52,0],["Studio",37,0],["Courier",null,0],["Festival",0,0],["Duet",null,0],["Desk",40,50],["Mask",null,0],["Robot",null,0]],"n":9,"above":4,"assists":1}},"variants":[["hybrid",1280,80,547.55],["hybrid",1920,109,736.3],["int4",1280,83,477.04],["int4",1920,116,650.31]]};
+const id=x=>document.getElementById(x);
+const fmt=x=>x.toLocaleString("en-US");
+const ms=n=>fmt(Math.round(n))+" ms";
+const pct=n=>Number(n).toFixed(1)+"%";
+const colors=["var(--a)","var(--b)","var(--c)"];
+const bar=(label,small,value,widths,goal,inks=colors)=>{
+ const parts=widths.map((w,i)=>'<i style="width:'+w+'%;background:'+inks[i]+'"></i>').join("");
+ const marker=goal?'<b class="mark" style="left:'+goal+'%"></b>':"";
+ return '<div class="metric"><div class="pair"><span>'+label+'</span><span class="value"><small>'+small+'</small><strong>'+value+'</strong></span></div><div class="track" aria-hidden="true">'+parts+marker+'</div></div>';
+};
+for(const b of document.querySelectorAll("nav button")){
+ b.onclick=()=>{
+  for(const s of document.querySelectorAll("section"))s.classList.toggle("active",s.id===b.dataset.show);
+  for(const item of document.querySelectorAll("nav button"))item.setAttribute("aria-pressed",String(item===b));
+ };
+}
+const chooser=id("subset");
+for(const option of Object.keys(facts.clicks))chooser.add(new Option(option,option));
+chooser.add(new Option("Resolution & INT4","paired"));
+chooser.onchange=()=>{
+ if(chooser.value==="paired"){
+  id("clicks").innerHTML=facts.variants.map(([mode,edge,hits,latency],i)=>bar((mode==="int4"?"INT4":"Hybrid")+" · "+fmt(edge)+" px",ms(latency),pct(hits*100/256),[hits*100/256],60,[colors[i%2]])).join("");
+  id("turns").textContent="Same 256 targets with known speech boundaries. Times show median decoding per attempt. Larger images doubled the average JPEG size.";
+  return;
+ }
+ const pairs=facts.clicks[chooser.value];
+ const names=["Voice","Known speech interval","Written"];
+ id("clicks").innerHTML=pairs.map(([hits,n],i)=>bar(names[i],fmt(hits)+" / "+fmt(n),pct(hits*100/n),[hits*100/n],60,[colors[i]])).join("");
+ const gap=(pairs[1][0]-pairs[0][0])*100/pairs[0][1];
+ id("turns").textContent=chooser.selectedIndex===0?
+  "Neo missed the end of "+facts.missed+" commands. Supplying the speech interval recovered "+facts.rescued+" correct clicks on those commands.":
+  "Supplying the speech interval changed accuracy by "+(gap>=0?"+":"")+gap.toFixed(1)+" percentage points on this subset.";
+};
+chooser.onchange();
+const labels={calc:"Calc",impress:"Impress",writer:"Writer",gimp:"GIMP",vlc:"VLC",os:"File manager"};
+const desk=facts.desktop;
+id("count").textContent=desk.n+" / 361 tasks scored";
+id("tasks").innerHTML=[["All scored",desk.n,desk.mean,desk.credit],...facts.work].map(([name,n,p,done],i)=>bar(labels[name]||name,fmt(done)+" / "+fmt(n),pct(p),[p],null,[colors[Number(i>0)]])).join("");
+id("desktopNote").textContent="Saved results determined credit. Neo was still posting inputs within two seconds of the cutoff in "+desk.active+" of "+desk.timeouts+" timeouts. Synthetic English, 100 steps or 95 seconds per task. The subset is incomplete.";
+if(!facts.work.length)document.querySelector('[data-show="work"]').hidden=true;
+const attempt=id("attempt");
+for(const name of Object.keys(facts.games))attempt.add(new Option(name,name));
+attempt.onchange=()=>{
+ const group=facts.games[attempt.value];
+ const paired=group.rows.filter(([,neo])=>neo!==null);
+ const average=i=>(paired.reduce((sum,row)=>sum+row[i],0)/paired.length).toFixed(1);
+ const limit=Math.max(50,Math.ceil(Math.max(...group.rows.flatMap(row=>row.slice(1)))/50)*50);
+ id("gameScale").textContent="Bars 0–"+fmt(limit)+" points";
+ id("games").replaceChildren();
+ for(const [name,neo,idle] of group.rows){
+  const tr=id("games").insertRow();
+  tr.insertCell().textContent=name;
+  const plot=tr.insertCell();
+  for(const [i,points] of [neo,idle].entries()){
+   const strip=document.createElement("i");
+   strip.style.background=colors[i];
+   strip.style.width=(points||0)*100/limit+"%";
+   plot.append(strip);
+  }
+  tr.insertCell().textContent=neo??"—";
+  tr.insertCell().textContent=idle;
+ }
+ id("gameNote").textContent="Across "+group.n+" scored games, Neo averaged "+average(1)+" / 1,000 and idle averaged "+average(2)+". Neo beat idle in "+group.above+". Neo needed help starting "+group.assists+". Dashes mark unfinished games.";
+};
+if(attempt.options.length)attempt.onchange();
+else document.querySelector('[data-show="arena"]').hidden=true;
+if(attempt.options.length<2)attempt.hidden=true;
+const arms=Object.entries(facts.speed).filter(([k,v])=>v);
+const total=x=>x.reduce((a,b)=>a+b,0);
+const scale=500*Math.ceil(Math.max(1000,...arms.map(([k,v])=>total(v.avg)))/500);
+const metric=id("metric");
+const timeKeys=id("timekeys").innerHTML;
+metric.onchange=()=>{
+ if(metric.value==="motion"){
+  const top=500*Math.ceil(Math.max(...arms.map(([,v])=>v.motion.p95_ms))/500);
+  id("timekeys").innerHTML='<small>Median response</small><small class="aim">200 ms goal</small>';
+  id("time").innerHTML=arms.map(([k,v])=>bar(k,ms(v.motion.p95_ms)+" p95",ms(v.motion.p50_ms),[v.motion.p50_ms*100/top],20000/top)).join("");
+  id("timing").textContent="Two six-click sequences per run. Excluding the first target in each, "+total(arms.map(([,v])=>v.fast_motion))+" of "+total(arms.map(([,v])=>v.motion.n))+" responses took less than 200 ms.";
+ }else if(metric.value==="success"){
+  id("timekeys").innerHTML='<span class="key" style="--dot:var(--a)">Unaided</span><span class="key" style="--dot:var(--b)">Needed a reminder</span>';
+  id("time").innerHTML=arms.map(([k,v])=>bar(k,v.passed+" unaided",v.with_prompt+" / "+v.n,[100*v.passed/v.n,100*(v.with_prompt-v.passed)/v.n])).join("");
+  id("timing").textContent="Each run used the same generated voice tasks. In "+facts.corrections[0]+" of "+facts.corrections[1]+" corrections across all runs, the old click landed before cancellation.";
+ }else{
+  id("timekeys").innerHTML=timeKeys;
+  id("time").innerHTML=arms.map(([k,v])=>bar(k,ms(v.median)+" median",ms(total(v.avg))+" avg",v.avg.map(x=>100*x/scale),30000/scale)).join("");
+  id("timing").textContent="Bars show mean times across 14 synthetic openings per run. The fused run was faster. Unaided completions fell from "+facts.speed.Repeat.passed+" on the repeat to "+facts.speed["Fused audio"].passed+".";
+ }
+};
+metric.onchange();
+function cost(){
+ const n=Number(id("capacity").value), u=Number(id("busy").value);
+ id("slots").textContent=n+(n===1?" session":" sessions");
+ id("use").textContent=u+"%";
+ id("price").textContent="$"+(1148/n/u).toFixed(2);
+ const need=1+Math.floor(1148/u/.50);
+ id("target").textContent="Below $0.50 at this utilization requires capacity for "+need+" simultaneous sessions. Today's server supports one. Sharing is hypothetical and excludes overhead.";
+}
+id("capacity").oninput=id("busy").oninput=cost;
+cost();
+</script></body></html>

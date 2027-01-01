@@ -22,6 +22,16 @@ A negative number means input occurred before the instruction finished playing. 
 
 Across the nine trials the executor posted **496** inputs. The pooled rate between the first and last applied input was **0.76/s** over 487 intervals. Including wait time it was **0.69/s**. The slowest of the seven timed-out tasks still applied 61 inputs. An active stream of clicks gives little information about progress. The median of per-task median Xvfb capture and JPEG times was 24.6 ms. The corresponding input application figure was 143.8 ms. Those are properties of the virtual desktop and its executor.
 
+## Where the time went
+
+We inspected the sequence of applied action types after seeing the deadline failures. In **six of seven timeouts**, the last 54–67 posts followed a short repeating pattern. Three ended with 61, 66 and 54 left clicks, two with 56 and 67 keyboard actions, and one with 22 cycles of click, move and drag. Those six stretches contained 370 of 496 posts and spanned 483.69 of 714.81 seconds across the entire nine-task sample. The successful copy ended with six posts in a repeating pattern too.
+
+The [calculation](../../evals/report.py) finds the longest suffix containing complete repetitions of a one-, two- or three-action sequence, preferring the shortest period on ties. The time spans run from the first to last applied input in each suffix. The original logs contain action types only. Different keys or coordinates look identical here. These are candidates for reviewing task progress, with no evidence that simply suppressing consecutive clicks would help.
+
+The [instrumented client](../../evals/osworld/drive.py) now records two booleans in future runs. One compares a posted action and its arguments with the previous post. The other compares the last JPEG before application with the first one after. The images can differ from cursor movement alone, and slow changes may arrive after the sample. No action arguments or screen content enter the report.
+
+The wire protocol sent 1,002 full images and 2,120 references to unchanged images, totaling 244.0 MB over 714.81 seconds (2.73 Mbit/s for image packets). The client always sends a complete image after acknowledgement. A reference records exact consecutive JPEG equality where reuse is allowed. These measurements exclude the voice channel and transport overhead, and the worker ran on loopback. A remote desktop would add upload time.
+
 ## Adaptations and coverage
 
 - We ran generated English speech (Samantha, 170 words per minute) and continuous screenshots on fresh 1,920 × 1,080 Ubuntu desktops under Xvfb and Openbox. The public file scorers ran after the evaluator's save shortcut. The agent got no file contents, answer key or reference document.
