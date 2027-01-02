@@ -1,0 +1,250 @@
+{
+  "scope": "The first fit preceded future-condition examples and was rejected before the unseen pairs. The overlap section describes the subsequent fit and a separate timing experiment.",
+  "reference_sha256": "5fcc0c68c4ba1ad6d06d554445155ca325ed0a866f956cf73a8262c23485cf03",
+  "weights": {
+    "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
+    "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+    "ending.onnx": "bd75ee0850c6d8579d2e3bfa99dff1aaeb561cc50ffc53a2a1fb09de447003df",
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+  },
+  "mac_sha256": {
+    "DriveCore/Decisions.swift": "c94bd8886bcbc2cd9335bf5743ea68ff4c0dd110997b5593bb5ecc8100df1c06",
+    "DecisionRuntime/DecisionRuntime.cpp": "cd172b03cc6f263ec744943d27a72818bdc9ae84c4bc45922c38d4f298e64b24",
+    "DecisionRuntime/include/DecisionRuntime.h": "bbf873d547578ba5e91c153a6cc6f7f4662252daff05a0f1712749b12dc7826e",
+    "DecisionProbe/main.swift": "897c3d14b05829278262d5eea76c1cc06fe5a3d362a95b449da472ca8f243ac4",
+    "SkydiveNeo/Drive.swift": "b19b2e4b82d7abd8c2b70762f7e0438a138482f54a889b58da7a5f3f34b3a7e3"
+  },
+  "ending": {
+    "classes": [
+      "stop",
+      "other",
+      "request"
+    ],
+    "samples": 76800,
+    "pairs_sha256": "c9d22b04b96665ca3342be2835091001a9a6cd96f263ef364cb7e939ce939f7a",
+    "mean_epochs": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "training": {
+      "late": 3295,
+      "reordered": 900,
+      "mixed_words": 462,
+      "isolated": 6401,
+      "pairs": 580,
+      "prefixed": 580
+    },
+    "minimum_cancel": 0.75,
+    "defer_stop_at_request": 0.5,
+    "request_requires_cancel_below": 0.1,
+    "minimum_request_support": 0.35,
+    "independent_after_samples": 107520
+  },
+  "inventory": "All lines of correction-pairs.txt before [train condition].",
+  "screens": {
+    "n": 256,
+    "input_sha256": "f500f0e87303392d9ad4bf91a6db72e3c7fe38e3549ec53e85bfb3a2fed8c5de",
+    "previous": {
+      "single_routes": {
+        "request": 235,
+        "context": 21
+      },
+      "any_release": 235,
+      "any_stop": 0
+    },
+    "current": {
+      "single_routes": {
+        "request": 229,
+        "context": 27
+      },
+      "any_release": 229,
+      "any_stop": 0
+    }
+  },
+  "osworld": {
+    "n": 102,
+    "input_sha256": "795ca691ed01971a343428ae2db6e299deee2548a6c330fc7c87cf569de05150",
+    "previous": {
+      "single_routes": {
+        "invalid_timing": 4,
+        "request": 46,
+        "context": 52
+      },
+      "any_release": 50,
+      "any_stop": 0
+    },
+    "current": {
+      "single_routes": {
+        "invalid_timing": 4,
+        "request": 48,
+        "context": 49,
+        "stop": 1
+      },
+      "any_release": 50,
+      "any_stop": 1
+    }
+  },
+  "arena": {
+    "n": 26,
+    "input_sha256": "bd6de2ff258987d9e26fa8be5460f6bc0d79ce4eea48c9a8a6a86c770ceab735",
+    "previous": {
+      "single_routes": {
+        "context": 4,
+        "request": 22
+      },
+      "any_release": 22,
+      "any_stop": 0
+    },
+    "current": {
+      "single_routes": {
+        "stop": 26
+      },
+      "any_release": 0,
+      "any_stop": 26
+    }
+  },
+  "requests": {
+    "n": 64,
+    "input_sha256": "fff264537a8aeb184a0737d7a4585f0236ea214b2655a2e91defe845bd050e93",
+    "previous": {
+      "single_routes": {
+        "request": 46,
+        "context": 17,
+        "invalid_timing": 1
+      },
+      "any_release": 46,
+      "any_stop": 1
+    },
+    "current": {
+      "single_routes": {
+        "request": 53,
+        "context": 11
+      },
+      "any_release": 53,
+      "any_stop": 0
+    }
+  },
+  "cancellations": {
+    "n": 64,
+    "input_sha256": "0ccfdf0d05350d5b04cf0690c81ca793257bd5bc252cdf4bb0581a21bdd60c93",
+    "previous": {
+      "single_routes": {
+        "context": 49,
+        "request": 14,
+        "invalid_timing": 1
+      },
+      "any_release": 15,
+      "any_stop": 1
+    },
+    "current": {
+      "single_routes": {
+        "context": 18,
+        "request": 3,
+        "stop": 43
+      },
+      "any_release": 3,
+      "any_stop": 43
+    }
+  },
+  "overlap": {
+    "scope": "Initial frozen ending model. 411 recorded words revealed the timing regression. The 64 unused speakers were reserved before testing the continuation fit. No desktop actions.",
+    "weights": {
+      "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
+      "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+      "ending.onnx": "d71e5fd072ba6a92d3de4081625a6663c8d1a7e4c8416ff70d9d6c0a7b8aaf97",
+      "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+    },
+    "mac_sha256": {
+      "DriveCore/Decisions.swift": "c8d753780c6e705868e6c44f411d8a0dec5d7f9b5b4386bc1038bba2a83b75fb",
+      "DecisionRuntime/DecisionRuntime.cpp": "cd172b03cc6f263ec744943d27a72818bdc9ae84c4bc45922c38d4f298e64b24",
+      "DecisionRuntime/include/DecisionRuntime.h": "bbf873d547578ba5e91c153a6cc6f7f4662252daff05a0f1712749b12dc7826e",
+      "DecisionProbe/main.swift": "897c3d14b05829278262d5eea76c1cc06fe5a3d362a95b449da472ca8f243ac4",
+      "SkydiveNeo/Drive.swift": "b19b2e4b82d7abd8c2b70762f7e0438a138482f54a889b58da7a5f3f34b3a7e3"
+    },
+    "input_sha256": "2bcd7736b593e5a797dd5201211283297a3d22134b812e9da997e1d4180c2fcd",
+    "aligned": {
+      "n": 411,
+      "any_release": 60,
+      "release_before_word": 0,
+      "release_from_word_onset": 60,
+      "one_turn_stop": 309,
+      "any_stop": 365,
+      "split": 61,
+      "no_end": 0
+    },
+    "original": {
+      "n": 411,
+      "any_release": 160,
+      "release_before_word": 60,
+      "release_from_word_onset": 100,
+      "one_turn_stop": 223,
+      "any_stop": 355,
+      "split": 156,
+      "no_end": 0
+    },
+    "confirmation": {
+      "inputs_sha256": "66e417dd3b9cb4d0eaf825359614eb51b7b36579925cec648064421e36ac785b",
+      "swift_sha256": "05884912770fa47fded0d9da1732b6a2ef8dafc13c433ce44eac3d8c8e053fa6",
+      "continuation_sha256": "ef0953a39e27ec034281116e1324f62b866ab1304ff50253ec76ef62fe9f94b5",
+      "requests": {
+        "ending": {
+          "context": 1,
+          "request": 3
+        },
+        "both": {
+          "context": 1,
+          "request": 3
+        }
+      },
+      "aligned": {
+        "ending": {
+          "n": 64,
+          "any_release": 9,
+          "release_before_word": 0,
+          "release_from_word_onset": 9,
+          "one_turn_stop": 47,
+          "any_stop": 53,
+          "split": 10,
+          "no_end": 0
+        },
+        "both": {
+          "n": 64,
+          "any_release": 2,
+          "release_before_word": 0,
+          "release_from_word_onset": 2,
+          "one_turn_stop": 54,
+          "any_stop": 54,
+          "split": 1,
+          "no_end": 0
+        }
+      },
+      "original": {
+        "ending": {
+          "n": 64,
+          "any_release": 16,
+          "release_before_word": 3,
+          "release_from_word_onset": 13,
+          "one_turn_stop": 36,
+          "any_stop": 51,
+          "split": 20,
+          "no_end": 0
+        },
+        "both": {
+          "n": 64,
+          "any_release": 9,
+          "release_before_word": 2,
+          "release_from_word_onset": 7,
+          "one_turn_stop": 46,
+          "any_stop": 55,
+          "split": 10,
+          "no_end": 0
+        }
+      }
+    }
+  }
+}

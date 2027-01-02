@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -50,12 +49,6 @@ def late_summary(rows):
         return bool({"request", "resume"}.intersection(row["decisions"]))
 
     result = compare(rows)
-    for i, side in enumerate(("previous", "current")):
-        clips = [pair[i] for pair in rows]
-        result[side]["any_release"] = sum(map(released, clips))
-        result[side]["single_routes"] = dict(
-            Counter(r["decisions"][0] if r["timely"] else "invalid_timing" for r in clips)
-        )
     result["new_releases"] = sum(not released(a) and released(b) for a, b in rows)
     result["removed_releases"] = sum(released(a) and not released(b) for a, b in rows)
     return result
@@ -97,6 +90,9 @@ def paced(process, clips):
             "decisions": info["decisions"],
             "ready_ms": round(info["ready"], 3) if info["timely"] else None,
             "packets": len(output["packet_ns"]),
+            "max_packet_ms": round(max(output["packet_ns"]) / 1e6, 4),
+            "max_arrival_delay_ms": round(max(output["jitter_ns"]) / 1e6, 4),
+            "late_packets": sum(t >= 40_000_000 for t in output["jitter_ns"]),
         }
         print("Paced", name, rows[name]["ready_ms"], info["decisions"], flush=True)
     return {

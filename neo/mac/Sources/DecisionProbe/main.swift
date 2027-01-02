@@ -84,7 +84,8 @@ struct Probe {
                     "event": result.intent.rawValue, "decision": result.decision.rawValue,
                     "packet": result.last, "first": result.first, "scores": result.scores,
                     "start_sample": Int(result.last) * 640 - candidate.sampleCount,
-                    "samples": candidate.samples.count, "recent": result.recent?.rawValue ?? "",
+                    "samples": candidate.samples.count, "recent": result.independentEnding,
+                    "ending_scores": result.endingScores,
                     "queued_ns": available - ns - time - cost,
                     "ns": ns, "at_ns": available, "accepted": false,
                 ])
@@ -127,7 +128,8 @@ final class PacedProbe {
             events.append([
                 "event": result.intent.rawValue, "decision": result.decision.rawValue,
                 "packet": result.last, "first": result.first, "at_ns": time,
-                "accepted": true, "recent": result.recent?.rawValue ?? "",
+                "accepted": true, "recent": result.independentEnding, "scores": result.scores,
+                "ending_scores": result.endingScores,
             ])
         case .discarded(let first, let last):
             events.append(["event": "discard", "packet": last, "first": first, "at_ns": time])

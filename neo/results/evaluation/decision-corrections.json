@@ -1,0 +1,723 @@
+{
+  "scope": "Two new synthetic voices. Separately, synthetic requests followed by real isolated words. No actions.",
+  "reference_sha256": "5fcc0c68c4ba1ad6d06d554445155ca325ed0a866f956cf73a8262c23485cf03",
+  "pairs_sha256": "0f3e231d91ced7d4025d2cb998c74a8d5ae7160f5fd81e82c819a6ff5787d128",
+  "speech_commands_sha256": "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df",
+  "weights": {
+    "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
+    "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+    "ending.onnx": "d71e5fd072ba6a92d3de4081625a6663c8d1a7e4c8416ff70d9d6c0a7b8aaf97",
+    "continuation.json": "ef0953a39e27ec034281116e1324f62b866ab1304ff50253ec76ef62fe9f94b5",
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+  },
+  "mac_sha256": {
+    "DriveCore/Decisions.swift": "e0419d31b9e9872447544835cfbebb1b8abc090aa41ad4601c8ba452648b8cb0",
+    "DecisionRuntime/DecisionRuntime.cpp": "cd172b03cc6f263ec744943d27a72818bdc9ae84c4bc45922c38d4f298e64b24",
+    "DecisionRuntime/include/DecisionRuntime.h": "bbf873d547578ba5e91c153a6cc6f7f4662252daff05a0f1712749b12dc7826e",
+    "DecisionProbe/main.swift": "897c3d14b05829278262d5eea76c1cc06fe5a3d362a95b449da472ca8f243ac4",
+    "SkydiveNeo/Drive.swift": "b19b2e4b82d7abd8c2b70762f7e0438a138482f54a889b58da7a5f3f34b3a7e3"
+  },
+  "reference_weights": {
+    "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
+    "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+  },
+  "standalone": {
+    "previous": {
+      "all": {
+        "pairs": 64,
+        "both_correct": 7,
+        "request": {
+          "routes": {
+            "stop": 8,
+            "context": 28,
+            "request": 21,
+            "invalid_timing": 7
+          },
+          "any_release": 21,
+          "split": 7,
+          "ready_ms": {
+            "n": 57,
+            "p50": 321.6607,
+            "p95": 358.4712
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 26,
+            "context": 24,
+            "invalid_timing": 8,
+            "request": 6
+          },
+          "any_release": 6,
+          "split": 8,
+          "ready_ms": {
+            "n": 56,
+            "p50": 256.0372,
+            "p95": 350.7351
+          }
+        }
+      },
+      "polarity": {
+        "pairs": 16,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "stop": 4,
+            "context": 9,
+            "request": 2,
+            "invalid_timing": 1
+          },
+          "any_release": 2,
+          "split": 1,
+          "ready_ms": {
+            "n": 15,
+            "p50": 320.9223,
+            "p95": 359.0767
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 7,
+            "context": 8,
+            "invalid_timing": 1
+          },
+          "any_release": 0,
+          "split": 1,
+          "ready_ms": {
+            "n": 15,
+            "p50": 321.0947,
+            "p95": 361.6515
+          }
+        }
+      },
+      "control": {
+        "pairs": 16,
+        "both_correct": 5,
+        "request": {
+          "routes": {
+            "context": 9,
+            "stop": 1,
+            "request": 6
+          },
+          "any_release": 6,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 337.5328,
+            "p95": 374.1107
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 13,
+            "context": 3
+          },
+          "any_release": 0,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 240.9233,
+            "p95": 333.8137
+          }
+        }
+      },
+      "redirect": {
+        "pairs": 16,
+        "both_correct": 1,
+        "request": {
+          "routes": {
+            "request": 10,
+            "context": 6
+          },
+          "any_release": 10,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 283.2529,
+            "p95": 352.7516
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 10,
+            "request": 5,
+            "stop": 1
+          },
+          "any_release": 5,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 324.0642,
+            "p95": 345.1578
+          }
+        }
+      },
+      "condition": {
+        "pairs": 16,
+        "both_correct": 1,
+        "request": {
+          "routes": {
+            "context": 4,
+            "stop": 3,
+            "invalid_timing": 6,
+            "request": 3
+          },
+          "any_release": 3,
+          "split": 6,
+          "ready_ms": {
+            "n": 10,
+            "p50": 301.0645,
+            "p95": 341.8396
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 5,
+            "request": 1,
+            "context": 3,
+            "invalid_timing": 7
+          },
+          "any_release": 1,
+          "split": 7,
+          "ready_ms": {
+            "n": 9,
+            "p50": 244.172,
+            "p95": 333.9201
+          }
+        }
+      }
+    },
+    "current": {
+      "all": {
+        "pairs": 64,
+        "both_correct": 7,
+        "request": {
+          "routes": {
+            "context": 36,
+            "request": 17,
+            "stop": 5,
+            "invalid_timing": 6
+          },
+          "any_release": 17,
+          "split": 6,
+          "ready_ms": {
+            "n": 58,
+            "p50": 330.1899,
+            "p95": 357.7521
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 34,
+            "context": 24,
+            "invalid_timing": 6
+          },
+          "any_release": 0,
+          "split": 6,
+          "ready_ms": {
+            "n": 58,
+            "p50": 334.158,
+            "p95": 355.3024
+          }
+        }
+      },
+      "polarity": {
+        "pairs": 16,
+        "both_correct": 1,
+        "request": {
+          "routes": {
+            "context": 12,
+            "request": 2,
+            "stop": 2
+          },
+          "any_release": 2,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 328.5971,
+            "p95": 358.2989
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 12,
+            "context": 4
+          },
+          "any_release": 0,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 335.377,
+            "p95": 360.8617
+          }
+        }
+      },
+      "control": {
+        "pairs": 16,
+        "both_correct": 3,
+        "request": {
+          "routes": {
+            "context": 9,
+            "request": 6,
+            "stop": 1
+          },
+          "any_release": 6,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 337.8771,
+            "p95": 374.1111
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 10,
+            "context": 6
+          },
+          "any_release": 0,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 335.7231,
+            "p95": 353.9244
+          }
+        }
+      },
+      "redirect": {
+        "pairs": 16,
+        "both_correct": 3,
+        "request": {
+          "routes": {
+            "request": 8,
+            "context": 8
+          },
+          "any_release": 8,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 326.4394,
+            "p95": 352.7519
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 9,
+            "stop": 7
+          },
+          "any_release": 0,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 332.7214,
+            "p95": 345.1579
+          }
+        }
+      },
+      "condition": {
+        "pairs": 16,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "context": 7,
+            "invalid_timing": 6,
+            "stop": 2,
+            "request": 1
+          },
+          "any_release": 1,
+          "split": 6,
+          "ready_ms": {
+            "n": 10,
+            "p50": 330.4709,
+            "p95": 348.9841
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 5,
+            "context": 5,
+            "invalid_timing": 6
+          },
+          "any_release": 0,
+          "split": 6,
+          "ready_ms": {
+            "n": 10,
+            "p50": 332.0338,
+            "p95": 349.1585
+          }
+        }
+      }
+    }
+  },
+  "prefixed": {
+    "previous": {
+      "all": {
+        "pairs": 64,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "context": 30,
+            "request": 29,
+            "invalid_timing": 5
+          },
+          "any_release": 32,
+          "split": 5,
+          "ready_ms": {
+            "n": 59,
+            "p50": 415.4088,
+            "p95": 464.1065
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 48,
+            "request": 12,
+            "invalid_timing": 4
+          },
+          "any_release": 12,
+          "split": 4,
+          "ready_ms": {
+            "n": 60,
+            "p50": 419.2624,
+            "p95": 441.6488
+          }
+        }
+      },
+      "polarity": {
+        "pairs": 16,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "context": 8,
+            "request": 8
+          },
+          "any_release": 8,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 419.5649,
+            "p95": 430.0969
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 13,
+            "request": 3
+          },
+          "any_release": 3,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 421.4707,
+            "p95": 434.2985
+          }
+        }
+      },
+      "control": {
+        "pairs": 16,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "context": 9,
+            "request": 7
+          },
+          "any_release": 7,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 410.0025,
+            "p95": 434.9101
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 13,
+            "request": 3
+          },
+          "any_release": 3,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 415.3159,
+            "p95": 427.1729
+          }
+        }
+      },
+      "redirect": {
+        "pairs": 16,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "context": 5,
+            "request": 11
+          },
+          "any_release": 11,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 424.4531,
+            "p95": 487.5279
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 13,
+            "request": 3
+          },
+          "any_release": 3,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 418.8936,
+            "p95": 432.8807
+          }
+        }
+      },
+      "condition": {
+        "pairs": 16,
+        "both_correct": 0,
+        "request": {
+          "routes": {
+            "context": 8,
+            "invalid_timing": 5,
+            "request": 3
+          },
+          "any_release": 6,
+          "split": 5,
+          "ready_ms": {
+            "n": 11,
+            "p50": 414.3748,
+            "p95": 469.1393
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 9,
+            "request": 3,
+            "invalid_timing": 4
+          },
+          "any_release": 3,
+          "split": 4,
+          "ready_ms": {
+            "n": 12,
+            "p50": 419.3872,
+            "p95": 580.1945
+          }
+        }
+      }
+    },
+    "current": {
+      "all": {
+        "pairs": 64,
+        "both_correct": 22,
+        "request": {
+          "routes": {
+            "context": 16,
+            "stop": 7,
+            "request": 39,
+            "invalid_timing": 2
+          },
+          "any_release": 39,
+          "split": 2,
+          "ready_ms": {
+            "n": 62,
+            "p50": 420.9412,
+            "p95": 602.5748
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 37,
+            "context": 20,
+            "request": 5,
+            "invalid_timing": 2
+          },
+          "any_release": 5,
+          "split": 2,
+          "ready_ms": {
+            "n": 62,
+            "p50": 420.4457,
+            "p95": 505.5193
+          }
+        }
+      },
+      "polarity": {
+        "pairs": 16,
+        "both_correct": 6,
+        "request": {
+          "routes": {
+            "context": 3,
+            "stop": 4,
+            "request": 9
+          },
+          "any_release": 9,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 419.5646,
+            "p95": 430.0959
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 10,
+            "context": 6
+          },
+          "any_release": 0,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 421.4701,
+            "p95": 434.2993
+          }
+        }
+      },
+      "control": {
+        "pairs": 16,
+        "both_correct": 6,
+        "request": {
+          "routes": {
+            "context": 6,
+            "request": 10
+          },
+          "any_release": 10,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 410.0027,
+            "p95": 434.9091
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 11,
+            "context": 4,
+            "request": 1
+          },
+          "any_release": 1,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 415.3139,
+            "p95": 427.1745
+          }
+        }
+      },
+      "redirect": {
+        "pairs": 16,
+        "both_correct": 7,
+        "request": {
+          "routes": {
+            "request": 14,
+            "context": 1,
+            "stop": 1
+          },
+          "any_release": 14,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 427.6413,
+            "p95": 612.5146
+          }
+        },
+        "stop": {
+          "routes": {
+            "context": 5,
+            "stop": 9,
+            "request": 2
+          },
+          "any_release": 2,
+          "split": 0,
+          "ready_ms": {
+            "n": 16,
+            "p50": 425.1488,
+            "p95": 525.9351
+          }
+        }
+      },
+      "condition": {
+        "pairs": 16,
+        "both_correct": 3,
+        "request": {
+          "routes": {
+            "request": 6,
+            "invalid_timing": 2,
+            "context": 6,
+            "stop": 2
+          },
+          "any_release": 6,
+          "split": 2,
+          "ready_ms": {
+            "n": 14,
+            "p50": 424.3696,
+            "p95": 635.1909
+          }
+        },
+        "stop": {
+          "routes": {
+            "stop": 7,
+            "context": 5,
+            "request": 2,
+            "invalid_timing": 2
+          },
+          "any_release": 2,
+          "split": 2,
+          "ready_ms": {
+            "n": 14,
+            "p50": 419.2274,
+            "p95": 648.5652
+          }
+        }
+      }
+    }
+  },
+  "aligned": {
+    "previous": {
+      "n": 411,
+      "any_release": 35,
+      "release_before_word": 0,
+      "release_from_word_onset": 35,
+      "split_with_release_from_onset": 28,
+      "one_turn_stop": 2,
+      "any_stop": 56,
+      "split": 59,
+      "no_end": 0
+    },
+    "current": {
+      "n": 411,
+      "any_release": 13,
+      "release_before_word": 0,
+      "release_from_word_onset": 13,
+      "split_with_release_from_onset": 10,
+      "one_turn_stop": 355,
+      "any_stop": 366,
+      "split": 13,
+      "no_end": 0
+    }
+  },
+  "original": {
+    "previous": {
+      "n": 411,
+      "any_release": 76,
+      "release_before_word": 26,
+      "release_from_word_onset": 50,
+      "split_with_release_from_onset": 48,
+      "one_turn_stop": 2,
+      "any_stop": 129,
+      "split": 154,
+      "no_end": 0
+    },
+    "current": {
+      "n": 411,
+      "any_release": 89,
+      "release_before_word": 52,
+      "release_from_word_onset": 37,
+      "split_with_release_from_onset": 33,
+      "one_turn_stop": 292,
+      "any_stop": 368,
+      "split": 84,
+      "no_end": 0
+    }
+  },
+  "input_sha256": "2bcd7736b593e5a797dd5201211283297a3d22134b812e9da997e1d4180c2fcd"
+}

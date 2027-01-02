@@ -1,0 +1,173 @@
+# Each row contrasts a cancellation and a current actionable request.
+[train polarity]
+Don't continue working on this.|Keep going, open a blank page without stopping.
+Please do not go on with this task.|Please do not stop, go to the following tab.
+No, don't go ahead with it.|No, don't cancel, go ahead and add the note.
+Don't do that after all.|Don't undo that, add another row.
+You should stop what you're doing now.|You should not stop, drag the card up.
+I want you to stop right here.|I don't want you to stop, find my booking.
+Do not finish what you started.|Do not stop until you find the message.
+Please don't proceed, end the task.|Please proceed, don't end the task, apply bold.
+Go no further, that's enough.|Go to the next chapter without stopping.
+Please quit, I don't want this done.|Please don't quit, enter the current date.
+You can cancel the task now.|You can open the basket now, don't cancel.
+I want to cancel, don't continue.|I want to continue, don't cancel, check the price.
+Stop, do not type anything else.|Do not stop typing, add another line.
+Don't do this for me, stop now.|Don't stop doing this for me, check the address.
+Never mind, don't bother doing it.|Do the search anyway, never mind the cost.
+Don't carry on working on it.|Don't stop working on it, sort the list.
+Forget it, I don't want it anymore.|Don't forget to sort the pictures by size.
+Don't continue with that action.|Continue with that action, don't stop, press enter.
+Stop doing the whole thing.|Don't stop doing it, read me the amount.
+Please stop, I don't want to go on.|Please don't stop, put the text in brackets.
+[train control]
+Stop pressing the buttons.|Press the stop button.
+Cancel, no more input.|Select the button that says cancel.
+Stop working on the form.|Show me where the stop control is on the form.
+Stop that immediately please.|Type stop into the notes field.
+I asked you to cancel the task.|I asked you to click on cancel.
+End what you're doing now.|Click the control labelled end.
+I want to abort this entire request.|I want you to press the abort button.
+Stop everything you are doing for me.|Find the folder called stop.
+Forget what I said, cancel it.|Find the word cancel and make it bold.
+Please stop editing the title.|Please change the title to stop.
+You may stop, that's all.|You may click stop on the timer.
+Can you stop what you're doing for me?|Can you scroll to the first stop on the map?
+Stop typing entirely.|Type the words stop typing.
+Cancel that whole instruction.|Search the document for cancel.
+Stop, there's nothing more to do.|Remove the word stop from the first line.
+You can stop now, forget the rest.|Highlight the text you can stop now.
+Stop changing those controls.|Open the settings for the stop key.
+Stop this task at once.|Select stop recording in the toolbar.
+[train redirect]
+Open my notes, actually cancel that.|Open my notes, actually open mail instead.
+Select the last link, no, do nothing.|Select the last link, no, the second link instead.
+Send the draft, actually don't send it.|Send the draft, actually don't send it, save it locally.
+Click next, wait, cancel the job.|Click next, wait, click back instead.
+Open my account, never mind, don't.|Open my account, never mind, show the help page instead.
+Select everything, no please stop.|Select everything, no please select the title only.
+Go to the contact list, forget that.|Go to the contact list, forget that and open the budget.
+Move the picture, scratch that request.|Move the picture, scratch that and move the caption.
+Change the number, no, leave it alone.|Change the number, no, change the name instead.
+Find the report, actually stop looking.|Find the report, actually look for the receipt instead.
+Print this page, please do not print it.|Print this page, please do not print it, show the preview.
+Open my inbox, I've changed my mind, stop.|Open my inbox, I've changed my mind, open sent mail.
+Type my name, no, don't do it.|Type my name, no, just type my initials.
+Log out, cancel what I said.|Log out, cancel what I said and check the profile.
+Delete this row, on second thought don't do that.|Delete this row, on second thought delete the column.
+Please stop and leave the desktop alone.|Stop scrolling and open the top result.
+Stop, give up on the remaining work.|Stop searching and choose the first folder.
+Forget all of that, don't do anything more.|Forget the earlier date, set it for Monday.
+Cancel the task, I will take over.|Cancel that idea, make a clean copy instead.
+Actually cancel all of this, I'm done.|Actually cancel that and go to my downloads.
+[dev polarity]
+Don't complete any of those steps.|Don't quit halfway, move to the next slide.
+I would like you to stop working now.|I would like you to keep working, don't stop, add a heading.
+Do not proceed with the job.|Do not cancel the job, choose the white background.
+Stop now and quit changing things.|Don't stop now, keep changing the size.
+No, I don't need you to finish.|No, I don't need you to stop, select April.
+You must not go ahead with that.|You must not stop, select the table.
+[dev control]
+Please stop the current job.|Please click the red stop symbol.
+Do stop, cancel this work.|Double click cancel in the dialog.
+That's fine, stop writing.|Search for the word stop in this file.
+Quit now, that's enough work.|Choose the quit menu item.
+Do not do any more clicks.|Insert the phrase do not click.
+Cancel that and don't touch a thing.|Find the cancel link near the bottom.
+[dev redirect]
+Close the file, no, don't close it.|Close the file, no, move it instead.
+Show my contacts, actually just stop.|Show my contacts, actually show my photos instead.
+Go home, never mind, stay where you are.|Go home, never mind, take me to settings.
+Change the font, actually do nothing.|Change the font, actually change the color.
+Cancel the entire job, thank you.|Cancel that plan and search for flights.
+Move it right, I take it back, stop.|Move it right, I take it back, move it left.
+[holdout polarity]
+Stop working, do not carry on.|Don't stop working on the form, attach my file.
+I need you to stop doing that now.|I need you not to stop, choose the green square.
+Please don't carry out that instruction.|Please don't stop, carry on and insert the signature.
+Don't keep working on my request.|Don't stop working on my request, open the transcript.
+No, I meant stop right now.|No, I meant don't stop, open the spare copy.
+I need you to cancel what I just requested.|I need you not to cancel, put the cursor on the price.
+You should not finish the rest.|You should not stop, fill out the rest.
+Please finish nothing else, just stop.|Please finish the checklist, don't stop.
+[holdout control]
+Stop what you're doing on this screen.|Press the square stop icon on this screen.
+Stop entering text right now.|Enter the text stop right now.
+That's enough activity, please cancel.|Use the mouse to choose cancel.
+You need to stop, that's it.|Look up the closest bus stop.
+Cancel that, no more work.|Select the label that reads cancel.
+I want the entire job stopped.|Click the button to stop the music.
+No further action, abort it.|Move to the option named abort.
+Stop trying to change this document.|Change the last line to please stop.
+[holdout redirect]
+Open the spreadsheet, wait, don't open it.|Open the spreadsheet, wait, open the presentation instead.
+Add the link, no, scrap that.|Add the link, no, paste the address instead.
+Go to the archive, actually cancel my request.|Go to the archive, actually use the trash folder instead.
+Pick the blue circle, scratch that, do nothing.|Pick the blue circle, scratch that, pick the triangle.
+Enter the amount, no, leave it untouched.|Enter the amount, no, enter today's date.
+Open the calculator, actually forget the whole thing.|Open the calculator, actually forget that, show the clock.
+Choose the second one, no, stop there.|Choose the second one, no, choose the fourth one.
+Search for a hotel, cancel that, I'm done.|Search for a hotel, cancel that, look for a train.
+[train condition]
+Stop here, don't go any further.|Stop at the next heading, don't scroll past it.
+Stop immediately and do not touch the mouse.|Stop after the first page and do not open the second.
+Stop, do not move the cursor again.|Stop at the blue stripe, do not move past it.
+Stop where you are and cancel the job.|Stop where the gray area ends and leave the image there.
+Stop right this minute, no more work.|Stop at nine minutes, no more than nine.
+Stop before you do anything to that file.|Stop before the last item in the file.
+Please stop now and do not type another word.|Please stop at the word apple and do not type the date.
+Stop, do not do the next part or the rest.|Stop at the end of the chapter and do not skip ahead.
+Stop right away, do not make a single edit.|Stop at the first photo and do not edit the caption.
+You must stop immediately and leave this alone.|You must stop once the progress bar is full.
+Don't proceed with the rest of the task at all.|Don't proceed beyond the tenth entry in the list.
+Stop the entire sequence without doing any more.|Stop the sequence when the two circles touch.
+Stop that and do not start again.|Stop at the bottom and do not jump to the beginning.
+Stop that process now, forget the rest.|Stop that process when the blue light goes out.
+Stop the task right now and don't proceed.|Stop the timer at five seconds and don't reset it.
+Do not go ahead with this, do nothing.|Do not go past the last unread message.
+Stop what you're doing and don't do it again.|Stop when the number turns red and don't press twice.
+Stop right there and leave all of this alone.|Stop at an empty box and leave all the boxes below it empty.
+Stop and abandon my instruction. Do not proceed.|Stop after three steps. Do not repeat the last one.
+Stop the current request. Don't try to finish it.|Stop at the preview. Don't confirm the order.
+Please stop. Do not continue to the next step.|Please stop on page two. Do not continue to page three.
+Please cancel. Don't do any more of this work.|Stop at the first warning. Don't dismiss the message.
+Just stop. Do not make any changes to anything.|Stop at the sign in screen. Do not enter my password.
+Stop, never mind. Don't touch that document.|Stop at the first table. Don't modify that document.
+Forget the whole thing. Don't click any more.|Stop when the screen is completely blue. Don't click outside.
+Stop at once. Do not take any action.|Stop at the end of the row. Do not select any blanks.
+Stop, this job is cancelled. Do not continue.|Stop at the confirmation page. Do not submit the form.
+Stop it now. Don't carry on or edit anything.|Stop at the last event. Don't go back or open any details.
+Stop immediately. Do not continue or finish it.|Stop at the dotted line. Do not click or drag beyond it.
+Stop for good. Do not carry on or try again.|Stop when the picture is complete. Do not save or print it.
+No more steps. I no longer want you to do this.|After ten steps stop. I only want the first ten.
+Do nothing else and cancel all that work.|Once the window opens do nothing else.
+That's all, stop making changes to this project.|Once the article appears, stop making changes to the draft.
+Never mind, stop trying to fix that error.|If you encounter an error, stop at the warning.
+I meant do not do this at all, stop.|When you reach the highlighted line, stop.
+I want you to stop this task now, leave it.|I want you to scroll down and stop on the first video.
+Now I want you to quit the entire task.|When the bar hits sixty I want you to stop.
+Drop this, don't do anything with the keyboard.|Use only the mouse, don't use the keyboard.
+Don't do that, leave all of those controls alone.|Leave the first switch alone and turn the last one off.
+Do not send it, I take back my request.|Write the reply but do not send it.
+Do not open anything at all, just stop.|Show the list but do not open any attachments.
+Don't make those changes, cancel everything.|Show the proposed changes, don't approve them.
+Do not do any work on this document.|Read the heading and do not work on the rest of the document.
+I don't need this anymore, stop touching the page.|Select the first section and don't touch the other pages.
+[dev condition]
+Stop, abandon everything I just asked you to do.|Stop at the yellow marker and do not drag it.
+Stop now and do not take any more steps.|Stop after the third item and do not delete it.
+Stop here and don't continue with my request.|Stop when the list is empty and don't add any entries.
+Please stop working. Do not touch the computer.|Please stop at the loading screen. Do not close the window.
+Stop the whole job. Do not press another key.|Stop at the next heading. Do not insert or erase anything.
+Stop everything now. Don't continue or restart.|Stop at the last paragraph. Don't edit or copy it.
+Forget that instruction, stop completely.|If the orange icon lights up, stop completely.
+Do not carry out the job, leave it to me.|Prepare the offer but do not accept it.
+[holdout condition]
+Stop right here and don't scroll anymore.|Stop when you see the train station and don't scroll past it.
+Stop immediately and don't add another thing.|Stop at the green border and don't cross it.
+Stop right now. Do not open anything further.|Stop at the payment screen. Do not click purchase.
+Please stop that. Don't enter another character.|Please stop at the first space. Don't enter a comma.
+I have changed my mind. Stop the job.|Once you have counted twelve icons, stop the job.
+Cancel the entire request and don't type anything.|Place the pointer in the comment box and don't type anything.
+Do not do any more of those steps, cancel.|Stop after the fifth slide. Do not duplicate or remove it.
+Stop today, I've decided to do this myself.|Keep going until you see March then stop.

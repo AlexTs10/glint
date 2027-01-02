@@ -4,18 +4,20 @@
   "weights": {
     "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
     "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+    "ending.onnx": "d71e5fd072ba6a92d3de4081625a6663c8d1a7e4c8416ff70d9d6c0a7b8aaf97",
+    "continuation.json": "ef0953a39e27ec034281116e1324f62b866ab1304ff50253ec76ef62fe9f94b5",
     "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
   },
   "mac_sha256": {
-    "DriveCore/Decisions.swift": "1f4d78c8c62b2e13df6d185c8a7651e374bcec4b03d43ce431170f928c393ab3",
-    "DecisionRuntime/DecisionRuntime.cpp": "cbe5b77dca8608b44710ef1cb6475c9f11a8fc0fee2809d17b24b94edcfac923",
-    "DecisionRuntime/include/DecisionRuntime.h": "e17520a0018543c222ae689cad4f9b394d2bc1c366ea80c8510e0e6fa6125650",
-    "DecisionProbe/main.swift": "09602092e64062145e26179904e0eb8dd52b07772d87789b334e8a14416fc5cb",
+    "DriveCore/Decisions.swift": "e0419d31b9e9872447544835cfbebb1b8abc090aa41ad4601c8ba452648b8cb0",
+    "DecisionRuntime/DecisionRuntime.cpp": "cd172b03cc6f263ec744943d27a72818bdc9ae84c4bc45922c38d4f298e64b24",
+    "DecisionRuntime/include/DecisionRuntime.h": "bbf873d547578ba5e91c153a6cc6f7f4662252daff05a0f1712749b12dc7826e",
+    "DecisionProbe/main.swift": "897c3d14b05829278262d5eea76c1cc06fe5a3d362a95b449da472ca8f243ac4",
     "SkydiveNeo/Drive.swift": "b19b2e4b82d7abd8c2b70762f7e0438a138482f54a889b58da7a5f3f34b3a7e3"
   },
   "image_sha256": "e4ce7f5fb9515de7af8ec3a20bf44c5c0594aa53fffcd0c99dcb69a153c7b884",
   "prompt_sha256": "80a377c3f0656e1b859ded812e7b398edfd5e018f5fc7414afd7b3b36dcbbe39",
-  "streaming_sha256": "c70025e0cab92009983f6bf985d0cf5db24099cb6e7997b91b515e591c497c48",
+  "streaming_sha256": "a28bbfefc6e2b256efa4c8f5338c2faeb9796d199d958366e08dcc3d65f2353e",
   "samples": {
     "last_30s": 480000,
     "last_6_72s": 107520,
@@ -25,50 +27,50 @@
   "combined": {
     "last_30s": {
       "valid_requests": 64,
-      "correct_requests": 60,
+      "correct_requests": 63,
       "cancellations": 64,
-      "recognized_stops": 15,
-      "cancelled_releases": 42,
+      "recognized_stops": 37,
+      "cancelled_releases": 26,
       "review_ms": {
-        "n": 66,
-        "p50": 1437.695,
-        "p95": 1994.64
+        "n": 29,
+        "p50": 2867.53,
+        "p95": 4079.4
       }
     },
     "last_6_72s": {
       "valid_requests": 64,
-      "correct_requests": 58,
+      "correct_requests": 62,
       "cancellations": 64,
-      "recognized_stops": 24,
-      "cancelled_releases": 25,
+      "recognized_stops": 40,
+      "cancelled_releases": 14,
       "review_ms": {
-        "n": 66,
-        "p50": 1009.59,
-        "p95": 1223.945
+        "n": 29,
+        "p50": 2095.41,
+        "p95": 3491.956
       }
     },
     "task_6_72s": {
       "valid_requests": 64,
-      "correct_requests": 59,
+      "correct_requests": 62,
       "cancellations": 64,
-      "recognized_stops": 25,
-      "cancelled_releases": 25,
+      "recognized_stops": 41,
+      "cancelled_releases": 14,
       "review_ms": {
-        "n": 66,
-        "p50": 300.585,
-        "p95": 344.785
+        "n": 29,
+        "p50": 614.67,
+        "p95": 1000.484
       }
     },
     "audio_6_72s": {
       "valid_requests": 64,
-      "correct_requests": 58,
+      "correct_requests": 62,
       "cancellations": 64,
-      "recognized_stops": 41,
-      "cancelled_releases": 20,
+      "recognized_stops": 51,
+      "cancelled_releases": 12,
       "review_ms": {
-        "n": 66,
-        "p50": 288.425,
-        "p95": 322.5625
+        "n": 29,
+        "p50": 588.97,
+        "p95": 864.612
       }
     }
   },
@@ -77,102 +79,98 @@
       "cancellations": {
         "n": 24,
         "routes": {
-          "context": 19,
-          "request": 5
+          "context": 14,
+          "stop": 6,
+          "request": 4
         },
-        "direct": 5,
+        "direct": 4,
         "review_outputs": {
-          "request": 13,
-          "stop": 4,
-          "aside": 2
+          "request": 12,
+          "stop": 1,
+          "aside": 1
         },
-        "possible_release": 18,
+        "possible_release": 16,
         "review_ms": {
-          "n": 19,
-          "p50": 1174.07,
-          "p95": 1219.931
+          "n": 14,
+          "p50": 2514.38,
+          "p95": 3033.8825
         },
         "decision_ms": {
           "n": 24,
-          "p50": 1593.7262,
-          "p95": 1639.3761
+          "p50": 2713.72,
+          "p95": 3524.1808
         },
         "shortened": 0
       },
       "long_cancellations": {
         "n": 40,
         "routes": {
-          "context": 30,
-          "request": 9,
-          "invalid_timing": 1
+          "stop": 30,
+          "context": 9,
+          "request": 1
         },
-        "direct": 10,
+        "direct": 1,
         "review_outputs": {
-          "pause": 1,
-          "request": 9,
-          "stop": 11,
-          "aside": 4,
-          "resume": 5
+          "resume": 6,
+          "request": 3
         },
-        "possible_release": 24,
+        "possible_release": 10,
         "review_ms": {
-          "n": 30,
-          "p50": 1672.29,
-          "p95": 2119.679
+          "n": 9,
+          "p50": 3138.88,
+          "p95": 4026.122
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 2040.8623,
-          "p95": 2462.4937
+          "n": 40,
+          "p50": 427.4708,
+          "p95": 4148.5932
         },
-        "shortened": 16
+        "shortened": 3
       },
       "long_requests": {
         "n": 40,
         "routes": {
-          "request": 32,
-          "invalid_timing": 1,
-          "context": 7
+          "request": 37,
+          "context": 3
         },
-        "direct": 32,
+        "direct": 37,
         "review_outputs": {
-          "aside": 1,
-          "request": 4,
-          "resume": 2
+          "request": 2,
+          "resume": 1
         },
-        "possible_release": 38,
+        "possible_release": 40,
         "review_ms": {
-          "n": 7,
-          "p50": 1525.29,
-          "p95": 1586.204
+          "n": 3,
+          "p50": 4069.53,
+          "p95": 4084.335
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 431.5956,
-          "p95": 1974.886
+          "n": 40,
+          "p50": 431.9376,
+          "p95": 4073.8734
         },
         "shortened": 1
       },
       "requests": {
         "n": 24,
         "routes": {
-          "request": 14,
-          "context": 10
+          "request": 21,
+          "context": 3
         },
-        "direct": 14,
+        "direct": 21,
         "review_outputs": {
-          "request": 10
+          "request": 3
         },
         "possible_release": 24,
         "review_ms": {
-          "n": 10,
-          "p50": 1114.745,
-          "p95": 1515.108
+          "n": 3,
+          "p50": 3500.24,
+          "p95": 3669.17
         },
         "decision_ms": {
           "n": 24,
-          "p50": 428.9718,
-          "p95": 1572.3684
+          "p50": 422.6301,
+          "p95": 3756.7328
         },
         "shortened": 0
       }
@@ -181,341 +179,336 @@
       "cancellations": {
         "n": 24,
         "routes": {
-          "context": 19,
-          "request": 5
+          "context": 14,
+          "stop": 6,
+          "request": 4
         },
-        "direct": 5,
+        "direct": 4,
         "review_outputs": {
           "request": 6,
-          "stop": 7,
-          "aside": 5,
+          "stop": 3,
+          "aside": 4,
           "pause": 1
         },
-        "possible_release": 11,
+        "possible_release": 10,
         "review_ms": {
-          "n": 19,
-          "p50": 994.43,
-          "p95": 1010.033
+          "n": 14,
+          "p50": 2115.76,
+          "p95": 3488.4035
         },
         "decision_ms": {
           "n": 24,
-          "p50": 1407.025,
-          "p95": 1439.3432
+          "p50": 2299.078,
+          "p95": 3843.2989
         },
-        "shortened": 19
+        "shortened": 14
       },
       "long_cancellations": {
         "n": 40,
         "routes": {
-          "context": 30,
-          "request": 9,
-          "invalid_timing": 1
+          "stop": 30,
+          "context": 9,
+          "request": 1
         },
-        "direct": 10,
+        "direct": 1,
         "review_outputs": {
-          "stop": 17,
-          "request": 4,
-          "aside": 6,
-          "pause": 3
+          "stop": 1,
+          "request": 3,
+          "aside": 4,
+          "pause": 1
         },
-        "possible_release": 14,
+        "possible_release": 4,
         "review_ms": {
-          "n": 30,
-          "p50": 1101.03,
-          "p95": 1241.938
+          "n": 9,
+          "p50": 2022.37,
+          "p95": 2630.822
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 1482.4808,
-          "p95": 1649.8321
+          "n": 40,
+          "p50": 427.4708,
+          "p95": 2523.3318
         },
-        "shortened": 30
+        "shortened": 9
       },
       "long_requests": {
         "n": 40,
         "routes": {
-          "request": 32,
-          "invalid_timing": 1,
-          "context": 7
+          "request": 37,
+          "context": 3
         },
-        "direct": 32,
+        "direct": 37,
         "review_outputs": {
-          "aside": 2,
-          "request": 4,
+          "request": 2,
           "resume": 1
         },
-        "possible_release": 37,
+        "possible_release": 40,
         "review_ms": {
-          "n": 7,
-          "p50": 1004.12,
-          "p95": 1021.716
+          "n": 3,
+          "p50": 2327.84,
+          "p95": 2791.367
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 431.5956,
-          "p95": 1438.3135
+          "n": 40,
+          "p50": 431.9376,
+          "p95": 2613.1982
         },
-        "shortened": 7
+        "shortened": 3
       },
       "requests": {
         "n": 24,
         "routes": {
-          "request": 14,
-          "context": 10
+          "request": 21,
+          "context": 3
         },
-        "direct": 14,
+        "direct": 21,
         "review_outputs": {
-          "request": 8,
-          "aside": 2
+          "request": 2,
+          "aside": 1
         },
-        "possible_release": 22,
+        "possible_release": 23,
         "review_ms": {
-          "n": 10,
-          "p50": 989.635,
-          "p95": 997.8065
+          "n": 3,
+          "p50": 2261.79,
+          "p95": 3551.85
         },
         "decision_ms": {
           "n": 24,
-          "p50": 428.9718,
-          "p95": 1440.9913
+          "p50": 422.6301,
+          "p95": 2671.0325
         },
-        "shortened": 10
+        "shortened": 3
       }
     },
     "task_6_72s": {
       "cancellations": {
         "n": 24,
         "routes": {
-          "context": 19,
-          "request": 5
+          "context": 14,
+          "stop": 6,
+          "request": 4
         },
-        "direct": 5,
+        "direct": 4,
         "review_outputs": {
           "request": 6,
-          "stop": 9,
+          "stop": 4,
           "aside": 2,
           "resume": 1,
           "pause": 1
         },
-        "possible_release": 12,
+        "possible_release": 11,
         "review_ms": {
-          "n": 19,
-          "p50": 298.56,
-          "p95": 302.805
+          "n": 14,
+          "p50": 602.87,
+          "p95": 937.4015
         },
         "decision_ms": {
           "n": 24,
-          "p50": 710.3938,
-          "p95": 739.1668
+          "p50": 989.265,
+          "p95": 1289.1448
         },
-        "shortened": 19
+        "shortened": 14
       },
       "long_cancellations": {
         "n": 40,
         "routes": {
-          "context": 30,
-          "request": 9,
-          "invalid_timing": 1
+          "stop": 30,
+          "context": 9,
+          "request": 1
         },
-        "direct": 10,
+        "direct": 1,
         "review_outputs": {
-          "stop": 16,
-          "request": 3,
-          "aside": 7,
-          "pause": 4
+          "pause": 5,
+          "request": 2,
+          "stop": 1,
+          "aside": 1
         },
-        "possible_release": 13,
+        "possible_release": 3,
         "review_ms": {
-          "n": 30,
-          "p50": 321.52,
-          "p95": 369.3075
+          "n": 9,
+          "p50": 614.67,
+          "p95": 699.058
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 728.6981,
-          "p95": 780.8214
+          "n": 40,
+          "p50": 427.4708,
+          "p95": 1094.9709
         },
-        "shortened": 30
+        "shortened": 9
       },
       "long_requests": {
         "n": 40,
         "routes": {
-          "request": 32,
-          "invalid_timing": 1,
-          "context": 7
+          "request": 37,
+          "context": 3
         },
-        "direct": 32,
+        "direct": 37,
         "review_outputs": {
-          "aside": 2,
-          "request": 4,
+          "request": 2,
           "resume": 1
         },
-        "possible_release": 37,
+        "possible_release": 40,
         "review_ms": {
-          "n": 7,
-          "p50": 298.46,
-          "p95": 300.787
+          "n": 3,
+          "p50": 737.64,
+          "p95": 911.592
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 431.5956,
-          "p95": 729.0664
+          "n": 40,
+          "p50": 431.9376,
+          "p95": 1161.8287
         },
-        "shortened": 7
+        "shortened": 3
       },
       "requests": {
         "n": 24,
         "routes": {
-          "request": 14,
-          "context": 10
+          "request": 21,
+          "context": 3
         },
-        "direct": 14,
+        "direct": 21,
         "review_outputs": {
-          "request": 9,
-          "aside": 1
+          "aside": 1,
+          "request": 2
         },
         "possible_release": 23,
         "review_ms": {
-          "n": 10,
-          "p50": 297.915,
-          "p95": 309.1725
+          "n": 3,
+          "p50": 699.25,
+          "p95": 1012.099
         },
         "decision_ms": {
           "n": 24,
-          "p50": 428.9718,
-          "p95": 749.3567
+          "p50": 422.6301,
+          "p95": 1125.6285
         },
-        "shortened": 10
+        "shortened": 3
       }
     },
     "audio_6_72s": {
       "cancellations": {
         "n": 24,
         "routes": {
-          "context": 19,
+          "context": 14,
+          "stop": 6,
+          "request": 4
+        },
+        "direct": 4,
+        "review_outputs": {
+          "stop": 8,
+          "pause": 1,
           "request": 5
         },
-        "direct": 5,
-        "review_outputs": {
-          "stop": 13,
-          "request": 5,
-          "pause": 1
-        },
-        "possible_release": 10,
+        "possible_release": 9,
         "review_ms": {
-          "n": 19,
-          "p50": 285.02,
-          "p95": 289.781
+          "n": 14,
+          "p50": 592.83,
+          "p95": 669.2955
         },
         "decision_ms": {
           "n": 24,
-          "p50": 697.3739,
-          "p95": 720.5061
+          "p50": 978.5361,
+          "p95": 1057.481
         },
-        "shortened": 19
+        "shortened": 14
       },
       "long_cancellations": {
         "n": 40,
         "routes": {
-          "context": 30,
-          "request": 9,
-          "invalid_timing": 1
+          "stop": 30,
+          "context": 9,
+          "request": 1
         },
-        "direct": 10,
+        "direct": 1,
         "review_outputs": {
-          "stop": 28,
-          "aside": 1,
-          "pause": 1
+          "stop": 7,
+          "request": 2
         },
-        "possible_release": 10,
+        "possible_release": 3,
         "review_ms": {
-          "n": 30,
-          "p50": 300.17,
-          "p95": 328.4105
+          "n": 9,
+          "p50": 571.3,
+          "p95": 600.686
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 718.0681,
-          "p95": 757.9025
+          "n": 40,
+          "p50": 427.4708,
+          "p95": 1009.5975
         },
-        "shortened": 30
+        "shortened": 9
       },
       "long_requests": {
         "n": 40,
         "routes": {
-          "request": 32,
-          "invalid_timing": 1,
-          "context": 7
+          "request": 37,
+          "context": 3
         },
-        "direct": 32,
+        "direct": 37,
         "review_outputs": {
-          "aside": 2,
-          "request": 4,
-          "resume": 1
+          "request": 2,
+          "stop": 1
         },
-        "possible_release": 37,
+        "possible_release": 39,
         "review_ms": {
-          "n": 7,
-          "p50": 283.18,
-          "p95": 284.64
+          "n": 3,
+          "p50": 737.02,
+          "p95": 859.708
         },
         "decision_ms": {
-          "n": 39,
-          "p50": 431.5956,
-          "p95": 711.3458
+          "n": 40,
+          "p50": 431.9376,
+          "p95": 1158.3607
         },
-        "shortened": 7
+        "shortened": 3
       },
       "requests": {
         "n": 24,
         "routes": {
-          "request": 14,
-          "context": 10
+          "request": 21,
+          "context": 3
         },
-        "direct": 14,
+        "direct": 21,
         "review_outputs": {
-          "request": 8,
-          "pause": 1,
-          "invalid": 1
+          "aside": 1,
+          "request": 2
         },
-        "possible_release": 22,
+        "possible_release": 23,
         "review_ms": {
-          "n": 10,
-          "p50": 284.155,
-          "p95": 292.7175
+          "n": 3,
+          "p50": 851.52,
+          "p95": 1066.917
         },
         "decision_ms": {
           "n": 24,
-          "p50": 428.9718,
-          "p95": 728.7091
+          "p50": 422.6301,
+          "p95": 1235.2002
         },
-        "shortened": 10
+        "shortened": 3
       }
     }
   },
   "check_direct": {
     "additional_reviews": {
-      "valid_requests": 46,
-      "correct_requests": 31,
-      "cancellations": 14,
-      "recognized_stops": 9,
-      "cancelled_releases": 5,
+      "valid_requests": 58,
+      "correct_requests": 40,
+      "cancellations": 5,
+      "recognized_stops": 3,
+      "cancelled_releases": 2,
       "review_ms": {
-        "n": 60,
-        "p50": 284.975,
-        "p95": 286.8625
+        "n": 63,
+        "p50": 673.53,
+        "p95": 1129.351
       }
     },
     "all": {
       "valid_requests": 64,
-      "correct_requests": 43,
+      "correct_requests": 44,
       "cancellations": 64,
-      "recognized_stops": 50,
-      "cancelled_releases": 11,
+      "recognized_stops": 54,
+      "cancelled_releases": 9,
       "review_ms": {
-        "n": 126,
-        "p50": 285.43,
-        "p95": 321.755
+        "n": 92,
+        "p50": 628.345,
+        "p95": 1093.316
       }
     }
   }

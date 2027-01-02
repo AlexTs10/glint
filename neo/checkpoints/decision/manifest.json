@@ -1,12 +1,14 @@
 {
-  "version": 2,
+  "version": 3,
   "language": "en",
   "sample_rate_hz": 16000,
   "samples_per_packet": 640,
   "weights": {
     "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
     "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
-    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8",
+    "ending.onnx": "d71e5fd072ba6a92d3de4081625a6663c8d1a7e4c8416ff70d9d6c0a7b8aaf97",
+    "continuation.json": "ef0953a39e27ec034281116e1324f62b866ab1304ff50253ec76ef62fe9f94b5"
   },
   "training": {
     "phrases_sha256": "dbb0e09153eca56210a66648053a0a13c942836248e83d27334352a3fe86846c",
@@ -65,5 +67,55 @@
     "fallback": "context",
     "resume": "context"
   },
-  "onnxruntime": "1.24.4"
+  "onnxruntime": "1.24.4",
+  "ending": {
+    "classes": [
+      "stop",
+      "other",
+      "request"
+    ],
+    "samples": 76800,
+    "pairs_sha256": "0f3e231d91ced7d4025d2cb998c74a8d5ae7160f5fd81e82c819a6ff5787d128",
+    "mean_epochs": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "training": {
+      "late": 3295,
+      "reordered": 900,
+      "mixed_words": 462,
+      "isolated": 6401,
+      "pairs": 1020,
+      "prefixed": 1020
+    },
+    "minimum_cancel": 0.9,
+    "defer_stop_at_request": 0.5,
+    "request_requires_cancel_below": 0.1,
+    "minimum_request_support": 0.6,
+    "independent_after_samples": 107520,
+    "fit_classes": [
+      "stop",
+      "other",
+      "request",
+      "condition"
+    ]
+  },
+  "continuation": {
+    "states": [
+      "boundary",
+      "current"
+    ],
+    "width": 48,
+    "minimum_logit": 3.0,
+    "seed": 41109,
+    "sessions": 5200,
+    "packets": 28805,
+    "positive_packets": 5735,
+    "max_iterations": 400
+  }
 }

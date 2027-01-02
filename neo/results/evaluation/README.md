@@ -1,6 +1,6 @@
 # How well does Neo control a desktop?
 
-**1 January 2027.** The [local speech evaluation](decision.md) compares [streaming speech](decision-streaming.json) with whole-recording inference, measures interruptions and tests task context on the Mac. The live Neo task scores below are unchanged.
+**2 January 2027.** The [local speech evaluation](decision.md) tests whether the Mac catches a [late cancellation](decision-streaming.json), distinguishes [negation and changed requests](decision-corrections.json) and keeps its response time low. The live Neo task scores below are unchanged.
 
 **Controller update, 1 January 2027.** The [CPU replay](controller.md) intercepted the 13 recorded obsolete clicks under the original timing assumption. It also held back 9 of 25 wanted follow-ups. The [interactive comparison](dashboard.html) lets you vary audio availability. The task scores below come from the earlier live model runs.
 

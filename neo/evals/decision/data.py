@@ -34,13 +34,22 @@ def wav(file):
         return np.frombuffer(reader.readframes(reader.getnframes()), dtype="<i2")
 
 
-def clip(samples):
-    # Used only to position a labelled train-set word, never to judge held-out audio.
+def word_bounds(samples):
+    """Approximate audible bounds for laying out fixtures. Never input to Drive."""
+    if len(samples) < 160:
+        return None
     energy = (samples[: len(samples) // 160 * 160].astype("f").reshape(-1, 160) ** 2).mean(1)
     active = np.flatnonzero(energy >= max(energy.max() * 0.002, 4))
     if not len(active):
         return None
-    return samples[max(0, active[0] - 3) * 160 : (active[-1] + 4) * 160]
+    return int(active[0]) * 160, int(active[-1] + 1) * 160
+
+
+def clip(samples):
+    bounds = word_bounds(samples)
+    if bounds is None:
+        return None
+    return samples[max(0, bounds[0] - 480) : bounds[1] + 480]
 
 
 def prepare_human():

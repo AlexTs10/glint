@@ -1,0 +1,103 @@
+{
+  "scope": "Local proxy on held, timely speech only. Identical audio shares one answer per view. No actions.",
+  "revision": "238767527555cb75a05732a84dff5d6ba0dd6809",
+  "corrections_sha256": "f9fda596c384e8edc0f4b17b53137962dd92138aea86b10f5e89d2b61b92b74e",
+  "image_sha256": "e4ce7f5fb9515de7af8ec3a20bf44c5c0594aa53fffcd0c99dcb69a153c7b884",
+  "prompt_sha256": "80a377c3f0656e1b859ded812e7b398edfd5e018f5fc7414afd7b3b36dcbbe39",
+  "unique_clips": 161,
+  "current_wanted_requests": {
+    "standalone": {
+      "primary_label": 14,
+      "primary_confidence": 23,
+      "request": 17,
+      "ending_context": 3,
+      "invalid_timing": 6,
+      "ending_stop": 1
+    },
+    "prefixed": {
+      "ending_context": 15,
+      "ending_stop": 7,
+      "request": 39,
+      "primary_confidence": 1,
+      "invalid_timing": 2
+    }
+  },
+  "views": {
+    "last_30s": {
+      "standalone": {
+        "previous": {
+          "reviews": 52,
+          "both_correct": 16,
+          "cancelled_releases": 14,
+          "recognized_stops": 35,
+          "correct_requests": 36,
+          "false_stops": 16
+        },
+        "current": {
+          "reviews": 60,
+          "both_correct": 23,
+          "cancelled_releases": 8,
+          "recognized_stops": 44,
+          "correct_requests": 36,
+          "false_stops": 15
+        }
+      },
+      "prefixed": {
+        "previous": {
+          "reviews": 78,
+          "both_correct": 13,
+          "cancelled_releases": 27,
+          "recognized_stops": 21,
+          "correct_requests": 47,
+          "false_stops": 7
+        },
+        "current": {
+          "reviews": 36,
+          "both_correct": 35,
+          "cancelled_releases": 11,
+          "recognized_stops": 46,
+          "correct_requests": 50,
+          "false_stops": 12
+        }
+      }
+    },
+    "audio_6_72s": {
+      "standalone": {
+        "previous": {
+          "reviews": 52,
+          "both_correct": 18,
+          "cancelled_releases": 11,
+          "recognized_stops": 44,
+          "correct_requests": 27,
+          "false_stops": 25
+        },
+        "current": {
+          "reviews": 60,
+          "both_correct": 22,
+          "cancelled_releases": 3,
+          "recognized_stops": 52,
+          "correct_requests": 27,
+          "false_stops": 25
+        }
+      },
+      "prefixed": {
+        "previous": {
+          "reviews": 78,
+          "both_correct": 20,
+          "cancelled_releases": 14,
+          "recognized_stops": 39,
+          "correct_requests": 33,
+          "false_stops": 20
+        },
+        "current": {
+          "reviews": 36,
+          "both_correct": 31,
+          "cancelled_releases": 6,
+          "recognized_stops": 51,
+          "correct_requests": 41,
+          "false_stops": 20
+        }
+      }
+    }
+  }
+}

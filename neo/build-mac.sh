@@ -36,7 +36,8 @@ if [[ -n "${NEO_ORT_ROOT:-}" ]]; then
     models="$candidate/Contents/Resources/Decision"
     frameworks="$candidate/Contents/Frameworks"
     mkdir -p "$models" "$frameworks"
-    cp artifacts/decision/release/{timing,intent,encoder_model_int8}.onnx "$models/"
+    cp artifacts/decision/release/{timing,intent,ending,encoder_model_int8}.onnx "$models/"
+    cp artifacts/decision/release/continuation.json "$models/"
     cp checkpoints/decision/{NOTICE.md,manifest.json} artifacts/decision/moonshine-license "$models/"
     cp "$NEO_ORT_ROOT"/{LICENSE,ThirdPartyNotices.txt} "$models/"
     lib=libonnxruntime.1.24.4.dylib

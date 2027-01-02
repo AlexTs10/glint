@@ -37,8 +37,7 @@ enum SpeechWindow {
     static let margin = 90 * packet       // 3.6 s of context on each side.
     static let overlap = 2 * margin
     static let size = step + overlap
-    static let recentSamples = 84 * packet
-    static let recentFrames = 60         // 1.44 s for a possible late correction.
+    static let recentSamples = 120 * packet  // 4.8 s, within the retained overlap.
 
     static func frames(_ samples: Int) -> Int {
         samples < 895 ? 0 : 1 + (samples - 895) / stride
@@ -49,42 +48,44 @@ public struct SpeechResult: Sendable {
     public let first: UInt64
     public let last: UInt64
     public let scores: [Float]
-    public let recent: SpeechIntent?
+    public let endingScores: [Float]  // Cancellation, other speech, request.
+    public let independentEnding: Bool
 
     private static func label(_ scores: [Float]) -> SpeechIntent {
         SpeechIntent.allCases[scores.indices.max(by: { scores[$0] < scores[$1] })!]
     }
     public var intent: SpeechIntent { Self.label(scores) }
 
-    /// Even a high-scoring resume can be a cancellation. Only the desktop
-    /// model knows whether there is an unfinished task and what changed.
+    /// The ending can stop a request or defer it. It cannot grant an action.
+    /// Resuming a previous task still requires its context.
     public var decision: SpeechRoute {
+        let cancelled = endingScores[0] >= 0.90
         switch intent {
         case .fragment: return .fragment
-        case .stop where scores[0] >= 0.60: return .stop
+        case .stop where scores[0] >= 0.60 || cancelled:
+            return endingScores[2] >= 0.50 ? .context : .stop
         case .pause where scores[1] >= 0.90: return .pause
         case .aside where scores[3] >= 0.90: return .aside
-        case .request where scores[4] >= 0.90 && (recent == nil || recent == .request): return .request
+        case .request:
+            if cancelled { return .stop }
+            guard scores[4] >= 0.90, endingScores[0] < 0.10, endingScores[2] >= 0.60 else { return .context }
+            return .request
         default: return .context
         }
     }
 
-    public init(candidate: SpeechCandidate, scores: [Float], recentScores: [Float]? = nil) throws {
-        try Self.validate(scores)
-        guard candidate.checkEnding == (recentScores != nil) else { throw DriveError.audio }
-        if let latest = recentScores {
-            try Self.validate(latest)
-            recent = Self.label(latest)
-        } else {
-            recent = nil
-        }
+    init(candidate: SpeechCandidate, scores: [Float], endingScores: [Float]) throws {
+        try Self.validate(scores, count: SpeechIntent.allCases.count)
+        try Self.validate(endingScores, count: 3)
+        self.endingScores = endingScores
+        independentEnding = candidate.checkEnding
         first = candidate.first
         last = candidate.last
         self.scores = scores
     }
 
-    private static func validate(_ scores: [Float]) throws {
-        guard scores.count == SpeechIntent.allCases.count, scores.allSatisfy({ (0...1).contains($0) }),
+    private static func validate(_ scores: [Float], count: Int) throws {
+        guard scores.count == count, scores.allSatisfy({ (0...1).contains($0) }),
             abs(scores.reduce(0, +) - 1) < 0.001
         else { throw DriveError.audio }
     }
@@ -176,6 +177,8 @@ public struct SpeechStream {
     private var pending: UInt64?
     private var tentative: SpeechResult?
     private var speechProbability: Float = 0
+    private var boundaryEvidence: Float = 0
+    private var continuing = false
     private var discarding = false
     public private(set) var first: UInt64?
     public init() {}
@@ -183,13 +186,17 @@ public struct SpeechStream {
     // Measure the pause on the capture clock, independently of inference speed.
     // Only a short request with a confident follow-up packet can leave early.
     private func settled(_ result: SpeechResult) -> Bool {
-        if result.decision == .stop { return true }
-        if result.recent != nil { return packet >= result.last + 5 }
+        guard !continuing else { return false }
+        // The onset already stopped input. Wait out a possible correction
+        // before forgetting the task, even if the first clause sounded final.
+        if result.independentEnding { return packet >= result.last + 5 }
         if packet >= result.last + 3 { return true }
         return result.decision == .request && packet > result.last && 1 - speechProbability >= Self.confidence
     }
 
-    public mutating func receive(_ samples: [Float], scores: [Float]) throws -> SpeechEdge {
+    public mutating func receive(
+        _ samples: [Float], scores: [Float], evidence: (boundary: Float, current: Float)? = nil
+    ) throws -> SpeechEdge {
         guard samples.count == 640, scores.count == 3, scores.allSatisfy({ (0...1).contains($0) }),
             abs(scores.reduce(0, +) - 1) < 0.001
         else { throw DriveError.audio }
@@ -210,11 +217,20 @@ public struct SpeechStream {
                 pending = nil
                 tentative = nil
             }
+            // A quiet first consonant can arrive before the clock confidently
+            // recognizes speech. Keep this end tentative while the model hears it.
+            continuing = false
+            if pending != nil, let evidence {
+                let score = boundaryEvidence + evidence.current
+                guard score.isFinite else { throw DriveError.audio }
+                continuing = score >= 0
+            }
             if let result = tentative, settled(result) {
                 clear()
                 return .reviewed(result)
             }
             if pending == nil && scores[2] >= 0.72 {
+                boundaryEvidence = evidence?.boundary ?? 0
                 pending = packet
                 return .consider(SpeechCandidate(first: opened, last: packet, samples: buffer, offset: offset))
             }
@@ -253,12 +269,44 @@ public struct SpeechStream {
         offset = 0
         pending = nil
         tentative = nil
+        boundaryEvidence = 0
+        continuing = false
         buffer.removeAll(keepingCapacity: false)
     }
 }
 
 #if NEO_LOCAL_DECISION
 import DecisionRuntime
+
+/// Logistic regression on two states of the existing speech clock. Store the
+/// first dot product with the candidate so no audio or state window is copied.
+struct ContinuationModel: Decodable, Sendable {
+    let boundary: [Float]
+    let current: [Float]
+    let intercept: Float
+    let threshold: Float
+
+    static func load(_ file: URL) throws -> Self {
+        guard let data = try? Data(contentsOf: file),
+              let model = try? JSONDecoder().decode(Self.self, from: data),
+              model.boundary.count == 48, model.current.count == 48
+        else { throw DriveError.speechModel }
+        return model
+    }
+
+    func project(_ state: [Float]) throws -> (boundary: Float, current: Float) {
+        guard state.count == 48, boundary.count == state.count, current.count == state.count
+        else { throw DriveError.audio }
+        var anchor: Float = 0
+        var now = intercept - threshold
+        for i in state.indices {
+            anchor += state[i] * boundary[i]
+            now += state[i] * current[i]
+        }
+        guard anchor.isFinite, now.isFinite else { throw DriveError.audio }
+        return (anchor, now)
+    }
+}
 
 /// Immutable, turn-specific features. A prefix can never produce a wire event.
 public struct SpeechPrefix: Sendable {
@@ -270,12 +318,15 @@ public struct SpeechPrefix: Sendable {
 /// Each microphone stream owns its recurrent state. Only the scorer runs off the main thread.
 public final class SpeechModels: @unchecked Sendable {
     private let engine: OpaquePointer
+    private let continuation: ContinuationModel
 
     public init(directory: URL) throws {
+        continuation = try ContinuationModel.load(directory.appendingPathComponent("continuation.json"))
         let clock = directory.appendingPathComponent("timing.onnx").path
         let encoder = directory.appendingPathComponent("encoder_model_int8.onnx").path
         let intent = directory.appendingPathComponent("intent.onnx").path
-        guard let engine = decisionCreate(clock, encoder, intent) else { throw DriveError.speechModel }
+        let ending = directory.appendingPathComponent("ending.onnx").path
+        guard let engine = decisionCreate(clock, encoder, intent, ending) else { throw DriveError.speechModel }
         self.engine = engine
     }
 
@@ -319,10 +370,12 @@ public final class SpeechModels: @unchecked Sendable {
         return SpeechPrefix(first: segment.first, features: try features(segment, after: prefix, final: false))
     }
 
-    private func classify(_ features: ArraySlice<Float>) throws -> [Float] {
-        var scores = [Float](repeating: 0, count: SpeechIntent.allCases.count)
+    private func classify(_ features: [Float], ending: Bool) throws -> [Float] {
+        var scores = [Float](repeating: 0, count: ending ? 3 : SpeechIntent.allCases.count)
         let success = features.withUnsafeBufferPointer {
-            decisionIntent(engine, $0.baseAddress, $0.count / SpeechWindow.width, &scores)
+            let frames = $0.count / SpeechWindow.width
+            return ending ? decisionEnding(engine, $0.baseAddress, frames, &scores)
+                          : decisionIntent(engine, $0.baseAddress, frames, &scores)
         }
         guard success == 1 else { throw DriveError.speechModel }
         return scores
@@ -332,15 +385,11 @@ public final class SpeechModels: @unchecked Sendable {
         let all = try features(candidate, after: prefix, final: true)
         guard all.count == SpeechWindow.frames(candidate.sampleCount) * SpeechWindow.width
         else { throw DriveError.speechModel }
-        let scores = try classify(all[...])
-        // Full-window attention can obscure a change of mind. Isolate the
-        // ending from the earlier request. A disagreement can only defer.
-        var recent: [Float]?
-        if candidate.checkEnding {
-            let ending = try encode(candidate.samples.suffix(SpeechWindow.recentSamples))
-            recent = try classify(ending.suffix(SpeechWindow.recentFrames * SpeechWindow.width))
-        }
-        return try SpeechResult(candidate: candidate, scores: scores, recentScores: recent)
+        // Share the full encoding on short commands. On long commands, avoid
+        // contamination from earlier clauses by encoding the ending separately.
+        let ending = candidate.checkEnding ? try encode(candidate.samples.suffix(SpeechWindow.recentSamples)) : all
+        return try SpeechResult(
+            candidate: candidate, scores: classify(all, ending: false), endingScores: classify(ending, ending: true))
     }
 
     public func advance(_ packet: Data, state: inout [Float], stream: inout SpeechStream) throws -> SpeechEdge {
@@ -352,7 +401,7 @@ public final class SpeechModels: @unchecked Sendable {
             }
         }
         guard decisionPacket(engine, samples, &state, &scores) == 1 else { throw DriveError.speechModel }
-        return try stream.receive(samples, scores: scores)
+        return try stream.receive(samples, scores: scores, evidence: continuation.project(state))
     }
 }
 

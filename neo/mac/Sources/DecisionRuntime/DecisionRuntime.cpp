@@ -7,13 +7,14 @@ struct DecisionEngine {
     Ort::Env env{ORT_LOGGING_LEVEL_ERROR, "glint"};
     Ort::SessionOptions options;
     Ort::MemoryInfo cpu = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    Ort::Session timing{nullptr}, encoder{nullptr}, intent{nullptr};
+    Ort::Session timing{nullptr}, encoder{nullptr}, intent{nullptr}, ending{nullptr};
 
-    DecisionEngine(const char* clock, const char* audio, const char* head) {
+    DecisionEngine(const char* clock, const char* audio, const char* head, const char* correction) {
         options.SetIntraOpNumThreads(1).SetInterOpNumThreads(1);
         options.AddConfigEntry("session.intra_op.allow_spinning", "0");
         timing = Ort::Session(env, clock, options);
         intent = Ort::Session(env, head, options);
+        ending = Ort::Session(env, correction, options);
         // Only parallelize the encoder. The per-packet clock must stay cheap.
         options.SetIntraOpNumThreads(4);
         encoder = Ort::Session(env, audio, options);
@@ -34,8 +35,8 @@ static bool readFloats(const Ort::Value &value, float *to, size_t count) {
     return true;
 }
 
-DecisionEngine *decisionCreate(const char *timing, const char *encoder, const char *intent) {
-    try { return new DecisionEngine(timing, encoder, intent); } catch (...) { return nullptr; }
+DecisionEngine *decisionCreate(const char *timing, const char *encoder, const char *intent, const char *ending) {
+    try { return new DecisionEngine(timing, encoder, intent, ending); } catch (...) { return nullptr; }
 }
 
 void decisionDestroy(DecisionEngine *engine) { delete engine; }
@@ -61,11 +62,20 @@ int decisionEncode(DecisionEngine *e, const float *pcm, size_t count, float *fea
     } catch (...) { return 0; }
 }
 
-int decisionIntent(DecisionEngine *e, const float *features, size_t frames, float *scores) {
+static int classify(DecisionEngine *e, Ort::Session &head, const float *features, size_t frames,
+                    float *scores, size_t count) {
     try {
         auto states = e->tensor(features, frames * 288, {1, static_cast<int64_t>(frames), 288});
         const char *input[] = {"features"}, *output[] = {"probabilities"};
-        auto result = e->intent.Run(Ort::RunOptions{nullptr}, input, &states, 1, output, 1);
-        return readFloats(result[0], scores, 6);
+        auto result = head.Run(Ort::RunOptions{nullptr}, input, &states, 1, output, 1);
+        return readFloats(result[0], scores, count);
     } catch (...) { return 0; }
+}
+
+int decisionIntent(DecisionEngine *e, const float *features, size_t frames, float *scores) {
+    return classify(e, e->intent, features, frames, scores, 6);
+}
+
+int decisionEnding(DecisionEngine *e, const float *features, size_t frames, float *scores) {
+    return classify(e, e->ending, features, frames, scores, 3);
 }

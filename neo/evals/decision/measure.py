@@ -50,7 +50,7 @@ def describe(output, lead, end):
         "tail_disagreement": any(
             e.get("recent")
             and e["event"] == "request"
-            and e["recent"] != "request"
+            and e["decision"] != "request"
             and e.get("scores", [0] * 6)[4] >= 0.9
             for e in closed
         ),
@@ -61,6 +61,7 @@ def describe(output, lead, end):
         "full": full,
         "short": short,
         "decisions": [v["decision"] for v in closed],
+        "release_ms": [v["at_ns"] / 1e6 - lead for v in closed if v["decision"] in ("request", "resume")],
         "predictions": [v["event"] for v in closed],
         "onsets": len(onsets),
         "single": single,
@@ -80,6 +81,11 @@ def counts(rows):
         "opened": sum(r["start"] is not None for r in rows),
         "clean": len(exact),
         "timely": len(timely),
+        "single_routes": dict(
+            Counter(r["decisions"][0] if r["timely"] else "invalid_timing" for r in rows)
+        ),
+        "any_stop": sum("stop" in r["decisions"] for r in rows),
+        "any_release": sum(bool({"request", "resume"}.intersection(r["decisions"])) for r in rows),
         "under_300": sum(r["end"] < 300 for r in exact),
         "premature": sum(r["early"] for r in rows),
         "split": sum(r["split"] for r in rows),

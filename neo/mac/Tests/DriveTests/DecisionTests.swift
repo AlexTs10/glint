@@ -3,6 +3,9 @@ import XCTest
 @testable import DriveCore
 
 final class DecisionTests: XCTestCase {
+    let proceed: [Float] = [0, 0, 1]
+    let cancel: [Float] = [1, 0, 0]
+    let other: [Float] = [0, 1, 0]
     let packet = [Float](repeating: 0, count: 640)
     let quiet: [Float] = [1, 0, 0]
     let speech: [Float] = [0, 1, 0]
@@ -98,14 +101,14 @@ final class DecisionTests: XCTestCase {
             case .consider(let one) = try stream.receive(packet, scores: end)
         else { return XCTFail("Expected turn") }
         XCTAssertEqual(one.samples.count, 12 * packet.count)
-        XCTAssertFalse(stream.accept(try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 0, 1])))
+        XCTAssertFalse(stream.accept(try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 0, 1], endingScores: other)))
         _ = try stream.receive(packet, scores: speech)
         guard case .consider(let two) = try stream.receive(packet, scores: end)
         else { return XCTFail("Expected second candidate") }
-        XCTAssertFalse(stream.accept(try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0])))
+        XCTAssertFalse(stream.accept(try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)))
         XCTAssertEqual(two.first, 21)
         XCTAssertEqual(two.last, 24)
-        let result = try SpeechResult(candidate: two, scores: [0, 0, 0, 0, 1, 0])
+        let result = try SpeechResult(candidate: two, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
         XCTAssertFalse(stream.accept(result))
         guard case .reviewed(let accepted) = try stream.receive(packet, scores: quiet)
         else { return XCTFail("Missing complete request") }
@@ -121,7 +124,7 @@ final class DecisionTests: XCTestCase {
         _ = try stream.receive(packet, scores: speech)
         guard case .consider(let one) = try stream.receive(packet, scores: end)
         else { return XCTFail("Missing initial candidate") }
-        let ask = try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0])
+        let ask = try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
         XCTAssertFalse(stream.accept(ask))
         for _ in 1...2 { _ = try stream.receive(packet, scores: [0, 0.2, 0.8]) }
         guard case .none = try stream.receive(packet, scores: speech),
@@ -129,7 +132,53 @@ final class DecisionTests: XCTestCase {
         else { return XCTFail("Request released over a correction") }
         XCTAssertFalse(stream.accept(ask))
         XCTAssertEqual(next.sampleCount, 6 * 640)
-        XCTAssertTrue(stream.accept(try SpeechResult(candidate: next, scores: [1, 0, 0, 0, 0, 0])))
+        let stop = try SpeechResult(candidate: next, scores: [1, 0, 0, 0, 0, 0], endingScores: cancel)
+        XCTAssertFalse(stream.accept(stop))
+        for _ in 1...2 { _ = try stream.receive(packet, scores: quiet) }
+        guard case .reviewed(let result) = try stream.receive(packet, scores: quiet)
+        else { return XCTFail("Stop did not settle") }
+        XCTAssertEqual(result.decision, .stop)
+    }
+
+    func testSoftInterruptionHoldsTheCandidateAcrossTheNormalDeadline() throws {
+        var stream = SpeechStream()
+        guard case .began(let first) = try stream.receive(packet, scores: speech),
+              case .consider(let part) = try stream.receive(packet, scores: end, evidence: (2, 0))
+        else { return XCTFail("Missing initial candidate") }
+        let ask = try SpeechResult(candidate: part, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
+        for _ in 1...4 {
+            guard case .none = try stream.receive(packet, scores: quiet, evidence: (-5, -1))
+            else { return XCTFail("Overlapping speech released the request") }
+        }
+        // Even a result arriving after the normal deadline sees the current hold.
+        XCTAssertFalse(stream.accept(ask))
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let whole) = try stream.receive(packet, scores: end, evidence: (-2, 0))
+        else { return XCTFail("The correction lost the original turn") }
+        XCTAssertEqual(first, whole.first)
+        XCTAssertEqual(whole.sampleCount, 8 * 640)
+        XCTAssertFalse(stream.accept(ask))
+        let revised = try SpeechResult(candidate: whole, scores: [0, 0, 0, 0, 1, 0], endingScores: cancel)
+        XCTAssertFalse(stream.accept(revised))
+        for _ in 1...2 { _ = try stream.receive(packet, scores: quiet, evidence: (5, 1)) }
+        guard case .reviewed(let result) = try stream.receive(packet, scores: quiet, evidence: (5, 1))
+        else { return XCTFail("A superseded boundary held the correction") }
+        XCTAssertEqual(result.decision, .stop)
+    }
+
+    func testTemporaryContinuationEvidenceOnlyDelaysTheUnchangedDecision() throws {
+        var stream = SpeechStream()
+        _ = try stream.receive(packet, scores: speech)
+        guard case .consider(let part) = try stream.receive(packet, scores: end, evidence: (3, 0))
+        else { return XCTFail("Expected tentative end") }
+        let ask = try SpeechResult(candidate: part, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
+        XCTAssertFalse(stream.accept(ask))
+        guard case .none = try stream.receive(packet, scores: quiet, evidence: (0, -3)),
+              case .reviewed(let result) = try stream.receive(packet, scores: quiet, evidence: (0, -4))
+        else { return XCTFail("Expected a single release on quiet") }
+        XCTAssertEqual(result.last, part.last)
+        XCTAssertEqual(result.decision, .request)
+        XCTAssertNil(stream.first)
     }
 
     func testScoringAfterTheQuietPacketDoesNotAddAnotherWait() throws {
@@ -138,9 +187,55 @@ final class DecisionTests: XCTestCase {
         guard case .consider(let one) = try stream.receive(packet, scores: end)
         else { return XCTFail("Missing initial candidate") }
         _ = try stream.receive(packet, scores: quiet)
-        let ask = try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0])
+        let ask = try SpeechResult(candidate: one, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
         XCTAssertTrue(stream.accept(ask))
         XCTAssertNil(stream.first)
+    }
+
+    func testApparentStopDoesNotEraseTheRestOfANegatedCommand() throws {
+        var stream = SpeechStream()
+        guard case .began(let first) = try stream.receive(packet, scores: speech),
+              case .consider(let part) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Missing onset or early boundary") }
+        let stop = try SpeechResult(candidate: part, scores: [1, 0, 0, 0, 0, 0], endingScores: cancel)
+        XCTAssertFalse(stream.accept(stop))
+        for _ in 1...2 { _ = try stream.receive(packet, scores: quiet) }
+        guard case .none = try stream.receive(packet, scores: speech),
+              case .consider(let whole) = try stream.receive(packet, scores: end)
+        else { return XCTFail("Lost speech after a tentative stop") }
+        XCTAssertEqual(first, whole.first)
+        XCTAssertEqual(whole.sampleCount, 6 * 640)
+        XCTAssertFalse(stream.accept(stop))
+        let result = try SpeechResult(candidate: whole, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
+        XCTAssertFalse(stream.accept(result))
+        guard case .reviewed(let final) = try stream.receive(packet, scores: quiet)
+        else { return XCTFail("Missing corrected request") }
+        XCTAssertEqual(final.decision, .request)
+        XCTAssertEqual(final.last, whole.last)
+    }
+
+    func testEndingCanWithdrawButNeverGrantARequest() throws {
+        let audio = SpeechCandidate(first: 1, last: 10, samples: packet)
+        let ask: [Float] = [0, 0, 0, 0, 1, 0]
+        func route(_ intent: [Float], ending: [Float]) throws -> SpeechRoute {
+            try SpeechResult(candidate: audio, scores: intent, endingScores: ending).decision
+        }
+        XCTAssertEqual(try route(ask, ending: cancel), .stop)
+        XCTAssertEqual(try route(ask, ending: [0.90, 0.10, 0]), .stop)
+        XCTAssertEqual(try route(ask, ending: [0.89, 0.11, 0]), .context)
+        XCTAssertEqual(try route(ask, ending: [0.10, 0, 0.90]), .context)
+        XCTAssertEqual(try route(ask, ending: [0.05, 0.35, 0.60]), .request)
+        XCTAssertEqual(try route(ask, ending: [0.05, 0.36, 0.59]), .context)
+        XCTAssertEqual(try route([0.55, 0, 0.45, 0, 0, 0], ending: cancel), .stop)
+        XCTAssertEqual(try route([0.55, 0, 0.45, 0, 0, 0], ending: other), .context)
+        XCTAssertEqual(try route([0.7, 0.3, 0, 0, 0, 0], ending: [0, 0.5, 0.5]), .context)
+        XCTAssertEqual(try route(ask, ending: [0.25, 0, 0.75]), .context)
+        XCTAssertEqual(try route([0.11, 0, 0, 0, 0.89, 0], ending: proceed), .context)
+        XCTAssertEqual(try route([0, 0, 1, 0, 0, 0], ending: proceed), .context)
+        XCTAssertEqual(try route([1, 0, 0, 0, 0, 0], ending: proceed), .context)
+        XCTAssertEqual(try route([0, 0, 0, 0, 0, 1], ending: cancel), .fragment)
+        XCTAssertThrowsError(try route(ask, ending: [0, 1]))
+        XCTAssertThrowsError(try route(ask, ending: [-1, 1, 1]))
     }
 
     func testBadProbabilitiesFailClosedAndEvenConfidentResumesNeedContext() throws {
@@ -149,17 +244,17 @@ final class DecisionTests: XCTestCase {
         XCTAssertThrowsError(try stream.receive(packet, scores: [0, 0, .nan]))
         XCTAssertThrowsError(try stream.receive(packet, scores: [1, 1, 1]))
         let audio = SpeechCandidate(first: 1, last: 10, samples: packet)
-        XCTAssertThrowsError(try SpeechResult(candidate: audio, scores: []))
-        XCTAssertThrowsError(try SpeechResult(candidate: audio, scores: [0, 0, 0, 0, 0, .nan]))
-        let result = try SpeechResult(candidate: audio, scores: [0, 0, 0.88, 0.12, 0, 0])
+        XCTAssertThrowsError(try SpeechResult(candidate: audio, scores: [], endingScores: other))
+        XCTAssertThrowsError(try SpeechResult(candidate: audio, scores: [0, 0, 0, 0, 0, .nan], endingScores: other))
+        let result = try SpeechResult(candidate: audio, scores: [0, 0, 0.88, 0.12, 0, 0], endingScores: other)
         XCTAssertEqual(result.intent, .resume)
         XCTAssertEqual(result.decision, .context)
-        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 1, 0, 0, 0]).decision, .context)
-        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0.3, 0, 0, 0.2, 0.5, 0]).decision, .context)
-        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0.6, 0.4, 0, 0, 0, 0]).decision, .stop)
-        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0.9, 0.1, 0, 0, 0]).decision, .pause)
-        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 0, 1, 0, 0]).decision, .aside)
-        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 0, 0.1, 0.9, 0]).decision, .request)
+        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 1, 0, 0, 0], endingScores: other).decision, .context)
+        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0.3, 0, 0, 0.2, 0.5, 0], endingScores: other).decision, .context)
+        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0.6, 0.4, 0, 0, 0, 0], endingScores: cancel).decision, .stop)
+        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0.9, 0.1, 0, 0, 0], endingScores: other).decision, .pause)
+        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 0, 1, 0, 0], endingScores: other).decision, .aside)
+        XCTAssertEqual(try SpeechResult(candidate: audio, scores: [0, 0, 0, 0.1, 0.9, 0], endingScores: proceed).decision, .request)
     }
 
     func testSpeechDuringContextCheckRetainsWholeCommandAndRetiresOnlyOnce() throws {
@@ -167,7 +262,7 @@ final class DecisionTests: XCTestCase {
         _ = try stream.receive(packet, scores: speech)
         guard case .consider(let one) = try stream.receive(packet, scores: end)
         else { return XCTFail("Missing candidate") }
-        let uncertain = try SpeechResult(candidate: one, scores: [0, 0, 0.6, 0.4, 0, 0])
+        let uncertain = try SpeechResult(candidate: one, scores: [0, 0, 0.6, 0.4, 0, 0], endingScores: other)
         XCTAssertFalse(stream.accept(uncertain))
         _ = try stream.receive(packet, scores: quiet)
         _ = try stream.receive(packet, scores: quiet)
@@ -177,7 +272,7 @@ final class DecisionTests: XCTestCase {
         XCTAssertFalse(stream.accept(uncertain))
         XCTAssertEqual(two.first, 1)
         XCTAssertEqual(two.samples.count, 6 * 640)
-        let check = try SpeechResult(candidate: two, scores: [0, 0, 1, 0, 0, 0])
+        let check = try SpeechResult(candidate: two, scores: [0, 0, 1, 0, 0, 0], endingScores: other)
         XCTAssertFalse(stream.accept(check))
         _ = try stream.receive(packet, scores: quiet)
         _ = try stream.receive(packet, scores: quiet)
@@ -200,7 +295,12 @@ final class DecisionTests: XCTestCase {
         else { return XCTFail("Missing first turn") }
         XCTAssertEqual(one.samples.first, 5)
         XCTAssertEqual(one.samples[9 * 640], 14)
-        XCTAssertTrue(stream.accept(try SpeechResult(candidate: one, scores: [1, 0, 0, 0, 0, 0])))
+        let stop = try SpeechResult(candidate: one, scores: [1, 0, 0, 0, 0, 0], endingScores: cancel)
+        XCTAssertFalse(stream.accept(stop))
+        for _ in 1...2 { _ = try stream.receive(packet, scores: quiet) }
+        guard case .reviewed(let result) = try stream.receive(packet, scores: quiet)
+        else { return XCTFail("Stop did not settle") }
+        XCTAssertEqual(result.decision, .stop)
         _ = try stream.receive(packet, scores: speech)
         guard case .consider(let two) = try stream.receive(packet, scores: end)
         else { return XCTFail("Missing second turn") }
@@ -215,7 +315,7 @@ final class DecisionTests: XCTestCase {
             case .consider(let candidate) = try stream.receive(packet, scores: end)
         else { return XCTFail("Unexpected boundary") }
         _ = try stream.receive(packet, scores: uncertain)
-        let score = try SpeechResult(candidate: candidate, scores: [0, 0, 0, 0, 1, 0])
+        let score = try SpeechResult(candidate: candidate, scores: [0, 0, 0, 0, 1, 0], endingScores: proceed)
         XCTAssertFalse(stream.accept(score))
         XCTAssertEqual(stream.first, 2)
     }
@@ -261,16 +361,19 @@ final class DecisionTests: XCTestCase {
         guard case .consider(let one) = try short.receive(packet, scores: end)
         else { return XCTFail("Missing short candidate") }
         XCTAssertEqual(one.sampleCount, SpeechWindow.short)
-        XCTAssertEqual(try SpeechResult(candidate: one, scores: ask).decision, .request)
-        XCTAssertThrowsError(try SpeechResult(candidate: one, scores: ask, recentScores: ask))
+        XCTAssertLessThanOrEqual(SpeechWindow.recentSamples, SpeechWindow.overlap)
+        let direct = try SpeechResult(candidate: one, scores: ask, endingScores: proceed)
+        XCTAssertEqual(direct.decision, .request)
+        XCTAssertFalse(direct.independentEnding)
+        XCTAssertThrowsError(try SpeechResult(candidate: one, scores: ask, endingScores: ask))
 
         var longer = SpeechStream()
         for _ in 1...168 { _ = try longer.receive(packet, scores: speech) }
         guard case .consider(let two) = try longer.receive(packet, scores: end)
         else { return XCTFail("Missing long candidate") }
         XCTAssertEqual(two.offset, 0)
-        XCTAssertThrowsError(try SpeechResult(candidate: two, scores: ask))
-        let result = try SpeechResult(candidate: two, scores: ask, recentScores: ask)
+        XCTAssertThrowsError(try SpeechResult(candidate: two, scores: ask, endingScores: []))
+        let result = try SpeechResult(candidate: two, scores: ask, endingScores: proceed)
         XCTAssertFalse(longer.accept(result))
         for _ in 1...4 {
             guard case .none = try longer.receive(packet, scores: quiet)
@@ -289,11 +392,11 @@ final class DecisionTests: XCTestCase {
         else { return XCTFail("Missing streamed candidate") }
         let ask: [Float] = [0, 0, 0, 0, 1, 0]
         let stop: [Float] = [1, 0, 0, 0, 0, 0]
-        XCTAssertThrowsError(try SpeechResult(candidate: first, scores: ask))
-        XCTAssertThrowsError(try SpeechResult(candidate: first, scores: ask, recentScores: [.nan]))
-        XCTAssertEqual(try SpeechResult(candidate: first, scores: ask, recentScores: stop).decision, .context)
-        XCTAssertEqual(try SpeechResult(candidate: first, scores: stop, recentScores: ask).decision, .stop)
-        let previous = try SpeechResult(candidate: first, scores: ask, recentScores: ask)
+        XCTAssertThrowsError(try SpeechResult(candidate: first, scores: ask, endingScores: [0.2, 0.3, 0.6]))
+        XCTAssertThrowsError(try SpeechResult(candidate: first, scores: ask, endingScores: [0, .nan, 1]))
+        XCTAssertEqual(try SpeechResult(candidate: first, scores: ask, endingScores: cancel).decision, .stop)
+        XCTAssertEqual(try SpeechResult(candidate: first, scores: stop, endingScores: proceed).decision, .context)
+        let previous = try SpeechResult(candidate: first, scores: ask, endingScores: proceed)
         XCTAssertFalse(stream.accept(previous))
         for _ in 1...4 { _ = try stream.receive(packet, scores: quiet) }
         guard case .none = try stream.receive(packet, scores: speech),
@@ -302,12 +405,12 @@ final class DecisionTests: XCTestCase {
         XCTAssertFalse(stream.accept(previous))
         XCTAssertEqual(correction.first, 1)
         XCTAssertEqual(correction.sampleCount, 427 * 640)
-        let check = try SpeechResult(candidate: correction, scores: ask, recentScores: stop)
+        let check = try SpeechResult(candidate: correction, scores: ask, endingScores: cancel)
         XCTAssertFalse(stream.accept(check))
         for _ in 1...4 { _ = try stream.receive(packet, scores: quiet) }
         guard case .reviewed(let result) = try stream.receive(packet, scores: quiet)
-        else { return XCTFail("Missing contextual turn") }
-        XCTAssertEqual(result.decision, .context)
+        else { return XCTFail("Missing cancellation") }
+        XCTAssertEqual(result.decision, .stop)
         XCTAssertNil(stream.first)
         _ = try stream.receive(packet, scores: speech)
         guard case .consider(let fresh) = try stream.receive(packet, scores: end)
@@ -329,7 +432,7 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(second.sampleCount, 422 * 640)
         XCTAssertEqual(second.samples.count, SpeechWindow.overlap + 1280)
         let ask: [Float] = [0, 0, 0, 0, 1, 0]
-        XCTAssertFalse(stream.accept(try SpeechResult(candidate: first, scores: ask, recentScores: ask)))
+        XCTAssertFalse(stream.accept(try SpeechResult(candidate: first, scores: ask, endingScores: proceed)))
     }
 
     func testLimitDiscardsTheEntireTailUntilQuiet() throws {
@@ -365,9 +468,26 @@ final class DecisionTests: XCTestCase {
         let gap = SpeechCandidate(first: 1, last: 421, samples: samples, offset: offset + SpeechWindow.stride)
         XCTAssertThrowsError(try models.evaluate(gap, after: prefix))
         let result = try models.evaluate(next, after: prefix)
-        XCTAssertNotNil(result.recent)
+        XCTAssertTrue(result.independentEnding)
+        XCTAssertEqual(result.endingScores.reduce(0, +), 1, accuracy: 0.001)
         XCTAssertEqual(result.scores.reduce(0, +), 1, accuracy: 0.001)
         XCTAssertEqual(result.scores, try models.evaluate(next, after: prefix).scores)
+    }
+
+    func testIncompleteOrInvalidContinuationWeightsFailClosed() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        let short = ContinuationModel(boundary: [1], current: [1], intercept: 0, threshold: 1)
+        let json = #"{"boundary":[1],"current":[1],"intercept":0,"threshold":1}"#
+        try Data(json.utf8).write(to: path)
+        XCTAssertThrowsError(try ContinuationModel.load(path))
+        XCTAssertThrowsError(try short.project([1]))
+        let weights = [Float](repeating: 1, count: 48)
+        let model = ContinuationModel(boundary: weights, current: weights, intercept: 1, threshold: 3)
+        let pair = try model.project(weights)
+        XCTAssertEqual(pair.boundary, 48)
+        XCTAssertEqual(pair.current, 46)
+        XCTAssertThrowsError(try model.project([Float](repeating: .nan, count: 48)))
     }
 
     func testMissingModelsStopDrive() throws {

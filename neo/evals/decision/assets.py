@@ -15,7 +15,7 @@ SDK = ROOT / "ort"
 VERSION = "1.24.4"
 ORT_NAME = f"libonnxruntime.{VERSION}.dylib"
 WEIGHTS = Path("checkpoints/decision")
-MODEL_FILES = ("timing.onnx", "intent.onnx", "encoder_model_int8.onnx")
+MODEL_FILES = ("timing.onnx", "intent.onnx", "ending.onnx", "continuation.json", ENCODER.name)
 SOURCES = (
     "DriveCore/Decisions.swift",
     "DecisionRuntime/DecisionRuntime.cpp",
@@ -91,11 +91,12 @@ def runtime():
 
 
 def stage():
-    """Recreate the same three files for the development probe and signed app."""
+    """Recreate the same model files for the development probe and signed app."""
     manifest = json.loads((WEIGHTS / "manifest.json").read_bytes())
     target = ROOT / "release"
     target.mkdir(exist_ok=True, parents=True)
-    for path in (WEIGHTS / "timing.onnx", WEIGHTS / "intent.onnx", ENCODER):
+    for name in MODEL_FILES:
+        path = ENCODER if name == ENCODER.name else WEIGHTS / name
         source = verify(path, manifest["weights"][path.name])
         shutil.copyfile(source, target / source.name)
 

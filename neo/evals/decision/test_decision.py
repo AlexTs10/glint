@@ -392,7 +392,10 @@ def test_interleaved_report_uses_the_same_recordings_and_published_clients():
 
     data = read(REPORT)
     assert data["reference_sha256"] == sha(REFERENCE)
-    assert data["weights"] == read(REFERENCE)["weights"] == read(release)["weights"]
+    assert data["reference_weights"] == read(REFERENCE)["weights"]
+    assert data["weights"] == read(release)["weights"]
+    new = {name: data["weights"][name] for name in ("ending.onnx", "continuation.json")}
+    assert data["weights"] == {**data["reference_weights"], **new}
     assert data["mac_sha256"] == read(release)["mac_sha256"]
     assert data["previous_profile"]["packet_ms"]["n"] == data["current_profile"]["packet_ms"]["n"]
     acoustic = data["arena_from_last_sound_db_below_peak"]
@@ -405,6 +408,9 @@ def test_interleaved_report_uses_the_same_recordings_and_published_clients():
         row = data[key]
         old, new = row["previous"], row["current"]
         assert row["n"] == old["n"] == new["n"] == n
+        for arm in (old, new):
+            assert sum(arm["single_routes"].values()) == n
+            assert arm["any_stop"] >= arm["single_routes"].get("stop", 0)
         assert old["timely"] - row["lost"] == new["timely"] - row["gained"]
         assert row["paired_readout_change_ms"]["n"] == old["timely"] - row["lost"]
 
@@ -515,7 +521,10 @@ def test_published_late_and_paced_results_match_the_evaluated_sources():
 
     data = read(REPORT)
     assert data["reference_sha256"] == sha(REFERENCE)
-    assert data["weights"] == read(REFERENCE)["weights"] == read(release)["weights"]
+    assert data["reference_weights"] == read(REFERENCE)["weights"]
+    assert data["weights"] == read(release)["weights"]
+    new = {name: data["weights"][name] for name in ("ending.onnx", "continuation.json")}
+    assert data["weights"] == {**data["reference_weights"], **new}
     assert data["mac_sha256"] == read(release)["mac_sha256"]
     for key in ("requests", "cancellations", "long_requests", "long_cancellations"):
         group = data[key]
@@ -542,6 +551,9 @@ def test_published_late_and_paced_results_match_the_evaluated_sources():
         == live["packet_ms"]["n"]
         == live["arrival_delay_ms"]["n"]
     )
+    assert sum(r["late_packets"] for r in live["clips"].values()) == live["arrivals_one_packet_late"]
+    assert max(r["max_packet_ms"] for r in live["clips"].values()) == live["packet_ms"]["max"]
+    assert max(r["max_arrival_delay_ms"] for r in live["clips"].values()) == live["arrival_delay_ms"]["max"]
 
 
 def test_review_does_not_replace_direct_releases_or_give_credit_for_split_turns():

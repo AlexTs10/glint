@@ -1,6 +1,7 @@
 """Alternate two compiled speech clients on identical prompts, without a desktop model."""
 
 import argparse
+import hashlib
 import json
 from contextlib import contextmanager
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .__main__ import longer, save, screens
-from .assets import ROOT, inference_identity, sha, verify
+from .assets import ROOT, SOURCES, WEIGHTS, inference_identity, sha, verify
 from .measure import Measure, counts, percentile
 from .probe import probe
 from .replay import BASE
@@ -58,6 +59,7 @@ def compare(rows):
     both = [(a, b) for a, b in rows if a["timely"] and b["timely"]]
     return {
         "n": len(rows),
+        "input_sha256": hashlib.sha256("".join(a["id"] for a, _ in rows).encode()).hexdigest(),
         "previous": counts([a for a, _ in rows]),
         "current": counts([b for _, b in rows]),
         "gained": gains,
@@ -97,17 +99,26 @@ class Interleaved:
 @contextmanager
 def clients(reference):
     data = json.loads(REFERENCE.read_bytes())
-    for name, digest in data["mac_sha256"].items():
-        verify(reference / "mac/Sources" / name, digest)
+    if data != json.loads((reference / "results/evaluation/decision.json").read_bytes()):
+        raise ValueError("Wrong reference report")
+    for name in SOURCES:
+        verify(reference / "mac/Sources" / name, data["mac_sha256"][name])
+    previous_release = reference / "artifacts/decision/release"
+    for name, digest in data["weights"].items():
+        verify(previous_release / name, digest)
     release = ROOT / "release"
     identity = inference_identity(release)
-    if identity["weights"] != data["weights"]:
-        raise ValueError("The test requires identical model files")
+    if identity["weights"] != json.loads((WEIGHTS / "manifest.json").read_bytes())["weights"]:
+        raise ValueError("Current release differs from checkpoint")
+    additions = {name: identity["weights"][name] for name in ("ending.onnx", "continuation.json")}
+    if identity["weights"] != {**data["weights"], **additions}:
+        raise ValueError("The clock, encoder and primary classifier must match the reference")
+    identity["reference_weights"] = data["weights"]
     old = reference / "artifacts/decision/swift/release/DecisionProbe"
     new = ROOT / "swift/release/DecisionProbe"
     if sha(old) == sha(new):
         raise ValueError("Expected two different clients")
-    with probe(release, old) as previous, probe(release, new) as current:
+    with probe(previous_release, old) as previous, probe(release, new) as current:
         yield Interleaved(previous, current), identity
 
 
@@ -118,7 +129,7 @@ def run(reference):
     if len(meter.rows) != 256 + 102 + 26:
         raise ValueError("Incomplete paired run")
     report = {
-        "scope": "Interleaved on one Mac using the same weights and audio. No desktop inference.",
+        "scope": "Interleaved on one Mac with identical audio and each build's pinned weights. No desktop inference.",
         "reference_sha256": sha(REFERENCE),
         **identity,
         "previous_profile": meter.meters[0].profile(),

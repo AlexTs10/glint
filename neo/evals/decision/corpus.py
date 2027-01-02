@@ -61,10 +61,9 @@ def inventory():
     return rows
 
 
-def render(row):
+def render(row, directory=ROOT / "voices"):
     from neo_drive.fixtures import read_wave
 
-    directory = ROOT / "voices"
     output = directory / (row["id"] + ".pcm")
     if not output.exists():
         audio = []

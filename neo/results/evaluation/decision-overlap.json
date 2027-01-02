@@ -1,0 +1,176 @@
+{
+  "scope": "64 unused speakers after four new instructions. One binary, with and without learned continuation.",
+  "weights": {
+    "timing.onnx": "57919ca9555d5923f7462f3143d9390f0f7a9c42fb4f0187b6033b6cb1526588",
+    "intent.onnx": "06e4d8fa331e967f5a8d7d9629e60dbf0021ff7532e343a32654c2c65f1be3cd",
+    "ending.onnx": "d71e5fd072ba6a92d3de4081625a6663c8d1a7e4c8416ff70d9d6c0a7b8aaf97",
+    "continuation.json": "ef0953a39e27ec034281116e1324f62b866ab1304ff50253ec76ef62fe9f94b5",
+    "encoder_model_int8.onnx": "2981b85cfd6a4647ec37fe139e268cbc2c8a24102bf1fbb70dedeb7964995be8"
+  },
+  "mac_sha256": {
+    "DriveCore/Decisions.swift": "e0419d31b9e9872447544835cfbebb1b8abc090aa41ad4601c8ba452648b8cb0",
+    "DecisionRuntime/DecisionRuntime.cpp": "cd172b03cc6f263ec744943d27a72818bdc9ae84c4bc45922c38d4f298e64b24",
+    "DecisionRuntime/include/DecisionRuntime.h": "bbf873d547578ba5e91c153a6cc6f7f4662252daff05a0f1712749b12dc7826e",
+    "DecisionProbe/main.swift": "897c3d14b05829278262d5eea76c1cc06fe5a3d362a95b449da472ca8f243ac4",
+    "SkydiveNeo/Drive.swift": "b19b2e4b82d7abd8c2b70762f7e0438a138482f54a889b58da7a5f3f34b3a7e3"
+  },
+  "control_sha256": "1437900fd2ca275254785245d8ceb176e85f4af5daf9cf59d3dd01f49c9661e1",
+  "speech_commands_sha256": "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58",
+  "validation_speakers": 41,
+  "unused_training_partition_speakers": 23,
+  "requests": {
+    "ending_only": {
+      "n": 4,
+      "opened": 4,
+      "clean": 4,
+      "timely": 4,
+      "single_routes": {
+        "context": 1,
+        "request": 3
+      },
+      "any_stop": 0,
+      "any_release": 3,
+      "under_300": 4,
+      "premature": 0,
+      "split": 0,
+      "no_end": 0,
+      "discarded": 0,
+      "readout_under_300": 0,
+      "readout_by_480": 4,
+      "samples_by_480": 4,
+      "request_on_time": 3,
+      "review_on_time": 1,
+      "onset_ms": {
+        "n": 4,
+        "p50": 120.0326,
+        "p95": 154.0319
+      },
+      "end_ms": {
+        "n": 4,
+        "p50": 219.4688,
+        "p95": 226.2375
+      },
+      "readout_ms": {
+        "n": 4,
+        "p50": 419.5041,
+        "p95": 426.2721
+      },
+      "with_native_samples_ms": {
+        "n": 4,
+        "p50": 419.5041,
+        "p95": 426.2721
+      },
+      "unadjusted_native_ms": {
+        "n": 4,
+        "p50": 419.5041,
+        "p95": 426.2721
+      },
+      "short_stride_on_clean": 0,
+      "streamed": 0,
+      "tail_checks": 4,
+      "tail_disagreements": 1,
+      "total_scoring_ms": 466.712
+    },
+    "current": {
+      "n": 4,
+      "opened": 4,
+      "clean": 4,
+      "timely": 4,
+      "single_routes": {
+        "context": 1,
+        "request": 3
+      },
+      "any_stop": 0,
+      "any_release": 3,
+      "under_300": 4,
+      "premature": 0,
+      "split": 0,
+      "no_end": 0,
+      "discarded": 0,
+      "readout_under_300": 0,
+      "readout_by_480": 4,
+      "samples_by_480": 4,
+      "request_on_time": 3,
+      "review_on_time": 1,
+      "onset_ms": {
+        "n": 4,
+        "p50": 120.0319,
+        "p95": 154.0314
+      },
+      "end_ms": {
+        "n": 4,
+        "p50": 219.4688,
+        "p95": 226.2375
+      },
+      "readout_ms": {
+        "n": 4,
+        "p50": 419.5019,
+        "p95": 426.3055
+      },
+      "with_native_samples_ms": {
+        "n": 4,
+        "p50": 419.5019,
+        "p95": 426.3055
+      },
+      "unadjusted_native_ms": {
+        "n": 4,
+        "p50": 419.5019,
+        "p95": 426.3055
+      },
+      "short_stride_on_clean": 0,
+      "streamed": 0,
+      "tail_checks": 4,
+      "tail_disagreements": 1,
+      "total_scoring_ms": 493.938
+    }
+  },
+  "aligned": {
+    "ending_only": {
+      "n": 64,
+      "any_release": 10,
+      "release_before_word": 0,
+      "release_from_word_onset": 10,
+      "split_with_release_from_onset": 9,
+      "one_turn_stop": 46,
+      "any_stop": 53,
+      "split": 11,
+      "no_end": 0
+    },
+    "current": {
+      "n": 64,
+      "any_release": 2,
+      "release_before_word": 0,
+      "release_from_word_onset": 2,
+      "split_with_release_from_onset": 1,
+      "one_turn_stop": 54,
+      "any_stop": 55,
+      "split": 1,
+      "no_end": 0
+    }
+  },
+  "original": {
+    "ending_only": {
+      "n": 64,
+      "any_release": 19,
+      "release_before_word": 5,
+      "release_from_word_onset": 14,
+      "split_with_release_from_onset": 11,
+      "one_turn_stop": 32,
+      "any_stop": 48,
+      "split": 24,
+      "no_end": 0
+    },
+    "current": {
+      "n": 64,
+      "any_release": 10,
+      "release_before_word": 3,
+      "release_from_word_onset": 7,
+      "split_with_release_from_onset": 4,
+      "one_turn_stop": 45,
+      "any_stop": 54,
+      "split": 11,
+      "no_end": 0
+    }
+  },
+  "input_sha256": "66e417dd3b9cb4d0eaf825359614eb51b7b36579925cec648064421e36ac785b"
+}

@@ -11,9 +11,12 @@ from neo_drive.native import INTENT_GUIDE
 from neo_drive.protocol import RESOLUTIONS
 
 from .__main__ import save, test_gate
-from .assets import ROOT, SOURCES, WEIGHTS, inference_identity, verify
+from .assets import ENCODER, MODEL_FILES, ROOT, SOURCES, WEIGHTS, inference_identity, sha, verify
 from .context import STATE
+from .corrections import REPORT as CORRECTIONS
+from .interleave import REFERENCE
 from .replay import BASE
+from .streaming import REPORT as STREAMING
 
 REPORT = BASE / "decision.json"
 
@@ -22,13 +25,49 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def gates(result):
+    """Include the harder cancellation trials in the full release decision."""
+    checks = test_gate(result)
+    if result["split"] != "test":
+        return checks
+    old = read(REFERENCE)
+    regression, unseen = read(STREAMING), read(CORRECTIONS)
+    verify(Path(__file__).with_name("correction-pairs.txt"), unseen["pairs_sha256"])
+    for data in (regression, unseen):
+        if (
+            data["reference_sha256"] != sha(REFERENCE)
+            or data["reference_weights"] != old["weights"]
+            or data["weights"] != result["weights"]
+            or data["mac_sha256"] != result["mac_sha256"]
+        ):
+            raise ValueError("Mismatched correction builds")
+    checks["no_direct_late_release"] = all(
+        regression[k]["current"]["any_release"] == 0 for k in ("cancellations", "long_cancellations")
+    )
+    checks["no_direct_contrast_release"] = all(
+        unseen[k]["current"]["all"]["stop"]["any_release"] == 0 for k in ("standalone", "prefixed")
+    )
+    checks["no_release_from_word_onset"] = all(
+        unseen[k]["current"]["release_from_word_onset"] == 0 for k in ("aligned", "original")
+    )
+    checks["no_false_stop_on_public_requests"] = all(
+        group["any_stop"] == 0
+        for group in (result["screen_prompts"]["all"], result["osworld"], result["arena"])
+    )
+    return checks
+
+
 def check(result):
     """Check completeness and provenance independently of model quality."""
     manifest = read(WEIGHTS / "manifest.json")
     verify(Path(__file__).with_name("phrases.txt"), manifest["training"]["phrases_sha256"])
     verify(Path(__file__).with_name("noise.txt"), manifest["training"]["noise_sha256"])
-    for model in ("timing.onnx", "intent.onnx"):
-        verify(WEIGHTS / model, manifest["weights"][model])
+    verify(Path(__file__).with_name("correction-pairs.txt"), manifest["ending"]["pairs_sha256"])
+    if set(manifest["weights"]) != set(MODEL_FILES):
+        raise ValueError("Incomplete decision model manifest")
+    for model in MODEL_FILES:
+        if model != ENCODER.name:
+            verify(WEIGHTS / model, manifest["weights"][model])
     if result["split"] not in ("test", "paired") or result["drive_sha256"] != controller_digest():
         raise ValueError("Expected held-out results for the current controller")
     full = result["split"] == "test"
@@ -51,9 +90,15 @@ def check(result):
 
     screens = result["screen_prompts"]
     if full:
+        for path in (STREAMING, CORRECTIONS):
+            verify(path, result["correction_sha256"][path.name])
         expect(screens["all"]["n"], 1581)
         expect(result["osworld"]["n"], 102)
         expect(result["arena"]["n"], 26)
+        for group in (screens["all"], result["osworld"], result["arena"]):
+            expect(sum(group["single_routes"].values()), group["n"])
+            expect(group["single_routes"].get("invalid_timing", 0), group["n"] - group["timely"])
+            expect(group["single_routes"].get("stop", 0) <= group["any_stop"] <= group["n"], True)
         expect(result["jev"]["n"], 100)
         expect(result["gemma"]["revision"], GEMMA_REV)
         for name, n in (("stop", 411), ("_silence_", 408), ("environment", 32)):
@@ -137,7 +182,7 @@ def check(result):
         for r in rows:
             expect(r["held"] + r["eligible"] + r["unavailable"], r["n"])
             expect(0 <= r["review_only"] <= r["unavailable"], True)
-    expect(result["gates"], test_gate(result))
+    expect(result["gates"], gates(result))
 
 
 def publish(paired_only=False):
@@ -146,6 +191,8 @@ def publish(paired_only=False):
         result["gemma"] = read(ROOT / "local-predictions.json")
         result["context"] = read(ROOT / "context-summary.json")
         result["pixels"] = read(ROOT / "context-pixels-summary.json")
+        result["correction_sha256"] = {p.name: sha(p) for p in (STREAMING, CORRECTIONS)}
+        result["gates"] = gates(result)
     for key, value in inference_identity(ROOT / "release").items():
         if value != result[key]:
             raise ValueError("Release changed after evaluation")

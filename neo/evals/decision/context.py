@@ -71,15 +71,21 @@ def report(rows, modes=MODES):
     }
 
 
-def capture(process, pcm):
+def capture_event(process, pcm):
+    """Keep the original classifier scores when diagnosing an accepted decision."""
     audio, end = packets(pcm)
     output = process(audio)
     info = describe(output, 480, end)
     if not info["timely"]:
-        return "invalid_timing", None
+        return None, None
     event = next(v for v in output["events"] if v.get("accepted"))
     clip = audio[event["start_sample"] : event["packet"] * 640].tobytes()
-    return info["decisions"][0], clip
+    return event, clip
+
+
+def capture(process, pcm):
+    event, clip = capture_event(process, pcm)
+    return (event["decision"] if event else "invalid_timing"), clip
 
 
 def run(dev=False, ablate=False):

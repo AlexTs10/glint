@@ -1,6 +1,6 @@
 # Glint local English speech decisions
 
-The timing network and intent classifier are trained by the scripts in `neo/evals/decision`. Audio from the user's desktop is never used for training. No training recordings are distributed with these models.
+The timing network, intent classifier, ending classifier and continuation model are trained by the scripts in `neo/evals/decision`. Audio from the user's desktop is never used for training. No training recordings are distributed with these models. The ending classifier uses additional paired English phrases, reordered synthetic clauses and isolated training words appended to synthetic instructions. The continuation model uses the frozen timing network's states on synthetic and public training audio with simulated interruptions and background noise. Development and test voices are excluded from fitting.
 
 Training sources include our synthetic English prompts and a subset of the training speakers from Pete Warden and contributors, [Speech Commands v0.02](https://www.tensorflow.org/datasets/catalog/speech_commands), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Processing includes clipping, gain and noise augmentation, new task labels and learned acoustic representations. The original paper is [Speech Commands, a dataset for limited-vocabulary speech recognition](https://arxiv.org/abs/1804.03209).
 
